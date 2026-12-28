@@ -278,5 +278,20 @@
   "src": "/video/t0-l08.mp4?v=ln.0gs",
   "poster": "/video/t0-l08.jpg?v=ln.0gs",
   "duration": 38.1
+ },
+ "t0-l09": {
+  "src": "/video/t0-l09.mp4?v=j1.foh",
+  "poster": "/video/t0-l09.jpg?v=j1.foh",
+  "duration": 40.5
+ },
+ "t0-l11": {
+  "src": "/video/t0-l11.mp4?v=69s.cq",
+  "poster": "/video/t0-l11.jpg?v=69s.cq",
+  "duration": 46.2
+ },
+ "t0-l10": {
+  "src": "/video/t0-l10.mp4?v=7ns.2g",
+  "poster": "/video/t0-l10.jpg?v=7ns.2g",
+  "duration": 47.8
  }
 }
