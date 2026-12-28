@@ -273,5 +273,10 @@
   "src": "/video/t0-l07.mp4?v=8j.7eq",
   "poster": "/video/t0-l07.jpg?v=8j.7eq",
   "duration": 40.1
+ },
+ "t0-l08": {
+  "src": "/video/t0-l08.mp4?v=ln.0gs",
+  "poster": "/video/t0-l08.jpg?v=ln.0gs",
+  "duration": 38.1
  }
 }

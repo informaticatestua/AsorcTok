@@ -280,6 +280,28 @@
   color: var(--color-paper);
 }
 
+/* Subtítulos de los vídeos MP4: debajo de la imagen, en la franja que el vídeo deja libre. */
+.reel-caption {
+  position: absolute;
+  left: 5cqw;
+  right: 17cqw;
+  bottom: 6cqw;
+  text-align: center;
+  font-size: clamp(14px, 4.4cqw, 22px);
+  line-height: 1.32;
+  font-weight: 600;
+  color: var(--color-paper);
+  text-wrap: balance;
+  pointer-events: none;
+}
+.reel-caption span {
+  padding: 0.12em 0.5em;
+  border-radius: 0.5em;
+  background: rgba(7, 12, 40, 0.72);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
 /* Una fila de menú al estilo GRUB: la seleccionada se invierte en ámbar. */
 .opt {
   display: flex;

@@ -39,3 +39,5 @@ const manifest = fs.existsSync(MANIFEST) ? JSON.parse(fs.readFileSync(MANIFEST, 
 manifest[lessonId] = { src: `/video/${lessonId}.mp4?v=${version}`, poster: `/video/${lessonId}.jpg?v=${version}`, duration: Math.round(duration * 100) / 100 }
 fs.writeFileSync(MANIFEST, JSON.stringify(manifest, null, 1))
 console.log(`✓ ${lessonId}: ${duration.toFixed(1)} s, ${(fs.statSync(mp4).size / 1e6).toFixed(1)} MB → public/video/${lessonId}.mp4`)
+// Los subtítulos que se pueden activar debajo del vídeo salen de los datos del reel.
+execFileSync('node', [path.join(ROOT, 'scripts/subtitulos-reels.mjs'), lessonId], { stdio: 'inherit' })

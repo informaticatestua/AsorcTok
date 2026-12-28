@@ -44,6 +44,8 @@ export interface DayState {
 export interface Settings {
   sound: boolean
   captions: boolean
+  /** Velocidad de los vídeos: normal o el doble. */
+  speed: 1 | 2
   autoAdvance: boolean
   /** Vídeos nuevos al día. */
   dailyGoal: number
@@ -99,7 +101,7 @@ const initial: ProgressData = {
   days: {},
   currentUnit: null,
   cursor: {},
-  settings: { sound: true, captions: true, autoAdvance: true, dailyGoal: 6 },
+  settings: { sound: true, captions: true, speed: 1, autoAdvance: true, dailyGoal: 6 },
   dirty: emptyDirty(),
   owner: null,
 }

@@ -3,9 +3,16 @@
  * Misma cabecera y mismos controles que el reproductor de escenas: tocar pausa, guardar, repetir, sonido.
  */
 import { useEffect, useRef, useState } from 'react'
-import { Bookmark, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react'
+import { Bookmark, Captions as CaptionsIcon, Pause, Play, RotateCcw, Volume2, VolumeX } from 'lucide-react'
 import { useProgress } from '@/state/progress'
 import type { PlayerProps } from './LessonPlayer'
+
+/** Una frase de los subtítulos: [inicio, fin, texto], en segundos del vídeo. */
+type Cue = [number, number, string]
+
+// Los subtítulos viajan en su propio fichero: se descargan al abrir el primer vídeo, no con la app.
+let cuesPromise: Promise<Record<string, Cue[]>> | null = null
+const loadCues = () => (cuesPromise ??= import('@/content/generated/subtitles.json').then((m) => m.default as unknown as Record<string, Cue[]>))
 
 export function ReelPlayer({ lesson, video, context, position, active, onEnded, nextLabel = 'Responder', onNext }: PlayerProps & { video: { src: string; poster?: string } }) {
   const el = useRef<HTMLVideoElement>(null)
@@ -15,14 +22,41 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
   /** El navegador ha silenciado el vídeo hasta que el usuario toque algo. */
   const [soundBlocked, setSoundBlocked] = useState(false)
   const sound = useProgress((s) => s.settings.sound)
-  const saved = useProgress((s) => !!s.lessons[lesson.id]?.saved)
+  const captions = useProgress((s) => s.settings.captions)
+  const speed = useProgress((s) => (s.settings.speed === 2 ? 2 : 1))
+  const [cues, setCues] = useState<Cue[]>([])
+  /** Frase que se está diciendo ahora (-1: ninguna). */
+  const [cueIndex, setCueIndex] = useState(-1)
+  const cuesRef = useRef<Cue[]>([])
+  cuesRef.current = cues
+  const saved =useProgress((s) => !!s.lessons[lesson.id]?.saved)
   const setSetting = useProgress((s) => s.setSetting)
   const toggleSaved = useProgress((s) => s.toggleSaved)
   const lessonSeen = useProgress((s) => s.lessonSeen)
   const onEndedRef = useRef(onEnded)
   onEndedRef.current = onEnded
 
+  useEffect(() => {
+    let cancelled = false
+    void loadCues()
+      .then((all) => !cancelled && setCues(all[lesson.id] ?? []))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [lesson.id])
+
+  /** Busca la frase que toca en el instante actual del vídeo. */
+  const syncCue = () => {
+    const v = el.current
+    if (!v) return
+    const t = v.currentTime
+    setCueIndex(cuesRef.current.findIndex(([from, to]) => t >= from && t < to))
+  }
+  useEffect(syncCue, [cues])
+
   const start = async (v: HTMLVideoElement) => {
+    v.playbackRate = useProgress.getState().settings.speed === 2 ? 2 : 1
     try {
       await v.play()
     } catch {
@@ -51,6 +85,10 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
     if (el.current && !soundBlocked) el.current.muted = !sound
   }, [sound, soundBlocked])
 
+  useEffect(() => {
+    if (el.current) el.current.playbackRate = speed
+  }, [speed])
+
   // La barra de progreso avanza fotograma a fotograma mientras se reproduce.
   useEffect(() => {
     if (!playing) return
@@ -58,6 +96,7 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
     const tick = () => {
       const v = el.current
       if (v?.duration) setProgress(v.currentTime / v.duration)
+      syncCue()
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)
@@ -97,6 +136,8 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
       else if (key === 'arrowleft' && v) v.currentTime = Math.max(0, v.currentTime - 3)
       else if (key === 'r') restart()
       else if (key === 'm') setSetting('sound', !sound)
+      else if (key === 'c') setSetting('captions', !captions)
+      else if (key === 'x') setSetting('speed', speed === 1 ? 2 : 1)
       else if (key === 'g') toggleSaved(lesson.id)
     }
     window.addEventListener('keydown', onKey)
@@ -115,6 +156,8 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
         className="absolute inset-0 size-full object-contain"
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
+        onSeeked={syncCue}
+        onTimeUpdate={syncCue}
         onEnded={() => {
           setEnded(true)
           setProgress(1)
@@ -142,6 +185,12 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
         </div>
       )}
 
+      {captions && !ended && cueIndex >= 0 && cues[cueIndex] && (
+        <p className="reel-caption" aria-hidden>
+          <span key={cueIndex}>{cues[cueIndex][2]}</span>
+        </p>
+      )}
+
       {soundBlocked && sound && playing && (
         <button type="button" onClick={toggle} className="absolute left-1/2 top-[24cqw] flex -translate-x-1/2 items-center gap-2 rounded-full bg-amber px-4 py-2 text-sm font-semibold text-ink">
           <Volume2 className="size-4" aria-hidden /> Toca para oír la voz
@@ -154,6 +203,12 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
         </Rail>
         <Rail label="Ver otra vez" onClick={restart}>
           <RotateCcw className="size-6" aria-hidden />
+        </Rail>
+        <Rail label={speed === 2 ? 'Velocidad x2: volver a x1' : 'Velocidad x1: poner x2'} onClick={() => setSetting('speed', speed === 1 ? 2 : 1)} pressed={speed === 2}>
+          <span className={`rounded-md px-1.5 py-1 text-[16px] font-extrabold leading-none tabular-nums ${speed === 2 ? 'bg-amber text-ink drop-shadow-none' : ''}`}>x{speed}</span>
+        </Rail>
+        <Rail label={captions ? 'Ocultar subtítulos' : 'Mostrar subtítulos'} onClick={() => setSetting('captions', !captions)} pressed={captions}>
+          <CaptionsIcon className={`size-6 ${captions ? '' : 'opacity-50'}`} aria-hidden />
         </Rail>
         <Rail label={sound ? 'Silenciar' : 'Activar sonido'} onClick={() => setSetting('sound', !sound)} pressed={sound}>
           {sound ? <Volume2 className="size-6" aria-hidden /> : <VolumeX className="size-6 opacity-60" aria-hidden />}
