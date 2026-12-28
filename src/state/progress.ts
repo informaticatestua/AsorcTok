@@ -44,8 +44,8 @@ export interface DayState {
 export interface Settings {
   sound: boolean
   captions: boolean
-  /** Velocidad de los vídeos: normal, una vez y media o el doble. */
-  speed: 1 | 1.5 | 2
+  /** Velocidad de los vídeos: normal, una vez y media, el doble o el cuádruple. */
+  speed: 1 | 1.5 | 2 | 4
   autoAdvance: boolean
   /** Vídeos nuevos al día. */
   dailyGoal: number

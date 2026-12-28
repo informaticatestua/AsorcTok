@@ -10,8 +10,8 @@ import type { PlayerProps } from './LessonPlayer'
 /** Una frase de los subtítulos: [inicio, fin, texto], en segundos del vídeo. */
 type Cue = [number, number, string]
 
-/** Velocidades que se van alternando con el botón: x1 → x1.5 → x2 → x1. */
-const SPEEDS = [1, 1.5, 2] as const
+/** Velocidades que se van alternando con el botón: x1 → x1.5 → x2 → x4 → x1. */
+const SPEEDS = [1, 1.5, 2, 4] as const
 type Speed = (typeof SPEEDS)[number]
 const asSpeed = (value: unknown): Speed => SPEEDS.find((s) => s === value) ?? 1
 const nextSpeed = (s: Speed): Speed => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length]
