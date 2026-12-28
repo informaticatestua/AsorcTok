@@ -2220,6 +2220,1869 @@
       "src": "libro",
       "level": 2,
       "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t33",
+      "q": "Vas a crear en Rocky Linux una cuenta que solo sirve para guardar correo: su directorio personal debe estar en `/var/vmail/buzon1` y no debe poder abrir sesión. ¿Qué orden usas?",
+      "options": [
+        "`useradd -m -d /var/vmail/buzon1 -s /bin/bash buzon1`",
+        "`useradd --no-create-home -d /var/vmail/buzon1 -s /sbin/nologin buzon1`",
+        "`useradd -m -d /home/buzon1 -s /sbin/nologin buzon1`",
+        "`useradd -m -d /var/vmail/buzon1 -s /sbin/nologin buzon1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-m` crea el directorio personal y `-d` dice dónde. La shell `/sbin/nologin` es un programa que solo muestra un aviso y termina, así que la cuenta no puede abrir una sesión interactiva, pero el correo se entrega igual.",
+      "whyNot": {
+        "0": "`/bin/bash` es una shell normal: la cuenta podría iniciar sesión, justo lo que no quieres en una cuenta de buzón.",
+        "1": "`--no-create-home` impide crear el directorio personal, así que `/var/vmail/buzon1` no existiría al terminar.",
+        "2": "Aquí la shell es correcta, pero `-d /home/buzon1` pone la carpeta en `/home`, fuera del volumen reservado al correo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t34",
+      "q": "Quieres que Postfix acepte también conexiones de clientes por el puerto 587 (submission). ¿Qué fichero editas para activar ese servicio?",
+      "options": [
+        "`/etc/postfix/main.cf`",
+        "`/etc/postfix/master.cf`",
+        "`/etc/postfix/access`",
+        "`/etc/services`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`master.cf` tiene una línea por cada servicio que lanza el proceso `master` de Postfix. Ahí está (comentada) la línea `submission` y basta con activarla para que Postfix escuche en el 587.",
+      "whyNot": {
+        "0": "`main.cf` guarda parámetros de cómo se procesa el correo (`mydestination`, `relayhost`...), no la lista de servicios que arrancan.",
+        "2": "`access` es una tabla para permitir o rechazar clientes concretos; no abre puertos nuevos.",
+        "3": "`/etc/services` solo asocia nombres de servicio con números de puerto para consultarlos; no activa nada en Postfix."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l08"
+    },
+    {
+      "id": "cap07-t35",
+      "q": "Un cliente de correo enviará mensajes a Postfix identificándose con usuario y contraseña y cifrando la sesión con `STARTTLS` después de conectar. ¿A qué puerto TCP se conecta?",
+      "options": [
+        "`465`",
+        "`587`",
+        "`25`",
+        "`110`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El 587 es el puerto de submission: el lugar donde los clientes entregan su correo al servidor, normalmente con autenticación y `STARTTLS` negociado sobre la conexión ya abierta.",
+      "whyNot": {
+        "0": "El 465 es SMTP con TLS implícito: se cifra desde el primer byte, sin pasar por `STARTTLS`.",
+        "2": "El 25 es el puerto de transferencia entre servidores (MTA a MTA); no está pensado para clientes que se autentican.",
+        "3": "El 110 es POP3, un protocolo para recoger correo, no para enviarlo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t36",
+      "q": "Un servidor Postfix con Postgrey responde `451` al primer mensaje de un remitente que no conoce. ¿Qué hace un MTA emisor que cumple el estándar al recibirlo?",
+      "options": [
+        "Da el mensaje por entregado",
+        "Devuelve el mensaje al remitente como rechazado",
+        "Lo vuelve a intentar pasado un tiempo",
+        "Manda el cuerpo con `DATA` sin esperar más"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los códigos `4xx` son fallos temporales: significan «ahora no, prueba luego». El greylisting (lista gris) se apoya en eso: los MTA legítimos reintentan solos y mucho software de spam no lo hace.",
+      "whyNot": {
+        "0": "La entrega correcta se confirma con un `250`; un `451` significa justo lo contrario.",
+        "1": "El rechazo definitivo sería un código `5xx`. Con `4xx` el emisor no devuelve nada, espera y reintenta.",
+        "3": "`DATA` se acepta con `354` y solo tras aceptar remitente y destinatario. Un `451` indica que esta vez no se acepta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t37",
+      "q": "Un atacante explota un fallo en el proceso de Postfix que atiende las conexiones SMTP desde Internet. ¿Qué rasgo del diseño de Postfix evita que consiga ser root?",
+      "options": [
+        "Los mensajes retenidos se guardan aparte de los nuevos",
+        "Cada tarea la hace un demonio pequeño con pocos privilegios",
+        "Su configuración se genera con macros `m4`",
+        "Los buzones viven en una partición aparte"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Postfix reparte el trabajo en programas pequeños, cada uno con su cuenta y solo los permisos que necesita (muchos incluso en un chroot, un directorio que hace de «raíz» falsa). Si cae uno, el atacante no llega a root.",
+      "whyNot": {
+        "0": "Separar colas ayuda al rendimiento y al orden del correo, pero no limita lo que puede hacer un proceso comprometido.",
+        "2": "Las macros `m4` son la forma de generar la configuración de sendmail, otro MTA; no aíslan procesos.",
+        "3": "Una partición propia evita que el correo llene el disco del sistema; no restringe privilegios de procesos."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t38",
+      "q": "Un `dnf install clamav postgrey` en Rocky Linux recién instalado dice que no encuentra los paquetes. ¿Qué orden ejecutas antes para poder instalarlos?",
+      "options": [
+        "`dnf update -y`",
+        "`dnf install -y clamav-update`",
+        "`dnf makecache`",
+        "`dnf install -y epel-release`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`epel-release` añade el repositorio EPEL (Extra Packages for Enterprise Linux), donde viven ClamAV, Postgrey y otros paquetes que Rocky no incluye. Con él activo ya puedes instalarlos con `dnf install`.",
+      "whyNot": {
+        "0": "`dnf update -y` actualiza lo que ya tienes instalado desde los repositorios actuales; no añade repositorios nuevos.",
+        "1": "Es un paquete más de ClamAV: sin el repositorio extra `dnf` no lo localiza, así que no soluciona nada.",
+        "2": "`dnf makecache` solo refresca la información de los repositorios que ya tienes configurados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t39",
+      "q": "En Rocky Linux quieres abrir de forma permanente en `firewalld` el acceso para que los clientes lean el correo por IMAP cifrado desde el primer byte. ¿Qué valor pones en `--add-service=`?",
+      "options": [
+        "`imap`",
+        "`imaps`",
+        "`pop3s`",
+        "`smtp-submission`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El servicio `imaps` de `firewalld` abre el puerto TCP 993, el de IMAP con TLS implícito. Como usas `--permanent`, después hay que ejecutar `firewall-cmd --reload` para que se aplique.",
+      "whyNot": {
+        "0": "`imap` abre el 143, el IMAP que empieza sin cifrar (y cifra después con `STARTTLS` si se pide).",
+        "2": "`pop3s` abre el 995, que es POP3 cifrado, otro protocolo distinto de IMAP.",
+        "3": "`smtp-submission` abre el 587, por donde los clientes envían correo; no sirve para leer buzones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t40",
+      "q": "En Rocky Linux con SELinux activo, Apache aloja Roundcube pero este no logra conectar con Dovecot ni con Postfix. ¿Qué orden permite esas conexiones de red y se mantiene tras reiniciar?",
+      "options": [
+        "`setsebool httpd_can_network_connect 1`",
+        "`setenforce 0`",
+        "`setsebool -P httpd_can_network_connect 1`",
+        "`setsebool -P httpd_can_sendmail 1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El booleano `httpd_can_network_connect` deja que los procesos de Apache abran conexiones salientes. La opción `-P` guarda el cambio de forma permanente; sin ella se pierde al reiniciar.",
+      "whyNot": {
+        "0": "Activa el booleano correcto, pero sin `-P` el cambio es temporal y desaparece al reiniciar.",
+        "1": "`setenforce 0` pone SELinux en modo permisivo para todo el sistema, y tampoco persiste. Es apagar la protección, no ajustarla.",
+        "3": "`httpd_can_sendmail` solo permite a Apache enviar correo con sendmail; no le deja conectar con el servidor IMAP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t41",
+      "q": "En Rocky Linux has añadido con `semanage fcontext` una regla de etiqueta SELinux para `/var/vmail(/.*)?`, pero los ficheros que ya existían conservan la etiqueta antigua. ¿Qué orden aplica la regla a lo existente?",
+      "options": [
+        "`chown -R postfix /var/vmail`",
+        "`restorecon -R /var/vmail`",
+        "`semanage fcontext -l`",
+        "`chmod -R 700 /var/vmail`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`semanage fcontext` solo guarda la regla. `restorecon` la aplica de verdad: relee las reglas y reetiqueta los ficheros, y con `-R` lo hace también en todo lo que cuelga del directorio.",
+      "whyNot": {
+        "0": "`chown` cambia el propietario del fichero, no su etiqueta SELinux.",
+        "2": "Con `-l` solo lista las reglas guardadas; no toca ningún fichero.",
+        "3": "`chmod` cambia permisos de lectura, escritura y ejecución (POSIX); la etiqueta SELinux es un atributo aparte."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t42",
+      "q": "Tus usuarios leerán el correo con un cliente IMAP y quieres que Postfix deje cada mensaje nuevo como un fichero suelto en `~/Maildir`. ¿Qué valor pones en `home_mailbox` de `main.cf`?",
+      "options": [
+        "`Maildir`",
+        "`mbox:~/Maildir`",
+        "`/var/mail`",
+        "`Maildir/`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `home_mailbox`, la barra final indica a Postfix que debe entregar en formato maildir (un fichero por mensaje) dentro de ese directorio del usuario. Sin la barra lo trataría como un único fichero mbox.",
+      "whyNot": {
+        "0": "Sin la barra final Postfix lo interpreta como un fichero mbox llamado `Maildir`, con todos los mensajes juntos.",
+        "1": "Esa sintaxis con prefijo de formato es de `mail_location` en Dovecot, no de `home_mailbox` en Postfix.",
+        "2": "`/var/mail` es el spool tradicional de buzones mbox, un fichero por usuario, no una carpeta maildir en su home."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t43",
+      "q": "En `smtpd_recipient_restrictions` de Postfix tienes `permit_mynetworks` antes de `check_policy_service inet:127.0.0.1:10023` (Postgrey). Un webmail en `127.0.0.1`, que está en `mynetworks`, envía un mensaje. ¿Qué pasa con el greylisting?",
+      "options": [
+        "Se aplica siempre, antes de mirar las redes de confianza",
+        "No se aplica: el cliente se acepta antes",
+        "Se aplica solo si el cliente se autentica con SASL",
+        "Se aplica, pero con un retardo menor"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Postfix evalúa las restricciones en orden y la primera que decide, gana. `permit_mynetworks` acepta a los clientes de confianza y corta ahí la lista, así que Postgrey ni se consulta para ellos.",
+      "whyNot": {
+        "0": "El orden de la lista manda: lo que va antes se evalúa primero, y aquí es `permit_mynetworks`.",
+        "2": "La autenticación SASL no interviene; basta con que la IP del cliente esté en `mynetworks`.",
+        "3": "No hay retardos intermedios: o la regla de Postgrey se consulta, o no se llega a ella. Aquí no se llega."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap07-t44",
+      "q": "Tu Postfix recibe mucho spam desde IP conocidas. Quieres que consulte la lista negra DNS `zen.spamhaus.org` y corte a los clientes que aparezcan. ¿Qué regla pones en `smtpd_recipient_restrictions`?",
+      "options": [
+        "`check_policy_service inet:127.0.0.1:10023`",
+        "`permit_mynetworks`",
+        "`reject_rbl_client zen.spamhaus.org`",
+        "`reject_unauth_destination`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`reject_rbl_client` hace una consulta DNS a la lista negra indicada (una DNSBL) con la IP del cliente. Si la zona la tiene registrada, Postfix rechaza la conexión.",
+      "whyNot": {
+        "0": "Es la consulta al servicio de políticas de Postgrey (greylisting): aplaza remitentes nuevos, no mira listas negras.",
+        "1": "Acepta sin más a los clientes de tus redes de confianza; no rechaza a nadie.",
+        "3": "Evita el relay abierto rechazando destinatarios de dominios que no gestionas; no consulta listas negras."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t45",
+      "q": "Postfix ya deja el correo en `~/Maildir` y quieres que Dovecot lo lea desde ahí. ¿Qué línea pones en `10-mail.conf`?",
+      "options": [
+        "`home_mailbox = Maildir/`",
+        "`mail_location = mbox:~/Maildir`",
+        "`mail_location = maildir:~/Maildir`",
+        "`mail_location = /var/spool/mail`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mail_location` le dice a Dovecot el formato y la ruta de los buzones. `maildir:` indica el formato maildir (un fichero por mensaje) y `~/Maildir` es la carpeta dentro del directorio personal de cada usuario.",
+      "whyNot": {
+        "0": "`home_mailbox` es un parámetro de Postfix, que decide dónde entrega; Dovecot no lo lee.",
+        "1": "El formato `mbox:` esperaría un único fichero con todos los mensajes, no una carpeta maildir.",
+        "3": "Apunta al spool tradicional de mbox, no a la carpeta `~/Maildir` donde Postfix está entregando."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t46",
+      "q": "Montas un Dovecot de pruebas en una red sin certificados TLS y quieres que los clientes puedan iniciar sesión tanto con `PLAIN` como con `LOGIN`. ¿Qué ajustes pones en `10-auth.conf`?",
+      "options": [
+        "`disable_plaintext_auth = yes` y `auth_mechanisms = plain login`",
+        "`disable_plaintext_auth = no` y `auth_mechanisms = plain`",
+        "`disable_plaintext_auth = no` y `auth_mechanisms = plain login`",
+        "`disable_plaintext_auth = yes` y `auth_mechanisms = plain`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Por defecto Dovecot no admite contraseñas en claro sin TLS (`disable_plaintext_auth = yes`). Con `no` las permites, y `auth_mechanisms` lista los métodos aceptados: aquí `plain` y `login`. Sin cifrado, las contraseñas viajan visibles.",
+      "whyNot": {
+        "0": "Declara los dos mecanismos, pero `yes` sigue bloqueando la autenticación en claro en conexiones sin TLS.",
+        "1": "Permite el texto plano, pero la lista solo trae `plain`: los clientes que usan `LOGIN` no podrían entrar.",
+        "3": "Mantiene el bloqueo del texto plano y además deja fuera `LOGIN`: cumple justo lo contrario de lo que pides."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t47",
+      "q": "Postfix devuelve errores temporales al evaluar la regla `check_policy_service inet:127.0.0.1:10023` de `smtpd_recipient_restrictions`. ¿Qué servicio compruebas primero que esté escuchando en ese puerto?",
+      "options": [
+        "`clamd`",
+        "`spamd`",
+        "Dovecot",
+        "Postgrey"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`check_policy_service` consulta un servicio externo de políticas por el socket indicado. En esa regla es Postgrey, el servidor de greylisting, que por defecto escucha en el puerto 10023. Si no está activo, Postfix no obtiene respuesta.",
+      "whyNot": {
+        "0": "`clamd` es el motor antivirus de ClamAV; no habla el protocolo de políticas de Postfix.",
+        "1": "`spamd` es el demonio de SpamAssassin: analiza el contenido, pero no atiende `check_policy_service`.",
+        "2": "Dovecot sirve los buzones por IMAP o POP3; Postfix no le consulta nada al recibir correo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t48",
+      "q": "Acabas de instalar ClamAV en Rocky Linux. Quieres descargar las firmas de virus más recientes y que el servicio `clamd@scan` se inicie ahora y en cada arranque. ¿Qué secuencia usas?",
+      "options": [
+        "`freshclam` y luego `systemctl start clamd@scan`",
+        "`sa-update` y luego `systemctl enable --now clamd@scan`",
+        "`clamdscan` y luego `systemctl enable --now clamd@scan`",
+        "`freshclam` y luego `systemctl enable --now clamd@scan`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`freshclam` es el actualizador de la base de firmas de ClamAV. `systemctl enable --now` hace dos cosas a la vez: habilita el servicio para los próximos arranques y lo inicia ya.",
+      "whyNot": {
+        "0": "Actualiza bien, pero `start` solo lo inicia ahora: tras reiniciar el servidor, `clamd@scan` no arrancaría.",
+        "1": "`sa-update` actualiza las reglas de SpamAssassin, no las firmas de ClamAV.",
+        "2": "`clamdscan` es el cliente que pide un análisis a `clamd`; no descarga firmas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t49",
+      "q": "Has creado en MariaDB la base de datos de Roundcube y un usuario con permisos sobre ella. Desde el directorio de Roundcube, ¿qué fichero le pasas al cliente `mysql` para crear las tablas?",
+      "options": [
+        "`config/config.inc.php`",
+        "`SQL/postgres.initial.sql`",
+        "`SQL/mysql.initial.sql`",
+        "`SQL/mssql.initial.sql`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Roundcube trae un script de esquema por cada motor de base de datos. `mysql.initial.sql` es el de MySQL y MariaDB: al cargarlo con `mysql` crea las tablas que la aplicación usará.",
+      "whyNot": {
+        "0": "Es el fichero de configuración de PHP: dice cómo conectar con la base, pero no crea ninguna tabla.",
+        "1": "Es el esquema pensado para PostgreSQL; MariaDB no entiende todo su SQL.",
+        "3": "Es el esquema para Microsoft SQL Server, otro motor distinto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t50",
+      "q": "Roundcube, Dovecot y Postfix están en la misma máquina. Roundcube debe leer el correo por IMAP sin TLS y enviar a Postfix sin autenticación, porque `127.0.0.1` está en `mynetworks`. ¿Qué puertos pones en `imap_host` y `smtp_host`?",
+      "options": [
+        "IMAP `993` y SMTP `587`",
+        "IMAP `143` y SMTP `587`",
+        "IMAP `993` y SMTP `25`",
+        "IMAP `143` y SMTP `25`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Sin TLS, IMAP usa el 143. Para enviar sin autenticarse, un cliente de confianza entrega por el 25, el puerto SMTP normal entre servidores; el 587 se reserva para clientes que se autentican.",
+      "whyNot": {
+        "0": "El 993 es IMAP con TLS implícito y el 587 es submission con autenticación; ninguno encaja con una conexión local sin TLS ni AUTH.",
+        "1": "El 143 vale para IMAP sin TLS, pero el 587 es submission, pensado para clientes que se identifican con AUTH.",
+        "2": "El 25 es correcto para SMTP local, pero el 993 es IMAP con TLS implícito, no el IMAP sin cifrar."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap07-t51",
+      "q": "Quieres cambiar en Rocky Linux la puntuación a partir de la cual SpamAssassin considera un mensaje como spam y la marca que añade al asunto. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/postfix/main.cf`",
+        "`/etc/mail/spamassassin/local.cf`",
+        "`/etc/clamd.d/scan.conf`",
+        "`/etc/postgrey/postgrey.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`local.cf` es el fichero donde se ponen las reglas locales de SpamAssassin: la puntuación mínima de spam (`required_score`), cómo reescribir el asunto (`rewrite_header`) y similares.",
+      "whyNot": {
+        "0": "`main.cf` configura Postfix y cómo se procesa el correo; no contiene las reglas de SpamAssassin.",
+        "2": "Es la configuración de la instancia `clamd@scan` de ClamAV, el antivirus, no del antispam.",
+        "3": "Configura Postgrey, el filtro de greylisting, que no puntúa mensajes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t52",
+      "q": "Quieres seguir un mensaje recibido por Postfix y encontrar su rastro en `/var/log/maillog`. ¿Qué cabecera del correo contiene el identificador de cola que debes buscar en el registro?",
+      "options": [
+        "`Return-Path`",
+        "`Message-ID`",
+        "`Received`",
+        "`Delivered-To`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cada servidor por el que pasa el mensaje añade una cabecera `Received` con su nombre y el identificador de cola que le asigna. Ese mismo identificador sale en las líneas de `/var/log/maillog` de ese servidor.",
+      "whyNot": {
+        "0": "Guarda la dirección a la que devolver los avisos de fallo (la del sobre), no un identificador de cola.",
+        "1": "Identifica el mensaje en conjunto y es igual en todos los saltos, mientras que cada servidor tiene su propio identificador de cola.",
+        "3": "Indica a qué buzón se entregó el mensaje, no el identificador interno de cola."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t53",
+      "q": "En FreeBSD has parado el Sendmail del sistema base para dejar libre el puerto 25 e instalado Postfix. ¿Qué fichero tienes que reemplazar por la plantilla `mailer.conf.postfix` para que `sendmail`, `mailq` y `newaliases` ejecuten los de Postfix?",
+      "options": [
+        "`/etc/rc.conf`",
+        "`/usr/local/etc/postfix/main.cf`",
+        "`/etc/mail/mailer.conf`",
+        "`/etc/mail/aliases`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/etc/mail/mailer.conf` dice a FreeBSD qué programa ejecutar cuando alguien llama a `sendmail`, `mailq` o `newaliases`. Con la plantilla de Postfix, esas órdenes pasan a ser las de Postfix.",
+      "whyNot": {
+        "0": "`/etc/rc.conf` guarda qué servicios arrancan con el sistema; no relaciona órdenes con ejecutables.",
+        "1": "Es la configuración de cómo Postfix procesa el correo; no cambia qué programa responde a `sendmail`.",
+        "3": "Es la lista de alias de destinatarios, no la correspondencia de utilidades de correo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t54",
+      "q": "Has instalado Postfix con `pkg` en FreeBSD. ¿Dónde está su `main.cf` y cómo haces que arranque con el sistema?",
+      "options": [
+        "Ruta `/etc/postfix/main.cf`; arranque con `systemctl enable postfix`",
+        "Ruta `/usr/local/etc/postfix/main.cf`; arranque con `systemctl enable postfix`",
+        "Ruta `/etc/postfix/main.cf`; arranque con `sysrc postfix_enable=\"YES\"`",
+        "Ruta `/usr/local/etc/postfix/main.cf`; arranque con `sysrc postfix_enable=\"YES\"`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En FreeBSD los programas instalados con `pkg` guardan su configuración bajo `/usr/local/etc`. Los servicios se habilitan en `/etc/rc.conf`, y `sysrc` es la herramienta que escribe ahí: `postfix_enable=\"YES\"`.",
+      "whyNot": {
+        "0": "Mezcla la ruta típica de Linux con `systemctl`; FreeBSD no usa `/etc/postfix` para paquetes ni systemd.",
+        "1": "La ruta sí es la de FreeBSD, pero `systemctl` es de systemd, que FreeBSD no usa.",
+        "2": "`sysrc` es lo correcto en FreeBSD, pero `/etc/postfix` es la ruta habitual en Linux, no la de los paquetes de FreeBSD."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t55",
+      "q": "Has configurado Dovecot con los usuarios del sistema y quieres comprobar desde la consola que una cuenta y su contraseña son válidas, sin abrir el webmail. ¿Qué orden usas?",
+      "options": [
+        "`doveadm reload`",
+        "`doveadm who`",
+        "`doveadm auth test usuario`",
+        "`doveconf auth_mechanisms`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`doveadm auth test` pide la contraseña y la comprueba contra la configuración de autenticación de Dovecot, mostrando si el inicio de sesión sería aceptado o no.",
+      "whyNot": {
+        "0": "`doveadm reload` hace que Dovecot relea su configuración; no prueba ninguna cuenta.",
+        "1": "`doveadm who` lista quién está conectado ahora mismo, no comprueba credenciales.",
+        "3": "`doveconf` muestra el valor de un parámetro, aquí los mecanismos permitidos, pero no autentica a nadie."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t56",
+      "q": "En FreeBSD quieres que Postgrey escuche en `127.0.0.1:10023` y retrase 60 segundos a los remitentes nuevos, usando las opciones `--inet` y `--delay`. ¿Qué variable defines con `sysrc`?",
+      "options": [
+        "`postgrey_enable`",
+        "`postgrey_flags`",
+        "`postfix_enable`",
+        "`spamd_flags`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En FreeBSD, la variable `<servicio>_flags` de `rc.conf` contiene los argumentos con que se arranca el demonio. Para Postgrey es `postgrey_flags`, por ejemplo `--inet=127.0.0.1:10023 --delay=60`.",
+      "whyNot": {
+        "0": "`postgrey_enable` solo activa o desactiva el servicio al arrancar; no pasa argumentos.",
+        "2": "`postfix_enable` habilita Postfix, no Postgrey.",
+        "3": "`spamd_flags` pasa argumentos al demonio de SpamAssassin, otro servicio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t57",
+      "q": "En FreeBSD has instalado SpamAssassin y activado `spamd_enable=\"YES\"`. ¿Qué orden arranca el demonio que escuchará en el puerto TCP 783?",
+      "options": [
+        "`service postgrey start`",
+        "`service clamav_clamd start`",
+        "`service spamassassin start`",
+        "`service sa-spamd start`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El script de arranque de SpamAssassin en FreeBSD se llama `sa-spamd`. Con `service sa-spamd start` arranca `spamd`, que atiende por defecto en el puerto 783.",
+      "whyNot": {
+        "0": "Arranca Postgrey, el servicio de greylisting, que escucha en el 10023.",
+        "1": "Arranca el motor antivirus ClamAV, otro programa distinto del antispam.",
+        "2": "Parece lógico por el nombre del programa, pero el script de arranque de FreeBSD no se llama así: es `sa-spamd`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t58",
+      "q": "Quieres instalar Postfix y Dovecot en un FreeBSD recién instalado. ¿Qué orden usas?",
+      "options": [
+        "`dnf install -y postfix dovecot`",
+        "`apt install -y postfix dovecot`",
+        "`pkg install -y postfix dovecot`",
+        "`pkg search postfix dovecot`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`pkg` es el gestor de paquetes binarios de FreeBSD: `pkg install` descarga e instala los programas y sus dependencias.",
+      "whyNot": {
+        "0": "`dnf` es el gestor de paquetes de Rocky Linux y otras distribuciones de la familia Red Hat; no existe en FreeBSD.",
+        "1": "`apt` es el gestor de Debian y Ubuntu; FreeBSD no lo trae.",
+        "3": "`pkg search` solo busca paquetes en el repositorio y muestra coincidencias; no instala nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t59",
+      "q": "En Windows Server automatizas hMailServer con PowerShell. Ya tienes `$hms` (el objeto `hMailServer.Application`, autenticado) y `$dom` con un dominio. ¿Cómo obtienes un objeto nuevo para crear un buzón en ese dominio?",
+      "options": [
+        "`$hms.Domains.Add()`",
+        "`$dom.Accounts.Add()`",
+        "`$dom.Domains.Add()`",
+        "`$hms.Accounts.Add()`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En la API COM de hMailServer, las cuentas cuelgan de su dominio. `$dom.Accounts.Add()` devuelve una cuenta vacía a la que se rellenan las propiedades y se guarda con `Save()`.",
+      "whyNot": {
+        "0": "`Domains.Add()` de la aplicación crea un dominio nuevo, no una cuenta dentro de uno ya existente.",
+        "2": "Un dominio no contiene otros dominios: la colección `Domains` está en el objeto de la aplicación.",
+        "3": "El objeto de la aplicación no tiene colección `Accounts`; las cuentas se crean desde cada dominio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t60",
+      "q": "En hMailServer quieres impedir que alguien desde fuera use tu servidor como relé para enviar correo entre dos dominios que no son tuyos. ¿Qué propiedad del rango de seguridad pones a `$false`?",
+      "options": [
+        "`AllowDeliveryFromLocalToLocal`",
+        "`AllowDeliveryFromLocalToRemote`",
+        "`AllowDeliveryFromRemoteToLocal`",
+        "`AllowDeliveryFromRemoteToRemote`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`AllowDeliveryFromRemoteToRemote` controla la entrega de un remitente externo a un destinatario externo, es decir, el relay abierto. Se desactiva y se guarda con `Save()`.",
+      "whyNot": {
+        "0": "Controla el correo entre cuentas de tu propio servidor; desactivarlo rompería el correo interno.",
+        "1": "Controla el envío de tus usuarios hacia el exterior; desactivarlo les impediría enviar correo.",
+        "2": "Controla la recepción de correo externo dirigido a tus cuentas; desactivarlo cortaría el correo entrante."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t61",
+      "q": "En Windows Server activas el antivirus ClamAV en hMailServer (`ClamAVEnabled`), con `clamd` en la misma máquina. ¿En qué puerto TCP debe escuchar `clamd` para que coincida con `ClamAVPort`?",
+      "options": [
+        "`3306`",
+        "`783`",
+        "`3310`",
+        "`10023`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El puerto TCP habitual del demonio `clamd` es el 3310. `ClamAVPort` en hMailServer debe valer lo mismo para que el servidor de correo le envíe los mensajes a analizar.",
+      "whyNot": {
+        "0": "El 3306 es el puerto de MySQL y MariaDB, no el de ClamAV.",
+        "1": "El 783 es el puerto de `spamd`, el demonio de SpamAssassin.",
+        "3": "El 10023 es el puerto habitual de Postgrey, el servicio de greylisting."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t62",
+      "q": "Al crear con PowerShell una lista negra DNS en hMailServer con `DNSBlackLists.Add()`, ¿qué propiedad guarda el patrón de respuesta del DNS (por ejemplo `127.0.0.*`) que se toma como coincidencia?",
+      "options": [
+        "`DNSHost`",
+        "`Score`",
+        "`ExpectedResult`",
+        "`RejectMessage`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ExpectedResult` es el patrón con el que se compara la respuesta DNS. Si el servidor de la lista negra contesta con una dirección que encaja, el cliente se considera listado.",
+      "whyNot": {
+        "0": "Guarda el nombre de la zona DNS que se consulta, no lo que debe responder.",
+        "1": "Es la puntuación que se suma cuando hay coincidencia, no el patrón que la detecta.",
+        "3": "Es el texto del error que se devuelve al remitente rechazado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t63",
+      "q": "Publicas Roundcube en IIS en Windows Server con una base SQLite. Con `icacls`, ¿qué permiso NTFS mínimo necesita la identidad web sobre la carpeta donde se guarda la base, para poder escribir en ella?",
+      "options": [
+        "`(R)`, solo lectura",
+        "`(RX)`, lectura y ejecución",
+        "`(M)`, modificar",
+        "`(F)`, control total"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SQLite escribe en el fichero de la base y crea y borra ficheros temporales en su carpeta, así que hace falta `M` (modificar). El código de la aplicación, en cambio, solo necesita `RX`: leer y ejecutar.",
+      "whyNot": {
+        "0": "Con solo lectura SQLite no podría guardar nada, y Roundcube fallaría al escribir en la base.",
+        "1": "Permite leer y ejecutar, pero no escribir. Es el permiso adecuado para el código, no para la base.",
+        "3": "Permite escribir, pero concede más de lo necesario (por ejemplo, cambiar permisos). Se busca el mínimo."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap07-t64",
+      "q": "¿Qué es el servicio SMTP y cuál es su modelo operativo?",
+      "options": [
+        "Un protocolo que sincroniza las carpetas del servidor con varios clientes",
+        "Un protocolo que descarga los mensajes al cliente y los borra del servidor",
+        "Un protocolo de texto que transfiere correo del MUA al MTA y entre MTA",
+        "Un programa que deposita cada mensaje recibido en el buzón local"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SMTP es el protocolo de aplicación, basado en texto plano, con el que se envía correo: desde el cliente (MUA) hasta su servidor (MTA) y de un servidor a otro. Solo transporta; no sirve para leer buzones.",
+      "whyNot": {
+        "0": "Eso describe IMAP, que deja el correo en el servidor y permite ver las mismas carpetas desde varios equipos.",
+        "1": "Eso describe POP3, que baja el correo al equipo. SMTP no lo recoge, solo lo envía.",
+        "3": "Eso lo hace un MDA (agente de entrega), que actúa después de que SMTP haya transportado el mensaje."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t65",
+      "q": "En Rocky Linux, un MUA entrega un mensaje a Postfix y este lo retransmite al MTA de otro dominio. ¿Qué puertos TCP de destino corresponden a esos dos saltos?",
+      "options": [
+        "`25` y `25`",
+        "`587` y `25`",
+        "`25` y `587`",
+        "`587` y `587`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El cliente entrega a su servidor por el 587 (submission, con autenticación y TLS). Entre servidores, Postfix localiza el destino por DNS (registro MX) y se conecta al 25, el puerto SMTP entre MTA.",
+      "whyNot": {
+        "0": "El primer salto de un cliente que se autentica usa submission (587), no el 25 de transferencia entre servidores.",
+        "2": "Invierte los puertos: el cliente usa el 587 y la retransmisión entre servidores usa el 25.",
+        "3": "El segundo salto es de servidor a servidor y va al 25; el 587 es para clientes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t66",
+      "q": "En Rocky Linux, Postfix debe enviar un mensaje a un dominio externo sin un servidor de retransmisión prefijado. ¿Qué registro DNS consulta para averiguar qué servidores reciben correo para ese dominio?",
+      "options": [
+        "`CNAME`",
+        "`NS`",
+        "`MX`",
+        "`TXT`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El registro MX (Mail eXchanger) lista los servidores que aceptan correo de un dominio, con su prioridad. El MTA emisor lo consulta y se conecta al servidor indicado.",
+      "whyNot": {
+        "0": "Un `CNAME` es un alias de un nombre a otro; no indica qué servidores reciben el correo.",
+        "1": "Un `NS` indica los servidores de nombres que gestionan la zona, no los de correo.",
+        "3": "Un `TXT` guarda texto libre, como las políticas SPF, pero no dice adónde entregar el correo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t67",
+      "q": "En Rocky Linux, ¿qué demonio de Postfix prepara las cabeceras de los mensajes recibidos, dejando a otro proceso la gestión de la cola?",
+      "options": [
+        "`smtpd`",
+        "`qmgr`",
+        "`local`",
+        "`cleanup`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`cleanup` recibe el mensaje ya entrante, completa o corrige sus cabeceras y reescribe direcciones, y lo deja en la cola. Después, `qmgr` es quien gestiona esa cola.",
+      "whyNot": {
+        "0": "`smtpd` atiende las conexiones SMTP que llegan y pasa el mensaje a `cleanup`; no arregla las cabeceras.",
+        "1": "`qmgr` es el gestor de la cola: decide qué mensaje se entrega y cuándo.",
+        "2": "`local` entrega el correo en los buzones locales, al final del recorrido."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t68",
+      "q": "En Rocky Linux, ¿por qué la gestión de colas de Postfix ayuda a mantener la entrada de correo cuando muchos destinos están temporalmente inaccesibles?",
+      "options": [
+        "Porque mueve los mensajes no entregados al buzón del remitente",
+        "Porque los reintentos esperan en una cola distinta de la de entrada",
+        "Porque borra el mensaje en cuanto un destino falla una vez",
+        "Porque detiene la recepción hasta vaciar todos los reintentos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Postfix usa directorios de cola distintos: `incoming` para lo que llega y `deferred` para lo que falló y se reintentará. Así los mensajes atascados no frenan a los nuevos.",
+      "whyNot": {
+        "0": "El MTA conserva los mensajes pendientes en sus propias colas; no los manda al buzón de nadie.",
+        "2": "Un fallo temporal no borra nada: el mensaje queda aplazado y se reintenta más tarde.",
+        "3": "Si parase la recepción mientras reintenta, los fallos de unos destinos bloquearían todo el correo nuevo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t69",
+      "q": "¿Por qué nos decantamos por Postfix para el laboratorio?",
+      "options": [
+        "Por su proceso único como root y su configuración con macros `m4`",
+        "Por ser un solo ejecutable con un fichero enorme de reglas ACL",
+        "Por sus demonios de pocos privilegios, sus ficheros legibles y sus colas por directorios",
+        "Por su diseño de Bernstein y su estructura de ficheros propia"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Postfix reparte el trabajo en demonios pequeños con pocos privilegios, tiene ficheros de configuración sencillos (`main.cf` y `master.cf`) y guarda las colas en directorios distintos. Es más seguro y fácil de mantener.",
+      "whyNot": {
+        "0": "Describe sendmail: un programa monolítico que corre como root y se configura con macros `m4`.",
+        "1": "Describe Exim: un único ejecutable con una configuración extensa de listas de control de acceso.",
+        "3": "Describe qmail, el MTA de Daniel J. Bernstein, seguro pero con una estructura de ficheros no estándar."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t70",
+      "q": "En Rocky Linux, ¿qué interfaz de Postfix permite integrar filtros externos que examinan mensajes durante la transacción de correo?",
+      "options": [
+        "`SASL`",
+        "`LMTP`",
+        "`Milter`",
+        "`Maildir`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Milter (mail filter) es una interfaz que permite que un programa externo, como un antivirus o un antispam, examine cada mensaje mientras el servidor lo recibe y decida aceptarlo, rechazarlo o modificarlo.",
+      "whyNot": {
+        "0": "SASL aporta mecanismos de autenticación de usuarios; no filtra contenido.",
+        "1": "LMTP es un protocolo para pasar mensajes a un agente de entrega local; no sirve para conectar filtros.",
+        "3": "Maildir es un formato de buzón (un fichero por mensaje), no una interfaz de filtrado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t71",
+      "q": "Tu proveedor exige SMTP con TLS implícito, es decir, cifrado desde que se abre la conexión y sin `STARTTLS`. ¿Qué puerto TCP configuras en el cliente?",
+      "options": [
+        "`25`",
+        "`587`",
+        "`995`",
+        "`465`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El 465 es SMTP con TLS implícito: la conexión se cifra desde el principio. En el 587 y el 25 se empieza en claro y el cifrado se pide después con `STARTTLS`.",
+      "whyNot": {
+        "0": "El 25 es el puerto de transferencia entre servidores; empieza sin cifrar y solo cifra si se negocia `STARTTLS`.",
+        "1": "El 587 es submission: la conexión empieza en claro y se cifra después con `STARTTLS`.",
+        "2": "El 995 es POP3 con TLS implícito, un protocolo de lectura de correo, no de envío."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t72",
+      "q": "En una sesión SMTP, la cabecera `From:` del mensaje dice una cosa, pero quieres que los avisos de fallo de entrega vuelvan a otra dirección. ¿Qué orden del diálogo SMTP fija esa dirección?",
+      "options": [
+        "`RCPT TO:`",
+        "`EHLO`",
+        "`MAIL FROM:`",
+        "`DATA`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`MAIL FROM:` indica el remitente del sobre, la dirección a la que se devuelven los avisos de error. Es independiente de la cabecera `From:` que ve el lector, que va dentro del texto tras `DATA`.",
+      "whyNot": {
+        "0": "`RCPT TO:` indica el destinatario del sobre, no el remitente.",
+        "1": "`EHLO` identifica al cliente y pide al servidor sus extensiones; no fija ninguna dirección de correo.",
+        "3": "`DATA` inicia el envío del contenido (cabeceras y cuerpo); el sobre ya se ha fijado antes."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t73",
+      "q": "Apache sirve Roundcube en Rocky Linux, pero no ejecuta los scripts PHP del webmail. Postfix, Dovecot y MariaDB ya funcionan. ¿Qué servicio falta por arrancar?",
+      "options": [
+        "`clamd@scan`",
+        "`php-fpm`",
+        "`nginx`",
+        "`postgrey`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`php-fpm` es el gestor de procesos que ejecuta el código PHP. Apache le pasa las peticiones de Roundcube y recibe de vuelta la página ya generada.",
+      "whyNot": {
+        "0": "`clamd@scan` es el motor antivirus; no ejecuta PHP.",
+        "2": "Nginx es otro servidor web alternativo a Apache; no hace falta si Apache ya atiende las peticiones.",
+        "3": "Postgrey hace greylisting en el correo entrante; no tiene relación con PHP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t74",
+      "q": "Pruebas Postfix con telnet y escribes `RCPT TO:` con una cuenta local que no existe. ¿Con qué código te rechaza el servidor?",
+      "options": [
+        "`451`",
+        "`250`",
+        "`550`",
+        "`354`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los códigos que empiezan por 5 son fallos permanentes: reintentar no serviría. `550` es el que se usa para «el usuario de destino no existe».",
+      "whyNot": {
+        "0": "`451` es un fallo temporal que invita a reintentar más tarde, no un fallo permanente.",
+        "1": "`250` significa que la orden se ha aceptado; el destinatario se habría admitido.",
+        "3": "`354` es la respuesta a `DATA`: «adelante, manda el mensaje». No tiene relación con destinatarios."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t75",
+      "q": "Un cliente quiere leer su correo por IMAP con TLS desde el primer byte. ¿A qué puerto TCP se conecta?",
+      "options": [
+        "`465`",
+        "`993`",
+        "`143`",
+        "`995`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El 993 es IMAP con TLS implícito: la conexión se cifra desde el principio. El 143 es el IMAP clásico, que empieza sin cifrar.",
+      "whyNot": {
+        "0": "El 465 es SMTP con TLS implícito, para enviar correo, no para leer buzones.",
+        "2": "El 143 es IMAP sin cifrado inicial; el cifrado, si se usa, se negocia después con `STARTTLS`.",
+        "3": "El 995 es POP3 con TLS implícito, un protocolo de lectura distinto de IMAP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t76",
+      "q": "Un cliente SMTP quiere identificarse con usuario y contraseña usando un mecanismo como `PLAIN` o `LOGIN`. ¿Qué orden SMTP envía?",
+      "options": [
+        "`STARTTLS`",
+        "`EHLO`",
+        "`AUTH`",
+        "`MAIL FROM:`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`AUTH` es la extensión de SMTP para autenticarse: el cliente indica el mecanismo (`PLAIN`, `LOGIN`...) y manda las credenciales. Se suele hacer tras cifrar la sesión.",
+      "whyNot": {
+        "0": "`STARTTLS` cifra la conexión, pero no identifica al usuario.",
+        "1": "`EHLO` saluda al servidor y le pide la lista de extensiones, entre ellas `AUTH`; no autentica.",
+        "3": "`MAIL FROM:` fija el remitente del sobre, que es una dirección, no una autenticación."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t77",
+      "q": "Por telnet, acabas de mandar la línea que solo lleva un punto para cerrar el texto de tu correo y el servidor lo da por bueno. ¿Qué código te devuelve?",
+      "options": [
+        "`220`",
+        "`354`",
+        "`250`",
+        "`221`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`250` es la respuesta de «hecho, todo correcto»: el servidor SMTP la envía cada vez que acepta una orden, y también cuando acepta el mensaje completo tras el punto final.",
+      "whyNot": {
+        "0": "`220` es el saludo con el que el servidor dice, nada más conectar, que está listo para atender.",
+        "1": "`354` se manda justo después de `DATA` y significa «empieza a escribir el mensaje»; no confirma que ya esté aceptado.",
+        "3": "`221` aparece al final de la sesión, cuando el servidor cierra la conexión tras recibir `QUIT`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t78",
+      "q": "En una sesión SMTP por telnet acabas de teclear `DATA`. El servidor contesta con un código que te autoriza a escribir cabeceras y cuerpo. ¿Cuál es?",
+      "options": [
+        "`250`",
+        "`354`",
+        "`221`",
+        "`220`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`354` es el «adelante, te escucho»: el servidor lo manda tras `DATA` para indicar que lo siguiente que escribas será el mensaje, hasta que cierres con una línea que solo tenga un punto.",
+      "whyNot": {
+        "0": "`250` confirma que una orden se ha cumplido (por ejemplo `MAIL FROM:` o `RCPT TO:`), pero no abre la fase de escribir el mensaje.",
+        "2": "`221` es el aviso de cierre de conexión que llega tras `QUIT`.",
+        "3": "`220` es el saludo inicial del servidor al conectarte, mucho antes de llegar a `DATA`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t79",
+      "q": "Has terminado de enviar tu mensaje y escribes `QUIT` en la sesión SMTP. ¿Con qué código confirma el servidor que cierra la conexión?",
+      "options": [
+        "`221`",
+        "`250`",
+        "`354`",
+        "`220`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`221` significa que el servidor cierra el canal de transmisión. Es la última respuesta de una sesión SMTP normal, la contestación a `QUIT`.",
+      "whyNot": {
+        "1": "`250` es la confirmación genérica de que una orden se ha ejecutado bien; no avisa de que se cierre la conexión.",
+        "2": "`354` es el permiso para empezar a escribir el mensaje tras `DATA`.",
+        "3": "`220` es el saludo con el que el servidor te recibe al abrir la conexión, justo lo contrario del cierre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t80",
+      "q": "Intentas entregar un mensaje a un buzón que sí existe pero ahora mismo no se puede usar, y el servidor responde con un fallo temporal de acceso al buzón. ¿Qué código ha devuelto?",
+      "options": [
+        "`550`",
+        "`553`",
+        "`450`",
+        "`451`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los códigos que empiezan por 4 son fallos temporales: puedes reintentar más tarde. `450` es el que dice que la acción pedida no se hizo porque el buzón no está disponible en este momento.",
+      "whyNot": {
+        "0": "`550` también habla de buzón no disponible, pero empieza por 5: es un fallo permanente (por ejemplo, el buzón no existe) y no merece reintento.",
+        "1": "`553` es permanente: el nombre del buzón no está permitido o está mal escrito.",
+        "3": "`451` es temporal, pero indica un error interno del servidor al procesar la petición, no un problema del buzón."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t81",
+      "q": "Un servidor de correo sufre un fallo interno mientras procesa tu envío y te pide que lo reintentes más tarde. ¿Qué código SMTP te manda?",
+      "options": [
+        "`451`",
+        "`450`",
+        "`550`",
+        "`553`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`451` significa «acción abortada por un error local en el procesamiento». Empieza por 4, así que es temporal: el emisor deja el mensaje en su cola y vuelve a probar luego. Es también el código con el que un filtro de listas grises aplaza el primer intento.",
+      "whyNot": {
+        "1": "`450` es temporal, pero concreta que el buzón del destinatario no está disponible ahora; no habla de un fallo interno del servidor.",
+        "2": "`550` es un fallo permanente (buzón inexistente o acceso denegado): el emisor no reintentará.",
+        "3": "`553` es un fallo permanente porque el nombre de buzón indicado no es válido."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t82",
+      "q": "Tu servidor de correo intenta entregar un mensaje y el servidor de destino responde con `550`. ¿Qué debe hacer tu servidor con ese mensaje?",
+      "options": [
+        "Reintentarlo más tarde desde la cola",
+        "Pasar a escribir las cabeceras y el cuerpo",
+        "Marcarlo como entregado y quitarlo de la cola",
+        "Devolverlo al remitente como no entregable"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los códigos que empiezan por 5 son fallos permanentes: repetir el mismo envío daría el mismo error. Por eso el servidor emisor lo da por fallido y genera un aviso (un rebote) para el remitente.",
+      "whyNot": {
+        "0": "Reintentar es la respuesta a los códigos 4xx, que son fallos temporales; con un 5xx solo se gastarían recursos.",
+        "1": "Empezar a transmitir el mensaje es lo que sigue a un `354` tras `DATA`, no a un error.",
+        "2": "Darlo por entregado corresponde a una respuesta 2xx, como `250`; aquí el destino ha rechazado el mensaje."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t83",
+      "q": "En un Postfix en marcha, otro servidor se conecta por el puerto 25 para dejarte un mensaje. ¿Qué proceso de Postfix atiende esa conexión SMTP entrante?",
+      "options": [
+        "`qmgr`",
+        "`smtpd`",
+        "`local`",
+        "`pickup`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`smtpd` es el proceso que habla SMTP con los servidores y clientes que se conectan a Postfix: recibe el mensaje y se lo pasa a `cleanup` para que siga su camino.",
+      "whyNot": {
+        "0": "`qmgr` es el gestor de la cola: decide adónde y cuándo se entrega cada mensaje, pero no habla con quien conecta.",
+        "2": "`local` es el que deposita el mensaje en el buzón de un usuario del propio servidor, al final del recorrido.",
+        "3": "`pickup` recoge los mensajes que se dejan en la carpeta de entrada local (los de programas del propio equipo), no los de conexiones SMTP."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t84",
+      "q": "Un mensaje ya ha pasado por `cleanup` y espera en la cola de Postfix. ¿Qué proceso lo recoge para decidir cómo y cuándo entregarlo?",
+      "options": [
+        "`smtpd`",
+        "`local`",
+        "`qmgr`",
+        "`cleanup`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`qmgr` es el gestor de colas («queue manager»): reparte el trabajo de entrega, decide el destino de cada mensaje y reintenta los que han fallado. No manda sobre los demás procesos; eso es cosa de `master`.",
+      "whyNot": {
+        "0": "`smtpd` recibe los mensajes por SMTP y los entrega a `cleanup`; no gestiona la cola.",
+        "1": "`local` solo se encarga de dejar el mensaje en el buzón de un usuario local, cuando `qmgr` se lo ordena.",
+        "3": "`cleanup` normaliza el mensaje y lo mete en la cola, pero ahí termina su trabajo; después ya no lo toca."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t85",
+      "q": "Postfix debe dejar un mensaje en el buzón de un usuario que existe en el propio servidor. ¿Qué proceso realiza esa entrega local?",
+      "options": [
+        "`cleanup`",
+        "`pickup`",
+        "`smtpd`",
+        "`local`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`local` es el agente de entrega para los usuarios de la propia máquina: coge el mensaje que le pasa `qmgr` y lo escribe en el buzón, o se lo cede a un filtro si hay uno configurado.",
+      "whyNot": {
+        "0": "`cleanup` pone en orden las cabeceras del mensaje y lo encola; no lo entrega a ningún buzón.",
+        "1": "`pickup` recoge mensajes que programas locales dejan en la carpeta de entrada; está al principio del recorrido, no al final.",
+        "2": "`smtpd` atiende conexiones SMTP que llegan por la red, es decir, la puerta de entrada."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t86",
+      "q": "En un servidor Rocky Linux con firewalld, tu Postfix debe recibir correo de otros servidores por el puerto 25. ¿Qué servicio añades con `firewall-cmd --add-service`?",
+      "options": [
+        "`smtp-submission`",
+        "`smtp`",
+        "`pop3`",
+        "`imap`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En firewalld, el servicio `smtp` abre el puerto TCP 25, el que usan los servidores de correo para pasarse mensajes entre sí.",
+      "whyNot": {
+        "0": "`smtp-submission` abre el 587, por donde los clientes de correo envían sus mensajes al servidor, no por donde se hablan los servidores.",
+        "2": "`pop3` abre el 110, el puerto para que los usuarios descarguen su correo con POP3.",
+        "3": "`imap` abre el 143, por donde los usuarios consultan sus buzones, no el correo entre servidores."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t87",
+      "q": "En Rocky Linux quieres que los clientes consulten sus buzones con IMAP estándar, por el puerto TCP 143. ¿Qué servicio de firewalld habilitas?",
+      "options": [
+        "`imaps`",
+        "`pop3`",
+        "`imap`",
+        "`smtp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El servicio `imap` de firewalld equivale al puerto TCP 143, el de IMAP sin cifrar desde el inicio. Se activa con `firewall-cmd --permanent --add-service=imap` y recargando.",
+      "whyNot": {
+        "0": "`imaps` abre el 993, que es IMAP envuelto en TLS desde el principio; es otro puerto.",
+        "1": "`pop3` abre el 110, que es el otro protocolo de lectura de correo (POP3, que descarga los mensajes).",
+        "3": "`smtp` abre el 25, usado para transferir correo entre servidores, no para leer buzones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t88",
+      "q": "Tus usuarios envían correo desde sus clientes por el puerto TCP 587 (submission). En Rocky Linux con firewalld, ¿qué servicio abres?",
+      "options": [
+        "`smtp-submission`",
+        "`smtp`",
+        "`smtps`",
+        "`pop3s`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`smtp-submission` es el servicio de firewalld para el puerto 587, el que usan los clientes de correo para entregar sus mensajes al servidor (normalmente con autenticación).",
+      "whyNot": {
+        "1": "`smtp` abre el 25, que se emplea para el correo entre servidores.",
+        "2": "`smtps` abre el 465, el SMTP cifrado desde el primer byte, otro puerto distinto del 587.",
+        "3": "`pop3s` abre el 995, que es POP3 sobre TLS para leer correo, no para enviarlo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t89",
+      "q": "En Rocky Linux con SELinux en Enforcing, una web en PHP no consigue enviar correo con `mail()` porque Apache no puede lanzar el sendmail local. ¿Qué booleano activas con `setsebool -P`?",
+      "options": [
+        "`httpd_can_network_connect`",
+        "`httpd_enable_homedirs`",
+        "`nis_enabled`",
+        "`httpd_can_sendmail`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los booleanos de SELinux son interruptores que permiten acciones concretas. `httpd_can_sendmail` autoriza a los procesos de Apache a enviar correo, y con `-P` el cambio sobrevive a reinicios.",
+      "whyNot": {
+        "0": "`httpd_can_network_connect` deja a Apache abrir conexiones de red salientes en general; no le permite ejecutar el agente de correo local.",
+        "1": "`httpd_enable_homedirs` permite servir contenido desde los directorios personales, nada que ver con el correo.",
+        "2": "`nis_enabled` permite a los servicios usar NIS (un servicio de cuentas en red), no enviar correo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t90",
+      "q": "En Rocky Linux guardas los buzones virtuales en `/var/vmail`, fuera de los directorios personales. Con SELinux en Enforcing, ¿qué tipo asignas a esa ruta con `semanage fcontext`?",
+      "options": [
+        "`mail_home_rw_t`",
+        "`etc_mail_t`",
+        "`mail_spool_t`",
+        "`postfix_spool_t`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mail_spool_t` es el tipo SELinux del almacén de buzones (como `/var/spool/mail`). Al etiquetar `/var/vmail` con él, los servicios de correo pueden leer y escribir allí.",
+      "whyNot": {
+        "0": "`mail_home_rw_t` es para buzones que viven dentro del directorio personal del usuario (por ejemplo `~/Maildir`), justo lo que aquí se descarta.",
+        "1": "`etc_mail_t` etiqueta ficheros de configuración de correo bajo `/etc/mail`, no buzones.",
+        "3": "`postfix_spool_t` es el tipo de las colas internas de Postfix en `/var/spool/postfix`, donde el correo está a medio procesar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t91",
+      "q": "Estás editando `main.cf` y debes indicar el nombre completo (FQDN) de tu servidor de correo, `mail.ejemplo.com`. ¿Qué parámetro defines?",
+      "options": [
+        "`mydomain`",
+        "`myhostname`",
+        "`mynetworks`",
+        "`mydestination`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`myhostname` guarda el nombre de host completo de la máquina, con su dominio, por ejemplo `mail.ejemplo.com`. Postfix lo usa para presentarse en el saludo SMTP y en las cabeceras.",
+      "whyNot": {
+        "0": "`mydomain` guarda solo la parte del dominio (`ejemplo.com`), sin el nombre de la máquina.",
+        "2": "`mynetworks` lista las redes cuyos equipos son de confianza para reenviar correo, no nombra al servidor.",
+        "3": "`mydestination` enumera los dominios para los que este servidor entrega el correo en local."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t92",
+      "q": "Tu servidor se llama `mail.ejemplo.com` y quieres fijar explícitamente que el dominio de Internet del sistema es `ejemplo.com`. ¿Qué parámetro de `main.cf` toca?",
+      "options": [
+        "`mydestination`",
+        "`myhostname`",
+        "`mydomain`",
+        "`myorigin`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mydomain` define el dominio de Internet al que pertenece el sistema de correo (`ejemplo.com`). Si no lo pones, Postfix lo deduce quitando el primer trozo del nombre del servidor.",
+      "whyNot": {
+        "0": "`mydestination` es la lista de dominios cuyo correo se entrega en este mismo servidor, no el dominio propio como tal.",
+        "1": "`myhostname` lleva el nombre completo de la máquina (`mail.ejemplo.com`), no solo el dominio.",
+        "3": "`myorigin` decide qué dominio se añade a los remitentes locales que no lo indican; suele apuntar a `mydomain`, pero no lo define."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t93",
+      "q": "Un script del servidor manda correo como el usuario `backup`, sin ningún dominio. ¿Qué parámetro de `main.cf` decide el dominio que Postfix añade al remitente para dejarlo como `backup@dominio`?",
+      "options": [
+        "`myhostname`",
+        "`myorigin`",
+        "`mynetworks`",
+        "`mydomain`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`myorigin` es el dominio que Postfix pega al correo que sale de usuarios locales sin dominio. Por defecto vale el nombre del servidor y es habitual apuntarlo a `$mydomain`.",
+      "whyNot": {
+        "0": "`myhostname` identifica al servidor en el saludo SMTP; no es el parámetro que completa el remitente.",
+        "2": "`mynetworks` define qué redes pueden enviar sin autenticarse; no altera ninguna dirección.",
+        "3": "`mydomain` fija el dominio del sistema, pero el que se añade al remitente lo marca `myorigin`, aunque suela valer lo mismo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t94",
+      "q": "Los PC de la red `192.168.1.0/24` deben poder mandar correo a Internet a través de tu Postfix sin identificarse. ¿Qué parámetro de `main.cf` amplías?",
+      "options": [
+        "`inet_interfaces`",
+        "`myorigin`",
+        "`mydestination`",
+        "`mynetworks`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mynetworks` es la lista de redes y equipos de confianza. Con la regla `permit_mynetworks`, Postfix les deja reenviar correo sin pedirles usuario y contraseña.",
+      "whyNot": {
+        "0": "`inet_interfaces` decide en qué direcciones locales escucha Postfix, no quién puede reenviar.",
+        "1": "`myorigin` solo elige el dominio que se añade a los remitentes locales.",
+        "2": "`mydestination` lista los dominios cuyo correo se entrega en este servidor; añadir una red ahí no tiene sentido."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t95",
+      "q": "Tu servidor Postfix tiene direcciones IPv4 e IPv6, pero solo quieres que utilice IPv4. ¿Qué parámetro de `main.cf` cambias?",
+      "options": [
+        "`inet_protocols`",
+        "`inet_interfaces`",
+        "`myhostname`",
+        "`mydestination`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`inet_protocols` indica qué familias de protocolo IP usa Postfix: `ipv4`, `ipv6` o `all`. Poniéndolo a `ipv4` deja de usar IPv6 aunque el equipo lo tenga.",
+      "whyNot": {
+        "1": "`inet_interfaces` elige en qué direcciones o tarjetas escucha, pero no limita la versión de IP que se usa.",
+        "2": "`myhostname` es el nombre del servidor y no afecta a las versiones de IP.",
+        "3": "`mydestination` son los dominios que se entregan en local, nada que ver con IPv4 o IPv6."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t96",
+      "q": "Quieres que Postfix solo escuche conexiones SMTP en `127.0.0.1` y no en el resto de tarjetas de red. ¿Qué parámetro de `main.cf` ajustas?",
+      "options": [
+        "`mynetworks`",
+        "`inet_interfaces`",
+        "`inet_protocols`",
+        "`mydestination`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`inet_interfaces` selecciona las direcciones de red locales en las que Postfix acepta conexiones. Con `loopback-only` o `127.0.0.1` solo atiende al propio equipo.",
+      "whyNot": {
+        "0": "`mynetworks` dice a qué clientes se les deja reenviar sin autenticarse, pero no cambia en qué direcciones escucha el servidor.",
+        "2": "`inet_protocols` elige IPv4 o IPv6, no las direcciones concretas de escucha.",
+        "3": "`mydestination` es la lista de dominios que se entregan en local, no controla la escucha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t97",
+      "q": "Un comercial viaja y envía correo por tu Postfix desde una red que no es de confianza, pero inicia sesión con usuario y contraseña. ¿Qué regla de `smtpd_recipient_restrictions` le deja enviar?",
+      "options": [
+        "`permit_sasl_authenticated`",
+        "`permit_mynetworks`",
+        "`check_policy_service`",
+        "`reject_unauth_destination`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`permit_sasl_authenticated` acepta a los clientes que se han identificado con SASL (el mecanismo de autenticación de usuario y contraseña del correo), estén en la red que estén.",
+      "whyNot": {
+        "1": "`permit_mynetworks` acepta por la dirección IP del cliente, solo si está en una red de confianza; el comercial no lo está.",
+        "2": "`check_policy_service` consulta a un programa externo (por ejemplo Postgrey) para decidir; no mira si el cliente se ha autenticado.",
+        "3": "`reject_unauth_destination` rechaza los destinos que el servidor no tiene autorizados; no concede permiso a nadie."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t98",
+      "q": "Quieres que tu Postfix no sea un relay abierto y rechace el correo dirigido a dominios que no gestiona ni tiene autorizado reenviar. ¿Qué regla de `smtpd_recipient_restrictions` usas?",
+      "options": [
+        "`reject_rbl_client`",
+        "`reject_unauth_destination`",
+        "`permit_sasl_authenticated`",
+        "`check_policy_service`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`reject_unauth_destination` corta el reenvío a destinos ajenos que no están autorizados. Sin ella, cualquiera podría usar tu servidor para mandar spam a terceros (un «relay abierto»).",
+      "whyNot": {
+        "0": "`reject_rbl_client` rechaza a los clientes cuya IP figura en una lista negra, no mira el destino del mensaje.",
+        "2": "`permit_sasl_authenticated` hace lo contrario: da paso a quien se ha autenticado.",
+        "3": "`check_policy_service` pregunta a un servicio de políticas externo, como Postgrey, y no vigila los destinos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t99",
+      "q": "Has instalado Postgrey y quieres que Postfix le consulte cada mensaje para aplicar listas grises. ¿Qué regla añades a `smtpd_recipient_restrictions`?",
+      "options": [
+        "`reject_rbl_client`",
+        "`permit_mynetworks`",
+        "`permit_sasl_authenticated`",
+        "`check_policy_service`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`check_policy_service` hace que Postfix pregunte a un servicio de políticas externo si debe aceptar el mensaje. Se escribe con la dirección de Postgrey, por ejemplo `check_policy_service inet:127.0.0.1:10023`.",
+      "whyNot": {
+        "0": "`reject_rbl_client` consulta listas negras de IP por DNS; es otra técnica antispam distinta de las listas grises.",
+        "1": "`permit_mynetworks` acepta a los clientes de las redes de confianza y no consulta a ningún servicio.",
+        "2": "`permit_sasl_authenticated` acepta a los usuarios autenticados; no tiene relación con Postgrey."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t100",
+      "q": "Con Postfix 3.4 o posterior quieres que escriba su registro directamente en `/var/log/maillog`, sin pasar por syslog. ¿Qué parámetro de `main.cf` usas?",
+      "options": [
+        "`syslog_name`",
+        "`maillog_file`",
+        "`syslog_facility`",
+        "`debug_peer_level`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`maillog_file` le dice a Postfix el fichero donde guardar su propio registro. Con él, Postfix escribe el log por su cuenta en lugar de enviarlo al servicio syslog.",
+      "whyNot": {
+        "0": "`syslog_name` cambia el texto con el que Postfix etiqueta sus mensajes en syslog; sigue pasando por syslog.",
+        "2": "`syslog_facility` elige la categoría del mensaje en syslog, otra vez dentro de syslog.",
+        "3": "`debug_peer_level` sube el nivel de detalle del registro para ciertos clientes, pero no decide dónde se escribe."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t101",
+      "q": "Acabas de instalar Dovecot y quieres que ofrezca solo IMAP, sin POP3. ¿Qué directiva ajustas?",
+      "options": [
+        "`auth_mechanisms`",
+        "`mail_location`",
+        "`disable_plaintext_auth`",
+        "`protocols`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`protocols` lista los protocolos que Dovecot pone en marcha: `imap`, `pop3` o ambos. Si dejas solo `imap`, el servicio POP3 no se activa.",
+      "whyNot": {
+        "0": "`auth_mechanisms` indica con qué métodos se puede autenticar un usuario, no qué protocolos se ofrecen.",
+        "1": "`mail_location` señala dónde están los buzones en el disco y en qué formato.",
+        "2": "`disable_plaintext_auth` impide entrar con contraseña en claro si la conexión no está cifrada; no activa ni apaga protocolos."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t102",
+      "q": "Dovecot tiene su configuración repartida en `conf.d` y debes cambiar la ruta donde busca los buzones de los usuarios. ¿Qué fichero editas?",
+      "options": [
+        "`10-auth.conf`",
+        "`10-ssl.conf`",
+        "`10-master.conf`",
+        "`10-mail.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`10-mail.conf` reúne los ajustes del almacenamiento del correo, entre ellos `mail_location`, que indica dónde están los buzones y qué formato usan.",
+      "whyNot": {
+        "0": "`10-auth.conf` trata de la autenticación: métodos permitidos y cómo se comprueban los usuarios.",
+        "1": "`10-ssl.conf` contiene los certificados y las opciones de cifrado TLS.",
+        "2": "`10-master.conf` define los servicios de Dovecot y sus puertos y sockets, no la ubicación de los buzones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t103",
+      "q": "Con Dovecot configurado en varios ficheros dentro de `conf.d`, quieres cambiar los mecanismos de autenticación que acepta. ¿Qué fichero tocas?",
+      "options": [
+        "`10-mail.conf`",
+        "`10-auth.conf`",
+        "`10-master.conf`",
+        "`10-ssl.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`10-auth.conf` agrupa los ajustes de autenticación, incluidos los mecanismos con los que los clientes pueden identificarse (`auth_mechanisms`).",
+      "whyNot": {
+        "0": "`10-mail.conf` va de dónde y cómo se guardan los buzones.",
+        "2": "`10-master.conf` configura los servicios y los sockets que escuchan, no los métodos de identificación.",
+        "3": "`10-ssl.conf` recoge los certificados y el cifrado de las conexiones; es otro asunto distinto de la autenticación."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t104",
+      "q": "Instalas Roundcube con MariaDB y debes indicarle cómo conectarse a su base de datos. ¿Qué clave de `config.inc.php` lleva esa cadena de conexión?",
+      "options": [
+        "`temp_dir`",
+        "`log_dir`",
+        "`db_dsnw`",
+        "`plugins`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`db_dsnw` guarda el DSN (la cadena con tipo de base de datos, usuario, contraseña, servidor y nombre) que Roundcube usa para conectarse y escribir en la base de datos.",
+      "whyNot": {
+        "0": "`temp_dir` es la carpeta para ficheros temporales, como los adjuntos que se están subiendo.",
+        "1": "`log_dir` indica dónde guardar los registros de Roundcube, no cómo conectar con la base de datos.",
+        "3": "`plugins` lista los complementos activados en el webmail."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t105",
+      "q": "El webmail Roundcube no muestra ninguna carpeta porque no sabe a qué servidor pedir los buzones. ¿Qué clave de `config.inc.php` apuntas hacia el servidor IMAP?",
+      "options": [
+        "`imap_host`",
+        "`smtp_host`",
+        "`product_name`",
+        "`des_key`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`imap_host` indica el servidor IMAP al que Roundcube se conecta para leer los buzones de cada usuario; por ejemplo `localhost` si Dovecot está en la misma máquina.",
+      "whyNot": {
+        "1": "`smtp_host` es el servidor al que Roundcube entrega los mensajes que se envían, no del que lee los buzones.",
+        "2": "`product_name` es el nombre que muestra la interfaz web; no afecta a la conexión.",
+        "3": "`des_key` es la clave que Roundcube usa para cifrar datos de sesión, como la contraseña temporal del usuario."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t106",
+      "q": "En Roundcube, los usuarios ya leen su correo pero al enviar les falla la conexión. ¿Qué clave de `config.inc.php` debes revisar, la que indica el servidor de salida?",
+      "options": [
+        "`imap_host`",
+        "`des_key`",
+        "`smtp_host`",
+        "`support_url`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`smtp_host` señala el servidor SMTP al que Roundcube entrega los mensajes salientes, normalmente con su puerto, como `localhost:587`.",
+      "whyNot": {
+        "0": "`imap_host` es el servidor del que se leen los buzones; si la lectura funciona, esa clave está bien.",
+        "1": "`des_key` es una clave para cifrar datos internos de la sesión; no tiene que ver con el envío.",
+        "3": "`support_url` es solo la dirección de ayuda que se muestra a los usuarios."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t107",
+      "q": "Vas a cambiar el servidor de correo de Roundcube y no quieres que una actualización te borre los cambios. ¿Qué fichero editas, el que guarda solo tus valores locales?",
+      "options": [
+        "`defaults.inc.php`",
+        "`config.php`",
+        "`index.php`",
+        "`config.inc.php`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`config.inc.php` contiene tu configuración local y sobrescribe los valores de fábrica. Así, al actualizar Roundcube, tus ajustes se conservan.",
+      "whyNot": {
+        "0": "`defaults.inc.php` trae los valores por defecto que distribuye Roundcube; editarlo es perder los cambios al actualizar.",
+        "1": "`config.php` no es el fichero de configuración de Roundcube; es un nombre genérico que él no lee.",
+        "2": "`index.php` es el punto de entrada de la aplicación web, es código y no configuración."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t108",
+      "q": "Postfix consulta a Postgrey con `check_policy_service inet:127.0.0.1:...`. ¿En qué puerto TCP escucha Postgrey normalmente?",
+      "options": [
+        "`10024`",
+        "`3310`",
+        "`10023`",
+        "`783`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Postgrey escucha por defecto en el puerto TCP `10023` de la propia máquina. Es el que pones en `check_policy_service` y el que puedes comprobar con `ss -tlnp`.",
+      "whyNot": {
+        "0": "`10024` se parece, pero es el puerto habitual de reinyección de otros filtros de correo (como amavis), no el de Postgrey.",
+        "1": "`3310` es el puerto del demonio del antivirus ClamAV.",
+        "3": "`783` es el puerto de `spamd`, el demonio de SpamAssassin."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t109",
+      "q": "Un cliente con línea doméstica no puede conectar por el puerto 25 a servidores de correo externos porque su proveedor lo bloquea. ¿Cuál es el motivo principal de ese bloqueo?",
+      "options": [
+        "Dejar el puerto libre para consultas DNS",
+        "Obligar a usar IMAP en vez de POP3",
+        "Reducir el spam de ordenadores infectados",
+        "Impedir que el correo viaje cifrado"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un PC infectado (parte de una botnet, una red de equipos controlados a distancia) enviaría spam directo por el 25. Bloqueándolo, los usuarios legítimos mandan por el 587 con sus credenciales.",
+      "whyNot": {
+        "0": "El DNS usa el puerto 53; el 25 es de SMTP y no se bloquea para reservarlo.",
+        "1": "POP3 e IMAP sirven para leer correo (110 y 143) y no dependen del puerto 25.",
+        "3": "El bloqueo no tiene que ver con el cifrado; de hecho, el 25 admite STARTTLS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t110",
+      "q": "Tu Postfix rechaza temporalmente el primer intento de entrega de cada remitente desconocido (listas grises) y así baja mucho el spam. ¿Por qué funciona?",
+      "options": [
+        "Se pide usuario y contraseña al emisor",
+        "Se comprueba si su IP está en una lista negra",
+        "Se analiza el texto buscando palabras sospechosas",
+        "Los emisores de spam suelen no volver a intentarlo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un servidor de correo legítimo trata un error temporal reintentando más tarde, y entonces el mensaje pasa. Muchos programas de spam disparan una sola vez y no vuelven.",
+      "whyNot": {
+        "0": "Las listas grises no autentican a nadie; el aplazamiento afecta a cualquier remitente nuevo.",
+        "1": "Consultar listas negras es otra técnica antispam (RBL, por DNS), distinta del aplazamiento.",
+        "2": "Analizar el contenido lo hacen programas como SpamAssassin; las listas grises ni siquiera leen el mensaje."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t111",
+      "q": "Al revisar un servidor de correo ves que su fichero de configuración final no se edita a mano: se genera pasando un fichero de macros por `m4`. ¿De qué servidor se trata?",
+      "options": [
+        "`Postfix`",
+        "`Sendmail`",
+        "`Exim`",
+        "`qmail`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Sendmail tiene una configuración muy compleja, por lo que se escribe un fichero corto de macros (`sendmail.mc`) y `m4`, un procesador de macros, lo expande en el `sendmail.cf` completo.",
+      "whyNot": {
+        "0": "Postfix se configura con ficheros de texto sencillos, `main.cf` y `master.cf`, con líneas de parámetro igual a valor.",
+        "2": "Exim se configura con un fichero de texto propio que se edita directamente, sin generarlo con `m4`.",
+        "3": "qmail se configura con muchos ficheros pequeños de control, uno por ajuste, no con macros."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l06"
+    },
+    {
+      "id": "cap07-t112",
+      "q": "Postfix intentó entregar un mensaje, pero el servidor remoto estaba caído y devolvió un error temporal. ¿En qué cola esperará para ser reintentado?",
+      "options": [
+        "`incoming`",
+        "`active`",
+        "`hold`",
+        "`deferred`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La cola `deferred` guarda los mensajes cuya entrega ha fallado de forma temporal. Postfix los reintenta cada cierto tiempo sin estorbar a los mensajes nuevos.",
+      "whyNot": {
+        "0": "`incoming` recibe los mensajes recién llegados, antes de que el gestor de colas los atienda.",
+        "1": "`active` contiene los mensajes que se están intentando entregar en este momento.",
+        "2": "`hold` retiene mensajes que el administrador ha apartado a propósito; no es donde van los fallos temporales."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t113",
+      "q": "En un servidor con Postfix y Dovecot, los usuarios envían correo autenticándose con las mismas cuentas con las que leen su buzón. Además de guardar el correo, ¿qué hace Dovecot por Postfix?",
+      "options": [
+        "Puntuar los mensajes con reglas heurísticas",
+        "Consultar listas negras por DNS",
+        "Comprobar las credenciales mediante SASL",
+        "Aplazar el primer intento de entrega"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Postfix delega en Dovecot la autenticación SASL: le pregunta si usuario y contraseña son válidos. Así el mismo sistema de cuentas sirve para enviar y para leer.",
+      "whyNot": {
+        "0": "Puntuar mensajes con reglas es el trabajo de SpamAssassin, no de Dovecot.",
+        "1": "Postfix consulta las listas negras por su cuenta con `reject_rbl_client`, sin intervención de Dovecot.",
+        "3": "El aplazamiento del primer intento es la función de Postgrey (listas grises)."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t114",
+      "q": "Quieres un programa que analice cada mensaje, le sume puntos según reglas heurísticas y lo marque como spam si pasa de un umbral. ¿Cuál instalas?",
+      "options": [
+        "`Postgrey`",
+        "`ClamAV`",
+        "`SpamAssassin`",
+        "`Dovecot`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SpamAssassin suma puntos por cada regla que cumple el mensaje (cabeceras raras, palabras típicas de spam...) y lo clasifica como spam si el total supera un umbral configurable.",
+      "whyNot": {
+        "0": "Postgrey aplica listas grises: aplaza el primer intento de entrega sin leer el contenido.",
+        "1": "ClamAV es un antivirus que busca malware con una base de firmas, no puntúa el spam.",
+        "3": "Dovecot es el servidor IMAP/POP3 que da acceso a los buzones; no filtra mensajes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t115",
+      "q": "Quieres que tu servidor de correo analice los adjuntos en busca de virus comparándolos con una base de firmas. ¿Qué programa usas?",
+      "options": [
+        "`SpamAssassin`",
+        "`ClamAV`",
+        "`Postgrey`",
+        "`Roundcube`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "ClamAV es un antivirus de código abierto: compara los ficheros, como los adjuntos, con su base de firmas (huellas de malware conocido) y avisa si coinciden.",
+      "whyNot": {
+        "0": "SpamAssassin puntúa el contenido para detectar correo no deseado, no busca virus.",
+        "2": "Postgrey solo aplica listas grises, aplazando el primer intento de cada remitente nuevo.",
+        "3": "Roundcube es un cliente de correo web, la interfaz que ven los usuarios."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t116",
+      "q": "Quieres que ClamAV reconozca también los virus aparecidos esta semana. ¿Qué comando descarga la base de firmas más reciente?",
+      "options": [
+        "`sa-update`",
+        "`clamscan`",
+        "`clamdscan`",
+        "`freshclam`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`freshclam` es el actualizador de ClamAV: baja las firmas nuevas para que el motor detecte las amenazas recientes. Suele ejecutarse de forma periódica y automática.",
+      "whyNot": {
+        "0": "`sa-update` actualiza las reglas de SpamAssassin, no las firmas de ClamAV.",
+        "1": "`clamscan` analiza ficheros en busca de virus, pero con la base que ya tiene; no la actualiza.",
+        "2": "`clamdscan` hace el análisis a través del demonio de ClamAV ya en marcha; tampoco actualiza nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t117",
+      "q": "Los empleados leen y escriben su correo desde el navegador, entrando en `https://webmail.empresa.com`, que usa Roundcube. ¿Qué papel cumple Roundcube?",
+      "options": [
+        "Servidor IMAP que guarda los buzones",
+        "Cliente de correo que funciona por web",
+        "Filtro que detecta el correo no deseado",
+        "Servidor que transfiere correo entre dominios"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Roundcube es un webmail: un cliente de correo (MUA) que se usa desde el navegador. Lee los buzones pidiéndolos por IMAP a otro servidor y envía los mensajes por SMTP.",
+      "whyNot": {
+        "0": "El servidor IMAP que guarda y sirve los buzones es otro programa, como Dovecot; Roundcube solo se conecta a él.",
+        "2": "Detectar el spam lo hacen programas como SpamAssassin o Postgrey, no el webmail.",
+        "3": "Transferir correo entre dominios es la tarea de un MTA como Postfix."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap07-t118",
+      "q": "En un servidor con Postfix, Dovecot, Postgrey y Roundcube, una usuaria abre el webmail y ve sus carpetas y mensajes. ¿Qué programa le sirve esos mensajes por IMAP desde los buzones?",
+      "options": [
+        "`Roundcube`",
+        "`Postgrey`",
+        "`Postfix`",
+        "`Dovecot`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Dovecot es el servidor IMAP (y POP3) de la pila: lee los buzones guardados en el disco, en este caso en formato Maildir, y se los ofrece a los clientes, como Roundcube.",
+      "whyNot": {
+        "0": "Roundcube es el cliente que pide los mensajes por IMAP y los muestra en el navegador; no los sirve.",
+        "1": "Postgrey solo aplaza el primer intento de los remitentes desconocidos (listas grises).",
+        "2": "Postfix es el MTA: transporta el correo entre servidores, pero no ofrece IMAP a los usuarios."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t119",
+      "q": "Acaba de llegar un mensaje a un buzón Maildir y la usuaria aún no ha abierto su cliente de correo. ¿En qué subdirectorio está?",
+      "options": [
+        "`cur`",
+        "`tmp`",
+        "`new`",
+        "`inbox`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un Maildir tiene tres subdirectorios. `new` contiene los mensajes ya entregados que ningún cliente ha visto todavía; cuando un cliente los detecta, pasan a `cur`.",
+      "whyNot": {
+        "0": "`cur` guarda los mensajes que el cliente ya ha visto o procesado, no los recién llegados.",
+        "1": "`tmp` es donde se escribe el mensaje mientras se entrega; solo se mueve a `new` cuando está completo.",
+        "3": "`inbox` no es ningún subdirectorio estándar de un Maildir."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap07-t120",
+      "q": "Postfix debe comprobar si la IP del cliente que conecta figura en una lista negra como la de Spamhaus. ¿Con qué protocolo hace la consulta?",
+      "options": [
+        "`SMTP`",
+        "`HTTP`",
+        "`DNS`",
+        "`LDAP`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las listas negras (RBL) se consultan por DNS: Postfix pregunta por un nombre formado con la IP invertida y el dominio de la lista. Si ese nombre existe, la IP está listada.",
+      "whyNot": {
+        "0": "SMTP es el protocolo con el que se transporta el correo, no el que se usa para consultar listas negras.",
+        "1": "Las listas negras no se consultan con peticiones web; un DNS responde mucho más rápido y con menos carga.",
+        "3": "LDAP sirve para consultar directorios de usuarios y cuentas, no listas de IP maliciosas."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

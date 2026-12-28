@@ -2259,6 +2259,2755 @@
       "src": "propia",
       "level": 2,
       "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t33",
+      "q": "Te conectas con `telnet` al puerto 80 de un Apache y quieres que te devuelva el contenido de `/index.php` hablando HTTP/1.1. ¿Qué línea escribes primero?",
+      "options": [
+        "`HTTP/1.1 200 OK`",
+        "`Host: ejemplo.com`",
+        "`GET /index.php HTTP/1.1`",
+        "`HEAD /index.php HTTP/1.1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La petición HTTP empieza por una línea con tres datos: el método (`GET` pide el contenido), la ruta del fichero y la versión del protocolo. Las cabeceras, como `Host`, van después.",
+      "whyNot": {
+        "0": "Es la línea de estado con la que empieza la respuesta del servidor, no lo que escribe el cliente.",
+        "1": "`Host` es una cabecera de la petición: se escribe después de la primera línea y dice a qué sitio te diriges.",
+        "3": "`HEAD` pide solo las cabeceras de la respuesta, sin el cuerpo de la página, así que no recibirías el contenido."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l01"
+    },
+    {
+      "id": "cap09-t34",
+      "q": "Tu Apache ya sirve un dominio y quieres alojar un segundo dominio en la misma máquina, cada uno con su propia carpeta de páginas. ¿Qué bloque de configuración creas para el sitio nuevo?",
+      "options": [
+        "`<Location>`",
+        "`<VirtualHost>`",
+        "`<FilesMatch>`",
+        "`<Directory>`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un `<VirtualHost>` (sitio virtual) describe un sitio completo dentro de Apache: su `ServerName` (el dominio) y su `DocumentRoot` (la carpeta de sus páginas). Así un mismo servidor aloja varias webs.",
+      "whyNot": {
+        "0": "`<Location>` aplica directivas a un trozo de las URL de un sitio que ya existe; no crea un sitio nuevo.",
+        "2": "`<FilesMatch>` aplica directivas a los ficheros cuyo nombre encaja con un patrón, por ejemplo todos los `.php`.",
+        "3": "`<Directory>` da opciones y permisos a una carpeta del disco, pero no define un dominio ni su carpeta de documentos."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l07"
+    },
+    {
+      "id": "cap09-t35",
+      "q": "Alojas dos webs HTTPS en la misma IP y el mismo puerto 443, cada una con su propio certificado. ¿Qué extensión de TLS permite que el servidor sepa qué certificado presentar?",
+      "options": [
+        "`ALPN`",
+        "`HSTS`",
+        "`SNI`",
+        "`OCSP stapling`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con **SNI** (Server Name Indication) el navegador dice el nombre del sitio al empezar el saludo TLS, antes de cifrar nada. Con ese nombre el servidor elige el certificado correcto aunque compartan IP y puerto.",
+      "whyNot": {
+        "0": "`ALPN` sirve para acordar el protocolo de aplicación que irá dentro de TLS, por ejemplo HTTP/1.1 o HTTP/2.",
+        "1": "`HSTS` es una cabecera HTTP que obliga al navegador a usar siempre HTTPS con ese sitio; no elige certificados.",
+        "3": "`OCSP stapling` adjunta la prueba de que el certificado no ha sido revocado; no decide cuál se presenta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t36",
+      "q": "Un Apache atiende `www.uno.com` y `www.dos.com` en la misma IP y el puerto 80. ¿Qué cabecera de la petición HTTP usa para decidir qué sitio entregar?",
+      "options": [
+        "`Accept`",
+        "`Referer`",
+        "`User-Agent`",
+        "`Host`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La cabecera `Host` lleva el nombre del sitio que escribió el usuario. Como varias webs comparten IP y puerto, Apache la lee para saber cuál de sus hosts virtuales debe responder.",
+      "whyNot": {
+        "0": "`Accept` lista los tipos de contenido que el navegador sabe recibir, no el sitio pedido.",
+        "1": "`Referer` indica desde qué página se llegó a este enlace.",
+        "2": "`User-Agent` identifica al navegador y su versión, no el dominio que se pide."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t37",
+      "q": "En Rocky Linux con Apache (`/etc/httpd`) quieres poner la configuración de un sitio en un fichero propio que el servidor cargue solo, sin tocar el fichero principal. ¿En qué carpeta lo dejas?",
+      "options": [
+        "`conf.modules.d/`",
+        "`sites-enabled/`",
+        "`conf/`",
+        "`conf.d/`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El fichero principal `httpd.conf` incluye todos los `*.conf` de `conf.d/`. Basta con dejar ahí un fichero nuevo, por ejemplo `vhosts.conf`, y se carga al reiniciar. Nginx hace lo mismo con su propio `conf.d/`.",
+      "whyNot": {
+        "0": "`conf.modules.d/` guarda fragmentos que cargan módulos con `LoadModule`, no sitios.",
+        "1": "`sites-enabled/` es la convención de Debian y Ubuntu; en Rocky el paquete no la trae.",
+        "2": "`conf/` contiene el fichero principal `httpd.conf`; un fichero que dejes ahí no se carga por sí solo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t38",
+      "q": "En Rocky Linux acabas de editar la configuración del servidor web y quieres comprobar su sintaxis antes de reiniciar. ¿Qué comando usas para Apache y cuál para Nginx?",
+      "options": [
+        "`httpd -v` y `nginx -v`",
+        "`httpd -t` y `nginx -t`",
+        "`httpd -t` y `nginx -s reload`",
+        "`apache2ctl configtest` y `nginx -t`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La opción `-t` (test) revisa la sintaxis de la configuración y sale sin arrancar ni parar nada. Funciona igual en `httpd` (Apache en Rocky) y en `nginx`.",
+      "whyNot": {
+        "0": "`-v` solo muestra la versión del programa; no valida nada.",
+        "2": "`nginx -s reload` no comprueba: ordena a Nginx recargar la configuración, y si tiene errores puede fallar al aplicarla.",
+        "3": "`apache2ctl` es el nombre que usa Debian; en Rocky el paquete `httpd` trae `apachectl`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t39",
+      "q": "Tu sitio en Apache 2.4 es público: cualquier visitante debe ver sus páginas sin usuario ni contraseña. ¿Qué línea pones dentro de su bloque `<Directory>`?",
+      "options": [
+        "`Require valid-user`",
+        "`Require local`",
+        "`Require all granted`",
+        "`Require all denied`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Require all granted` es la sintaxis de Apache 2.4 para permitir el acceso a todo el mundo, sin pedir identificación.",
+      "whyNot": {
+        "0": "`Require valid-user` exige que el visitante se haya autenticado con un usuario válido.",
+        "1": "`Require local` solo deja pasar a clientes que se conectan desde la propia máquina.",
+        "3": "`Require all denied` hace lo contrario: bloquea el acceso a todos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t40",
+      "q": "En Rocky Linux necesitas que el servidor web guarde también mensajes de depuración en su log de errores. ¿Qué escribes en Apache y qué en Nginx?",
+      "options": [
+        "`LogLevel warn` y `error_log /ruta debug;`",
+        "`LogLevel debug` y `error_log /ruta warn;`",
+        "`ErrorLog debug` y `error_log /ruta debug;`",
+        "`LogLevel debug` y `error_log /ruta debug;`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En Apache el nivel lo fija `LogLevel` y en Nginx va como último valor de `error_log`, detrás de la ruta. Con `debug` en ambos se registra todo, incluida la depuración.",
+      "whyNot": {
+        "0": "Con `LogLevel warn`, Apache descarta la depuración: solo apunta avisos y errores más graves.",
+        "1": "Con `warn` al final de `error_log`, Nginx no guarda los mensajes de depuración.",
+        "2": "`ErrorLog` indica el fichero del log, no el nivel; escribir `debug` ahí lo tomaría como nombre de fichero."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t41",
+      "q": "Quieres que cada sitio de tu Apache guarde sus visitas en un fichero propio, con la página de procedencia (Referer) y el navegador (User-Agent) de cada petición. ¿Qué línea pones en su host virtual?",
+      "options": [
+        "`CustomLog /ruta common`",
+        "`ErrorLog /ruta combined`",
+        "`CustomLog /ruta combined`",
+        "`LogFormat /ruta combined`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`CustomLog` define dónde se guarda el registro de accesos y con qué formato. El formato `combined` añade el Referer y el User-Agent al formato básico.",
+      "whyNot": {
+        "0": "`common` es un formato válido, pero solo guarda IP, fecha, petición, código y tamaño; faltan Referer y User-Agent.",
+        "1": "`ErrorLog` guarda el log de errores del servidor, no las visitas, y no recibe un formato de accesos.",
+        "3": "`LogFormat` define un formato con nombre, pero no dice dónde se guarda el log; esa ruta no es un formato válido."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t42",
+      "q": "Un sitio Nginx tiene `try_files $uri $uri/ /index.php?$args;`. Pides `/catalogo?pag=2` y no existe ningún fichero ni carpeta con ese nombre. ¿A qué dirección interna acaba yendo Nginx?",
+      "options": [
+        "`/index.php`",
+        "`/catalogo/index.php`",
+        "`/index.php?pag=2`",
+        "`/catalogo/index.php?pag=2`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`try_files` prueba cada opción en orden y, si ninguna existe, usa la última como redirección interna. `$args` contiene la consulta original (`pag=2`), así que el destino es `/index.php?pag=2`.",
+      "whyNot": {
+        "0": "Es la ruta correcta, pero sin `$args` la consulta original se pierde y la regla sí la conserva.",
+        "1": "La regla de reserva apunta a `/index.php` en la raíz; no añade la carpeta pedida delante.",
+        "3": "Conserva la consulta, pero la regla no antepone `/catalogo`; el destino es `/index.php` de la raíz."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t43",
+      "q": "En Rocky Linux con SELinux en modo Enforcing quieres que Apache solo lea el árbol web, salvo una carpeta de subidas donde también debe escribir. Con `semanage fcontext`, ¿qué tipo das al árbol y cuál a esa carpeta?",
+      "options": [
+        "Árbol `httpd_sys_rw_content_t`, subidas `httpd_sys_rw_content_t`",
+        "Árbol `httpd_sys_content_t`, subidas `httpd_sys_content_t`",
+        "Árbol `httpd_sys_content_t`, subidas `httpd_sys_rw_content_t`",
+        "Árbol `httpd_sys_rw_content_t`, subidas `httpd_sys_content_t`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`httpd_sys_content_t` permite a Apache solo leer, y `httpd_sys_rw_content_t` leer y escribir. Se da el de escritura solo a la carpeta que lo necesita y luego se aplica con `restorecon`.",
+      "whyNot": {
+        "0": "Daría escritura a todo el árbol; un fallo en la web podría modificar cualquier fichero.",
+        "1": "Toda la web quedaría de solo lectura, también la carpeta de subidas, que no podría guardar nada.",
+        "3": "Está al revés: permite escribir en todo el árbol y deja la carpeta de subidas sin poder escribir."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t44",
+      "q": "En Rocky Linux quieres que el dominio `httpd_t` de SELinux trate todo el contenido web como un único tipo (leer, escribir y ejecutar), y que el cambio siga activo tras reiniciar. ¿Qué ejecutas?",
+      "options": [
+        "`setsebool -P httpd_can_network_connect 1`",
+        "`setsebool httpd_unified 1`",
+        "`setsebool -P httpd_enable_homedirs 1`",
+        "`setsebool -P httpd_unified 1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`httpd_unified` es el booleano de SELinux que unifica el tratamiento de todo el contenido web. La opción `-P` guarda el valor en la política para que persista tras reiniciar.",
+      "whyNot": {
+        "0": "`httpd_can_network_connect` deja a Apache abrir conexiones de red hacia fuera; no unifica el contenido.",
+        "1": "Es el booleano adecuado, pero sin `-P` el cambio solo vale hasta el siguiente reinicio.",
+        "2": "`httpd_enable_homedirs` permite servir las carpetas personales de los usuarios, no unifica el contenido web."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t45",
+      "q": "El árbol web de un sitio pertenece al usuario `apache` y al grupo `nginx`. Quieres que ambos puedan escribir y que el resto solo pueda leer y entrar en las carpetas. ¿Qué modo aplicas con `chmod -R`?",
+      "options": [
+        "`755`",
+        "`664`",
+        "`777`",
+        "`775`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `775` el propietario y el grupo tienen lectura, escritura y paso (`rwx`) y los demás solo lectura y paso (`r-x`). Así escriben el usuario `apache` y los procesos del grupo `nginx`.",
+      "whyNot": {
+        "0": "Con `755` solo escribe el propietario; el grupo `nginx` solo podría leer.",
+        "1": "`664` no tiene el permiso de paso (`x`) en las carpetas, así que nadie podría entrar en ellas.",
+        "2": "`777` también da escritura a todos los demás usuarios, justo lo que quieres evitar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t46",
+      "q": "Has descargado un `.tar.gz` de WordPress cuyo contenido va dentro de una carpeta `wordpress/` y quieres extraerlo directamente en la raíz del sitio, sin esa carpeta intermedia. ¿Qué opción de `tar` usas?",
+      "options": [
+        "`--strip-components=2`",
+        "`--no-same-owner`",
+        "`--strip-components=1`",
+        "`--keep-old-files`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--strip-components=1` quita el primer nivel de cada ruta del paquete (aquí `wordpress/`) al extraer, y el resto de la estructura queda igual.",
+      "whyNot": {
+        "0": "Quitaría dos niveles y ficheros como los de `wp-content/` perderían también su carpeta.",
+        "1": "`--no-same-owner` decide qué propietario se asigna a los ficheros extraídos; no cambia las rutas.",
+        "3": "`--keep-old-files` evita sobrescribir ficheros que ya existen; no recorta carpetas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t47",
+      "q": "WordPress necesita saber la base de datos, el usuario y la contraseña que va a usar. El paquete trae la plantilla `wp-config-sample.php`. ¿Con qué nombre la copias para rellenarla?",
+      "options": [
+        "`settings.php`",
+        "`wp-settings.php`",
+        "`configuration.php`",
+        "`wp-config.php`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "WordPress lee sus datos de conexión de `wp-config.php`. La plantilla `wp-config-sample.php` solo es un ejemplo: se copia con ese nombre y se edita la copia.",
+      "whyNot": {
+        "0": "`settings.php` es el nombre que usa Drupal para su configuración.",
+        "1": "`wp-settings.php` es un fichero interno de WordPress que carga componentes; no es el que se edita para la base de datos.",
+        "2": "`configuration.php` es el fichero de configuración de Joomla."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t48",
+      "q": "Desde el navegador (herramientas de desarrollo, pestaña Red) quieres saber qué servidor web te ha respondido, si Apache o Nginx. ¿Qué cabecera de la respuesta lo indica?",
+      "options": [
+        "`Content-Type`",
+        "`X-Powered-By`",
+        "`Server`",
+        "`Host`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La cabecera `Server` de la respuesta suele nombrar el programa del servidor web (por ejemplo, Apache o nginx). Se ve en la pestaña Red, al elegir la petición.",
+      "whyNot": {
+        "0": "`Content-Type` dice el formato del contenido devuelto, como `text/html`.",
+        "1": "`X-Powered-By` suele mostrar la tecnología de la aplicación, por ejemplo PHP, no el servidor web.",
+        "3": "`Host` es una cabecera de la petición y contiene el nombre del sitio solicitado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t49",
+      "q": "En FreeBSD quieres instalar con `pkg` el servidor web Apache en su serie 2.4. ¿Qué paquete pides?",
+      "options": [
+        "`apache22`",
+        "`apache2`",
+        "`httpd`",
+        "`apache24`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En FreeBSD el nombre del paquete lleva la serie de versión: `apache24` instala Apache 2.4, con `pkg install apache24`.",
+      "whyNot": {
+        "0": "`apache22` corresponde a la serie 2.2, antigua, no a la 2.4.",
+        "1": "`apache2` es el nombre del paquete en Debian y Ubuntu, no en FreeBSD.",
+        "2": "`httpd` es el nombre del paquete en Red Hat y Rocky Linux."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t50",
+      "q": "Tienes dos `<VirtualHost *:80>` para dos sitios distintos. Quieres que, si alguien entra por IP o con un nombre que no coincide con ninguno, vea la portada por defecto del servidor. ¿Cómo lo organizas?",
+      "options": [
+        "Un host con esa portada, escrito el primero",
+        "Un host con esa portada, escrito el último",
+        "Un `DocumentRoot` global con la portada, sin host propio"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cuando ningún `ServerName` ni `ServerAlias` coincide, Apache usa el primer host virtual definido para esa IP y puerto. Poniendo primero el host de la portada, ese será el predeterminado.",
+      "whyNot": {
+        "1": "Si va el último, el primer sitio sigue siendo el predeterminado y recibiría las peticiones sin coincidencia.",
+        "2": "Con hosts virtuales definidos para ese puerto, las peticiones van a ellos; el `DocumentRoot` global no se usa."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t51",
+      "q": "Al ejecutar `apachectl configtest` aparece `AH00558: Could not reliably determine the server's fully qualified domain name` y después `Syntax OK`. ¿Cómo haces desaparecer el aviso?",
+      "options": [
+        "Poniendo `ServerRoot` fuera de cualquier bloque",
+        "Poniendo `ServerName` fuera de cualquier bloque",
+        "Poniendo `ServerName` solo dentro de un `<VirtualHost>`",
+        "Poniendo `ServerAlias` fuera de cualquier bloque"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El aviso se refiere al nombre del servidor principal, no al de un sitio. Se arregla con un `ServerName` global, por ejemplo `ServerName localhost`. `Syntax OK` indica que, sintácticamente, la configuración está bien.",
+      "whyNot": {
+        "0": "`ServerRoot` es la carpeta base de la configuración; no da nombre al servidor.",
+        "2": "El `ServerName` de un host virtual nombra ese sitio, pero no el servidor principal que el aviso reclama.",
+        "3": "`ServerAlias` añade nombres alternativos a un host virtual y no vale como directiva global."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t52",
+      "q": "Has extraído Drupal y en `sites/default/` está `default.settings.php`. Para preparar la configuración del sitio, ¿qué fichero creas copiándolo?",
+      "options": [
+        "`sites/default/settings.local.php`",
+        "`sites/settings.php`",
+        "`sites/default/settings.php`",
+        "`sites/default/files/settings.php`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Drupal lee su configuración de `sites/default/settings.php`. El fichero `default.settings.php` es solo la plantilla: se copia con ese nombre en la misma carpeta.",
+      "whyNot": {
+        "0": "`settings.local.php` es un fichero opcional de ajustes locales; no sustituye al principal.",
+        "1": "Falta la carpeta del sitio (`default`); Drupal no lo buscaría directamente en `sites/`.",
+        "3": "`files/` es la carpeta de los archivos subidos al sitio, no de su configuración."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t53",
+      "q": "El árbol web pertenece a `www:www`. Quieres que todos puedan leerlo y entrar en las carpetas, pero que solo escriba el propietario; y que en una carpeta concreta también escriba el grupo, sin dar escritura a los demás. ¿Qué modos usas, en ese orden (árbol y carpeta)?",
+      "options": [
+        "`750` y `775`",
+        "`755` y `775`",
+        "`755` y `777`",
+        "`644` y `664`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`755` da al propietario lectura, escritura y paso, y a grupo y demás solo lectura y paso. `775` añade escritura al grupo en la carpeta concreta, y los demás siguen sin poder escribir.",
+      "whyNot": {
+        "0": "`750` impide a los demás usuarios leer y entrar en el árbol, cuando debían poder hacerlo.",
+        "2": "`777` daría escritura en esa carpeta a cualquier usuario, no solo al grupo.",
+        "3": "Sin el permiso de paso (`x`), nadie puede entrar en las carpetas; para carpetas hacen falta `755` o `775`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t54",
+      "q": "Con PowerShell y el módulo WebAdministration, ¿qué orden añade a un sitio IIS ya existente llamado `Web1` el nombre `www.ejemplo.com` por HTTP en el puerto 80?",
+      "options": [
+        "`New-Website -Name Web1 -Port 80 -HostHeader www.ejemplo.com`",
+        "`New-WebBinding -Name Web1 -Protocol http -Port 80 -HostHeader www.ejemplo.com`",
+        "`Remove-WebBinding -Name Web1 -Protocol http -Port 80 -HostHeader www.ejemplo.com`",
+        "`New-WebBinding -Name www.ejemplo.com -Protocol http -Port 80 -HostHeader Web1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`New-WebBinding` añade un enlace (binding) a un sitio existente: `-Name` es el sitio y `-HostHeader` el nombre al que responderá, además de protocolo y puerto.",
+      "whyNot": {
+        "0": "`New-Website` intenta crear un sitio nuevo; como `Web1` ya existe, no sirve para añadirle un nombre.",
+        "2": "`Remove-WebBinding` hace lo contrario: elimina ese enlace en lugar de crearlo.",
+        "3": "Intercambia los datos: `-Name` debe ser el sitio (`Web1`) y `-HostHeader` el nombre que envía el navegador."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t55",
+      "q": "Un navegador pide dos páginas a un Apache reutilizando la misma conexión TCP. ¿Qué significa que HTTP sea un protocolo sin estado?",
+      "options": [
+        "Cada petición se trata sin recordar las anteriores",
+        "Cada petición debe abrir una conexión nueva",
+        "El servidor recuerda al cliente mientras dure la conexión",
+        "El navegador manda las cabeceras solo la primera vez"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Sin estado quiere decir que el servidor no guarda memoria entre peticiones: cada una debe traer todo lo necesario, por ejemplo una cookie para identificar la sesión.",
+      "whyNot": {
+        "1": "Reutilizar la conexión TCP es posible justamente porque cada petición es independiente.",
+        "2": "Que el servidor recuerde algo entre peticiones sería tener estado; HTTP no lo hace por sí mismo.",
+        "3": "Las cabeceras se envían en cada petición, aunque la conexión TCP se reutilice."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t56",
+      "q": "Estás mirando una petición HTTP/1.1 capturada. ¿Qué cabecera usa el navegador para decir qué tipos de contenido acepta como respuesta?",
+      "options": [
+        "`Content-Type`",
+        "`User-Agent`",
+        "`Accept`",
+        "`Cookie`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El navegador envía `Accept` en la petición con los formatos que sabe recibir, por ejemplo `text/html`. El servidor la usa para elegir qué devolver.",
+      "whyNot": {
+        "0": "`Content-Type` indica el formato del contenido que se envía en ese mensaje, no el que se acepta.",
+        "1": "`User-Agent` identifica el programa cliente y su versión.",
+        "3": "`Cookie` devuelve al servidor las cookies que el navegador guardó antes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t57",
+      "q": "Una biblioteca que usa tu web en Apache no es segura con varios hilos. ¿Qué modo de funcionamiento (MPM) eliges para que cada conexión la atienda un proceso independiente?",
+      "options": [
+        "`worker`",
+        "`event`",
+        "`mpm_winnt`",
+        "`prefork`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`prefork` crea un proceso hijo por conexión, sin hilos compartidos, y por eso admite bibliotecas no seguras con hilos. A cambio gasta más memoria.",
+      "whyNot": {
+        "0": "`worker` usa varios hilos dentro de cada proceso, justo lo que esa biblioteca no tolera.",
+        "1": "`event` también atiende las peticiones con hilos, aunque gestiona mejor las conexiones inactivas.",
+        "2": "`mpm_winnt` es el modo de Apache en Windows, no una opción para Linux."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t58",
+      "q": "Con la opción por defecto, Apache busca ficheros `.htaccess` en cada carpeta de la ruta en cada petición. ¿Qué coste evitas si pasas esas reglas a la configuración principal y desactivas esa búsqueda?",
+      "options": [
+        "La negociación TLS de cada conexión",
+        "Las consultas al disco para localizar esos ficheros",
+        "La resolución DNS del nombre del sitio",
+        "El arranque de un intérprete por cada script"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Buscar `.htaccess` obliga a Apache a consultar el disco en cada carpeta de la ruta en cada petición, aunque no exista. Con las reglas en la configuración principal y la búsqueda desactivada se ahorra ese trabajo.",
+      "whyNot": {
+        "0": "El saludo TLS ocurre al abrir la conexión, antes de que se miren las reglas de las carpetas.",
+        "2": "El DNS lo resuelve el cliente antes de conectar; no depende de `.htaccess`.",
+        "3": "Lanzar un intérprete por script es propio de CGI; no tiene que ver con buscar `.htaccess`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t59",
+      "q": "Tras hacer login en tu web, el servidor responde y quiere que el navegador conserve un identificador de sesión. ¿Qué cabecera de esa respuesta se lo ordena?",
+      "options": [
+        "`Cookie`",
+        "`Authorization`",
+        "`Location`",
+        "`Set-Cookie`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Set-Cookie` es la cabecera con la que el servidor, en su respuesta, ordena al navegador guardar una cookie. En las peticiones siguientes el navegador la devolverá.",
+      "whyNot": {
+        "0": "`Cookie` es la cabecera de la petición con la que el navegador devuelve la cookie ya guardada.",
+        "1": "`Authorization` lleva credenciales del cliente hacia el servidor, no una cookie que se guarda.",
+        "2": "`Location` indica la dirección de destino en una redirección."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t60",
+      "q": "Quieres indicar, en la respuesta HTTP, si un navegador o un proxy puede guardar una copia de la página y reutilizarla. ¿Qué cabecera usas?",
+      "options": [
+        "`Content-Length`",
+        "`Content-Type`",
+        "`Cache-Control`",
+        "`Set-Cookie`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Cache-Control` fija las condiciones de la caché: si se puede guardar la respuesta y durante cuánto tiempo, por ejemplo con `max-age`.",
+      "whyNot": {
+        "0": "`Content-Length` dice cuántos bytes tiene el cuerpo de la respuesta.",
+        "1": "`Content-Type` indica el formato del contenido, como `text/html`.",
+        "3": "`Set-Cookie` hace que el navegador guarde una cookie, no una copia de la página."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t61",
+      "q": "Has movido tu web a un dominio nuevo para siempre y quieres que quien entre en el antiguo sea enviado al nuevo. ¿Qué código de estado HTTP devuelve el servidor?",
+      "options": [
+        "`302`",
+        "`304`",
+        "`301`",
+        "`404`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`301` significa Moved Permanently (movido permanentemente): el navegador y los buscadores deben usar desde ahora la dirección nueva.",
+      "whyNot": {
+        "0": "`302` es una redirección temporal: avisa de que la dirección original se seguirá usando.",
+        "1": "`304` significa que la copia guardada en el navegador sigue siendo válida; no redirige.",
+        "3": "`404` dice que el recurso no existe, no que se haya movido."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t62",
+      "q": "Tu script PHP se rompe a mitad y el servidor no puede generar la página. ¿Qué código HTTP genérico de fallo interno del servidor devuelve normalmente?",
+      "options": [
+        "`403`",
+        "`500`",
+        "`503`",
+        "`404`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`500` (Internal Server Error) es el error genérico de un fallo del servidor al atender la petición. Los códigos que empiezan por 5 indican que el fallo es del servidor, no del cliente.",
+      "whyNot": {
+        "0": "`403` significa que el servidor entiende la petición pero niega el acceso; es un error del cliente.",
+        "2": "`503` indica servicio no disponible de forma temporal, por sobrecarga o mantenimiento, no un fallo del script.",
+        "3": "`404` dice que el recurso pedido no existe; es un error del lado del cliente."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l01"
+    },
+    {
+      "id": "cap09-t63",
+      "q": "Descargas WordPress con `curl` y quieres que el fichero se guarde con el mismo nombre que tiene en la URL. ¿Qué opción añades?",
+      "options": [
+        "`-o` (o minúscula)",
+        "`-L`",
+        "`-I`",
+        "`-O` (o mayúscula)"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-O` (mayúscula) guarda la descarga con el nombre del fichero que aparece al final de la URL.",
+      "whyNot": {
+        "0": "`-o` (minúscula) guarda el fichero, pero con el nombre que tú escribas a continuación.",
+        "1": "`-L` hace que `curl` siga las redirecciones; no decide el nombre de guardado.",
+        "2": "`-I` pide solo las cabeceras de la respuesta, sin descargar el contenido."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t64",
+      "q": "El enlace de descarga de un CMS redirige a otra dirección y `curl` te deja la página de redirección en vez del fichero. ¿Qué opción le dice que siga la redirección?",
+      "options": [
+        "`-s`",
+        "`-L`",
+        "`-I`",
+        "`-O`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-L` (location) hace que `curl` siga las redirecciones HTTP hasta llegar al destino final y descargue allí.",
+      "whyNot": {
+        "0": "`-s` activa el modo silencioso: oculta el progreso, pero no sigue redirecciones.",
+        "2": "`-I` pide solo las cabeceras, con lo que no descargarías el fichero.",
+        "3": "`-O` fija el nombre de guardado según la URL, pero no sigue redirecciones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t65",
+      "q": "Quieres que Apache atienda internamente `/noticias/hoy` con `index.php` sin que cambie la dirección del navegador, como hace WordPress con sus enlaces permanentes. ¿Qué módulo lo hace posible?",
+      "options": [
+        "`mod_ssl`",
+        "`mod_autoindex`",
+        "`mod_proxy_fcgi`",
+        "`mod_rewrite`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mod_rewrite` reescribe la URL pedida según reglas (`RewriteRule`). Así una dirección bonita se convierte por dentro en una petición a `index.php`, sin que el navegador lo note.",
+      "whyNot": {
+        "0": "`mod_ssl` da soporte a HTTPS; no transforma URL.",
+        "1": "`mod_autoindex` genera el listado de una carpeta cuando no hay página de inicio.",
+        "2": "`mod_proxy_fcgi` envía los scripts a un servidor FastCGI como PHP-FPM, pero no reescribe direcciones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t66",
+      "q": "En el host virtual de Apache quieres anotar el correo del administrador del sitio, que el servidor puede mostrar en sus páginas de error. ¿Qué directiva usas?",
+      "options": [
+        "`ServerAdmin`",
+        "`ServerSignature`",
+        "`ServerName`",
+        "`ErrorDocument`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ServerAdmin` guarda la dirección de contacto de quien administra el sitio. Apache puede incluirla en las páginas de error que genera.",
+      "whyNot": {
+        "1": "`ServerSignature` decide si se añade un pie con datos del servidor a las páginas generadas, no qué correo se usa.",
+        "2": "`ServerName` es el nombre de dominio del sitio, no un correo.",
+        "3": "`ErrorDocument` indica qué página o mensaje se muestra ante un código de error."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t67",
+      "q": "Tu sitio virtual de Apache responde en `ejemplo.com`, pero quien escribe `www.ejemplo.com` acaba en otra web del servidor. ¿Qué directiva añades dentro de ese `<VirtualHost>`?",
+      "options": [
+        "`ServerPath`",
+        "`ServerAlias`",
+        "`UseCanonicalName`",
+        "`Alias`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ServerAlias` añade nombres extra a un sitio virtual. Apache compara el nombre que pide el navegador con `ServerName` y con cada `ServerAlias`, y así `ejemplo.com` y `www.ejemplo.com` llegan al mismo sitio.",
+      "whyNot": {
+        "0": "`ServerPath` es una ruta de compatibilidad para navegadores muy antiguos que no envían la cabecera `Host`; no añade nombres.",
+        "2": "`UseCanonicalName` decide qué nombre usa Apache cuando se construye a sí mismo una URL; no hace que atienda más nombres.",
+        "3": "`Alias` enlaza una ruta de la URL con una carpeta del disco (por ejemplo `/nube`); no tiene que ver con nombres de dominio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t68",
+      "q": "Has creado `/var/www/html/descargas` con solo ficheros sueltos y sin `index.html`. Quieres que, al abrir esa carpeta en el navegador, se vea la lista de ficheros. ¿Qué valor de `Options` activas?",
+      "options": [
+        "`FollowSymLinks`",
+        "`Indexes`",
+        "`MultiViews`",
+        "`ExecCGI`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Indexes` hace que Apache, cuando piden una carpeta que no tiene fichero de portada, genere él mismo un listado de su contenido. Para ello usa el módulo `mod_autoindex`, que debe estar cargado.",
+      "whyNot": {
+        "0": "`FollowSymLinks` permite que Apache siga enlaces simbólicos dentro de la carpeta; no genera ningún listado.",
+        "2": "`MultiViews` deja que Apache elija entre varias versiones de un mismo recurso (por ejemplo, por idioma); no lista carpetas.",
+        "3": "`ExecCGI` permite ejecutar scripts CGI desde esa carpeta; no tiene relación con mostrar ficheros."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t69",
+      "q": "En `/var/www/html` has creado con `ln -s` el enlace `videos`, que apunta a `/srv/media`. Los permisos de `/srv/media` son correctos, pero al abrir `/videos` Apache devuelve un 403. ¿Qué valor de `Options` falta en esa carpeta?",
+      "options": [
+        "`MultiViews`",
+        "`ExecCGI`",
+        "`FollowSymLinks`",
+        "`Indexes`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`FollowSymLinks` autoriza a Apache a seguir un enlace simbólico (un acceso directo a otra ruta del disco). Sin esa opción, el servidor se niega a cruzar el enlace y contesta 403 aunque el destino sea legible.",
+      "whyNot": {
+        "0": "`MultiViews` sirve para negociar entre variantes de un mismo contenido; no afecta a los enlaces simbólicos.",
+        "1": "`ExecCGI` solo permite lanzar programas CGI; no ayuda a llegar a una carpeta enlazada.",
+        "3": "`Indexes` permite listar carpetas sin portada; el problema aquí es seguir el enlace, no mostrar un listado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t70",
+      "q": "Quieres aplicar `SetHandler` solo a los ficheros PHP, usando una expresión regular que se compare con el nombre del fichero en disco y no con la URL. ¿Qué bloque de Apache usas?",
+      "options": [
+        "`<Directory>`",
+        "`<DirectoryMatch>`",
+        "`<LocationMatch>`",
+        "`<FilesMatch>`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`<FilesMatch>` aplica sus directivas a los ficheros cuyo nombre encaja con la expresión regular, como `\\.php$`. Por eso es el bloque típico para decirle a Apache qué fichero debe pasar al intérprete de PHP.",
+      "whyNot": {
+        "0": "`<Directory>` aplica ajustes a una carpeta concreta y a lo que contiene; no filtra por el nombre de cada fichero.",
+        "1": "`<DirectoryMatch>` también usa expresiones regulares, pero las compara con la ruta de las carpetas, no con los ficheros.",
+        "2": "`<LocationMatch>` compara la expresión regular con la URL pedida, no con el nombre del fichero en el disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t71",
+      "q": "Cada sitio virtual de Apache debe guardar sus propios errores en un fichero separado del resto de webs. ¿Qué directiva pones en su bloque `<VirtualHost>`?",
+      "options": [
+        "`CustomLog`",
+        "`ErrorDocument`",
+        "`ErrorLog`",
+        "`LogLevel`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ErrorLog` indica la ruta del fichero donde Apache apunta los fallos y avisos. Si la pones dentro de un `<VirtualHost>`, ese sitio tiene su propio log de errores en lugar del general.",
+      "whyNot": {
+        "0": "`CustomLog` define el fichero (y el formato) del log de accesos, es decir, de las peticiones, no de los errores.",
+        "1": "`ErrorDocument` define la página que ve el visitante cuando algo falla; no escribe ningún log.",
+        "3": "`LogLevel` solo regula cuánto detalle se anota (avisos, errores graves...), pero no elige el fichero."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l05"
+    },
+    {
+      "id": "cap09-t72",
+      "q": "Un bloque `server` de Nginx escucha ahora en el puerto 80 y necesitas que atienda en el 8080. ¿Qué directiva modificas?",
+      "options": [
+        "`server_name`",
+        "`listen`",
+        "`proxy_pass`",
+        "`resolver`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`listen` fija la dirección y el puerto en los que el bloque `server` acepta conexiones. Es el equivalente de la directiva `Listen` de Apache: cambiar su valor a `8080` basta para mover el sitio de puerto.",
+      "whyNot": {
+        "0": "`server_name` dice a qué nombres de dominio responde el bloque; no cambia el puerto.",
+        "2": "`proxy_pass` reenvía la petición a otro servidor (uso como proxy inverso); no define dónde escucha Nginx.",
+        "3": "`resolver` indica los servidores DNS que Nginx usa para resolver nombres; no abre ningún puerto."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t73",
+      "q": "Nginx tiene dos bloques `server` en la misma IP y el puerto 80: uno para `blog.ejemplo.com` y otro para `tienda.ejemplo.com`. ¿Qué directiva decide a cuál va cada petición?",
+      "options": [
+        "`location`",
+        "`try_files`",
+        "`server_name`",
+        "`root`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`server_name` se compara con la cabecera `Host` de la petición (el nombre que escribió el visitante) para elegir el bloque `server` correcto. Es el equivalente de `ServerName` en los hosts virtuales de Apache.",
+      "whyNot": {
+        "0": "`location` elige reglas según la ruta de la URL, pero ya dentro de un bloque `server` que se ha elegido antes.",
+        "1": "`try_files` comprueba si existen ciertos ficheros y sirve el primero que encuentra; no distingue sitios.",
+        "3": "`root` indica la carpeta de la que se sirven los ficheros; no decide qué bloque recibe la petición."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t74",
+      "q": "Tu bloque `server` de Nginx debe servir los ficheros desde `/srv/web`, de modo que `/img/a.png` se lea en `/srv/web/img/a.png`. ¿Qué directiva escribes?",
+      "options": [
+        "`alias`",
+        "`include`",
+        "`root`",
+        "`try_files`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`root` fija la carpeta base y Nginx le añade la ruta completa de la URL para encontrar el fichero. Es el equivalente de `DocumentRoot` en Apache.",
+      "whyNot": {
+        "0": "`alias` se usa dentro de un `location` y sustituye el prefijo de la URL en lugar de añadirla entera.",
+        "1": "`include` carga otro fichero de configuración dentro del actual; no indica de dónde se sirve la web.",
+        "3": "`try_files` indica qué rutas probar y en qué orden, pero necesita que `root` ya defina la carpeta base."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t75",
+      "q": "Vienes de Apache y buscas en Nginx el equivalente de `DirectoryIndex`: el fichero que se entrega cuando piden una carpeta. ¿Qué directiva es?",
+      "options": [
+        "`index`",
+        "`autoindex`",
+        "`try_files`",
+        "`fastcgi_index`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`index` lista, por orden, los ficheros que Nginx busca como portada al pedir una carpeta (por ejemplo `index index.html;`). Hace en Nginx lo mismo que `DirectoryIndex` en Apache.",
+      "whyNot": {
+        "1": "`autoindex` hace que Nginx genere un listado de la carpeta; se parece a `Options Indexes` de Apache, no a `DirectoryIndex`.",
+        "2": "`try_files` prueba varias rutas y usa una alternativa si ninguna existe; no define la portada de una carpeta.",
+        "3": "`fastcgi_index` añade un nombre de script cuando la URL termina en barra al pasar la petición a FastCGI; no es la portada general."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t76",
+      "q": "En Apache anotabas cada visita con `CustomLog`. Ahora, en Nginx, quieres indicar el fichero donde se guardan las peticiones atendidas. ¿Qué directiva usas?",
+      "options": [
+        "`error_log`",
+        "`log_format`",
+        "`access_log`",
+        "`log_not_found`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`access_log` indica el fichero donde Nginx anota las peticiones que atiende (el log de accesos). Equivale a `CustomLog` de Apache.",
+      "whyNot": {
+        "0": "`error_log` fija el fichero y el nivel de los mensajes de error y diagnóstico, no el de las visitas.",
+        "1": "`log_format` define cómo es cada línea del log, pero no el fichero donde se escribe.",
+        "3": "`log_not_found` solo decide si un fichero que no existe se anota como error; no elige el fichero de accesos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t77",
+      "q": "Dentro de un bloque `server` de Nginx escribes un `location` con una expresión regular, y necesitas que distinga mayúsculas de minúsculas. ¿Qué modificador usas?",
+      "options": [
+        "`~*`, con asterisco",
+        "`=`, con signo igual",
+        "`^~`, con acento circunflejo",
+        "`~`, la virgulilla sola"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con `~` el `location` trata la ruta como expresión regular que sí distingue mayúsculas y minúsculas. La variante con asterisco (`~*`) hace lo mismo pero ignorándolas.",
+      "whyNot": {
+        "0": "`~*` también usa expresiones regulares, pero no distingue entre mayúsculas y minúsculas, justo lo contrario de lo pedido.",
+        "1": "`=` exige que la URL coincida exactamente con el texto escrito; no es una expresión regular.",
+        "2": "`^~` marca un prefijo y, si es el más largo que encaja, Nginx ya no prueba las expresiones regulares."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t78",
+      "q": "Vas a montar un servidor web en Windows Server desde PowerShell con `Install-WindowsFeature`. ¿Qué nombre le pasas para instalar el rol de IIS?",
+      "options": [
+        "`Web-Ftp-Server`",
+        "`Web-Server`",
+        "`Web-Mgmt-Console`",
+        "`Web-CGI`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Web-Server` es el nombre del rol de IIS (Internet Information Services, el servidor web de Windows). Con `Install-WindowsFeature Web-Server` se instala el servidor y sus componentes básicos.",
+      "whyNot": {
+        "0": "`Web-Ftp-Server` instala el servidor FTP de IIS, que sirve para transferir ficheros, no el servidor web.",
+        "2": "`Web-Mgmt-Console` instala solo la consola gráfica de administración de IIS, no el servidor.",
+        "3": "`Web-CGI` añade a IIS la compatibilidad con CGI y FastCGI, pero presupone que IIS ya está instalado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t79",
+      "q": "Necesitas que IIS apunte cada petición que atiende en los ficheros de `inetpub\\logs\\LogFiles`. ¿Qué característica tiene que estar instalada?",
+      "options": [
+        "`Web-Http-Tracing`",
+        "`Web-Request-Monitor`",
+        "`Web-CGI`",
+        "`Web-Http-Logging`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Web-Http-Logging` es la característica de IIS que registra las peticiones HTTP atendidas (quién pidió qué y con qué resultado) en ficheros de log dentro de `inetpub\\logs\\LogFiles`.",
+      "whyNot": {
+        "0": "`Web-Http-Tracing` sirve para trazar las etapas de las peticiones que fallan; no es el registro normal de visitas.",
+        "1": "`Web-Request-Monitor` muestra las peticiones que se están ejecutando en este momento, pero no las guarda en ficheros de log.",
+        "2": "`Web-CGI` añade soporte para programas CGI y FastCGI; no registra nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t80",
+      "q": "Una página de tu IIS falla de forma intermitente y quieres seguir, paso a paso, cómo procesa IIS esa solicitud para ver dónde se rompe. ¿Qué característica instalas?",
+      "options": [
+        "`Web-CGI`",
+        "`Web-Http-Tracing`",
+        "`Web-Http-Logging`",
+        "`Web-Stat-Compression`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Web-Http-Tracing` permite seguir las etapas por las que pasa una solicitud dentro de IIS. Es la herramienta para investigar por qué una petición concreta falla.",
+      "whyNot": {
+        "0": "`Web-CGI` añade compatibilidad con CGI y FastCGI; no ayuda a diagnosticar solicitudes.",
+        "2": "`Web-Http-Logging` solo anota cada petición atendida y su resultado; no detalla las etapas internas del fallo.",
+        "3": "`Web-Stat-Compression` activa la compresión de contenido estático para ahorrar ancho de banda; no es de diagnóstico."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t81",
+      "q": "Administras un Rocky Linux con Apache instalado desde los repositorios oficiales. ¿Qué fichero abres para editar su configuración principal?",
+      "options": [
+        "`/etc/apache2/apache2.conf`",
+        "`/etc/httpd/conf/httpd.conf`",
+        "`/usr/local/etc/apache24/httpd.conf`",
+        "`/etc/httpd/conf.d/vhosts.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En la familia Red Hat (Rocky Linux incluido) el paquete se llama `httpd` y su configuración principal es `/etc/httpd/conf/httpd.conf`. Ese fichero carga después los fragmentos de `/etc/httpd/conf.d/`.",
+      "whyNot": {
+        "0": "Esa ruta es la del fichero principal en Debian y Ubuntu, donde el paquete se llama `apache2`.",
+        "2": "Es la ruta del fichero principal en FreeBSD, que guarda sus programas bajo `/usr/local`.",
+        "3": "Es un fragmento adicional que el fichero principal incluye; los ajustes básicos están en `httpd.conf`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t82",
+      "q": "Tu aplicación PHP usa URLs como `/producto/12`, que no existen como fichero ni carpeta. ¿Qué directiva de Nginx prueba si existen y, si no, entrega `/index.php`?",
+      "options": [
+        "`try_files`",
+        "`rewrite`",
+        "`error_page`",
+        "`index`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`try_files` recorre en orden las rutas que le das (fichero, carpeta...) y sirve la primera que existe; si no hay ninguna, usa la última, por ejemplo `/index.php`.",
+      "whyNot": {
+        "1": "`rewrite` cambia la URL con una expresión regular, pero no comprueba si el fichero o la carpeta existen.",
+        "2": "`error_page` asocia una página a un código de error; no prueba rutas por orden.",
+        "3": "`index` solo indica qué fichero es la portada al pedir una carpeta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t83",
+      "q": "Has cambiado el puerto de Default Web Site en IIS y quieres comprobar desde PowerShell en qué IP y puerto está enlazado el sitio, leyendo su `bindingInformation`. ¿Qué cmdlet usas?",
+      "options": [
+        "`Get-NetTCPConnection`",
+        "`Get-WindowsFeature`",
+        "`Get-NetFirewallRule`",
+        "`Get-WebBinding`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Get-WebBinding` muestra los enlaces (bindings) de un sitio de IIS: protocolo, IP, puerto y nombre de host, en la propiedad `bindingInformation`. Así ves la configuración real del sitio.",
+      "whyNot": {
+        "0": "`Get-NetTCPConnection` lista las conexiones y puertos abiertos del sistema, sin decir qué enlace tiene configurado un sitio de IIS.",
+        "1": "`Get-WindowsFeature` informa de qué roles y características están instalados, no de la configuración de un sitio.",
+        "2": "`Get-NetFirewallRule` muestra reglas del cortafuegos de Windows; no consulta los enlaces de IIS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t84",
+      "q": "En IIS quieres que solo entre una subred concreta, mediante una regla explícita en `ipSecurity`. ¿Cómo dejas el valor general `allowUnlisted` y el de la regla `allowed`?",
+      "options": [
+        "`allowUnlisted` a `true` y `allowed` a `true`",
+        "`allowUnlisted` a `false` y `allowed` a `true`",
+        "`allowUnlisted` a `false` y `allowed` a `false`",
+        "`allowUnlisted` a `true` y `allowed` a `false`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`allowUnlisted` decide qué pasa con los orígenes que no aparecen en ninguna regla: en `false` se rechazan. La regla de la subred lleva `allowed` en `true` para dejarla pasar; así solo entra esa red.",
+      "whyNot": {
+        "0": "Con `allowUnlisted` en `true` también entran los orígenes sin regla, es decir, todo el mundo.",
+        "2": "Con la regla en `allowed` a `false`, se bloquea también la subred; no entraría nadie.",
+        "3": "Dejaría pasar a todos los orígenes no listados y bloquearía justo la subred que querías permitir."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t85",
+      "q": "El navegador ya tiene guardada una cookie de un sitio y, al pedir otra página del mismo sitio, la reenvía. ¿En qué cabecera de la petición HTTP viaja?",
+      "options": [
+        "`Set-Cookie`",
+        "`Authorization`",
+        "`Cookie`",
+        "`Host`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El navegador devuelve las cookies guardadas en la cabecera `Cookie` de cada petición al mismo sitio. Así el servidor reconoce quién es sin pedirle de nuevo los datos.",
+      "whyNot": {
+        "0": "`Set-Cookie` es la cabecera de la respuesta con la que el servidor le dice al navegador que guarde una cookie.",
+        "1": "`Authorization` lleva credenciales (usuario y contraseña o un token), no las cookies guardadas.",
+        "3": "`Host` indica el nombre del sitio al que va dirigida la petición; no transporta cookies."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t86",
+      "q": "Analizas una petición HTTP y quieres saber qué programa cliente (navegador y versión) la ha enviado. ¿Qué cabecera de la petición te lo dice?",
+      "options": [
+        "`Referer`",
+        "`User-Agent`",
+        "`Host`",
+        "`Server`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`User-Agent` identifica el programa cliente con su nombre y versión (por ejemplo, un navegador concreto). Los servidores web suelen anotarlo en el log de accesos.",
+      "whyNot": {
+        "0": "`Referer` indica la página desde la que ha llegado el visitante, no el programa que usa.",
+        "2": "`Host` contiene el nombre del sitio que se solicita, no al cliente.",
+        "3": "`Server` va en la respuesta e identifica el software del servidor, no del cliente."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t87",
+      "q": "Tu servidor devuelve un fichero y el navegador debe saber si es una página HTML, una imagen PNG o un PDF para mostrarlo bien. ¿Qué cabecera de la respuesta se lo indica?",
+      "options": [
+        "`Content-Length`",
+        "`Accept`",
+        "`Cache-Control`",
+        "`Content-Type`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Content-Type` declara el tipo del contenido que viaja en el cuerpo de la respuesta (por ejemplo `text/html` o `image/png`). Con ese dato el navegador decide cómo mostrarlo.",
+      "whyNot": {
+        "0": "`Content-Length` indica el tamaño del cuerpo en bytes, no su formato.",
+        "1": "`Accept` es una cabecera de la petición en la que el cliente dice qué formatos admite.",
+        "2": "`Cache-Control` indica cómo puede guardarse la respuesta en caché; no dice qué tipo de fichero es."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t88",
+      "q": "HTTPS es HTTP protegido con TLS y usa el puerto TCP 443. Pensando en capas, ¿entre qué dos protocolos se coloca TLS?",
+      "options": [
+        "Entre IP y Ethernet",
+        "Entre TCP e IP",
+        "Entre HTTP y TCP",
+        "Entre DNS y HTTP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "TLS cifra los mensajes HTTP antes de entregarlos a TCP, y los descifra al recibirlos. Por eso HTTP no cambia: simplemente viaja por un canal cifrado.",
+      "whyNot": {
+        "0": "Esa zona es de las capas de red y enlace; TLS trabaja mucho más arriba, cerca de la aplicación.",
+        "1": "TLS va por encima de TCP, no por debajo: las cabeceras de TCP e IP siguen viajando sin cifrar.",
+        "3": "DNS se usa aparte, antes de conectar, para averiguar la IP del servidor; no forma parte de esta pila."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t89",
+      "q": "Entras en una tienda con HTTPS y, antes de enviar nada más, el servidor te manda su certificado X.509. ¿Qué pretende demostrarte con él?",
+      "options": [
+        "Quién eres tú",
+        "Quién es el propio servidor",
+        "Qué dirección IP tiene",
+        "Que las páginas van comprimidas"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El certificado une el nombre del sitio con su clave pública y lo firma una autoridad de confianza. Así el navegador comprueba que está hablando con el servidor auténtico y no con un impostor.",
+      "whyNot": {
+        "0": "Al usuario se le identifica con su contraseña o, si hace falta, con un certificado de cliente aparte; no con el del servidor.",
+        "2": "La IP del servidor se averigua con el DNS o con el fichero `hosts`; el certificado no sirve para eso.",
+        "3": "La compresión es independiente del certificado; este solo sirve para identificar y para iniciar el cifrado."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l10"
+    },
+    {
+      "id": "cap09-t90",
+      "q": "Navegador y servidor acaban de completar el handshake (el saludo inicial) de TLS. ¿Con qué clave se cifran a partir de ahora las páginas que viajan?",
+      "options": [
+        "La clave pública del servidor",
+        "La clave privada del servidor",
+        "La clave privada de la autoridad certificadora",
+        "Una clave simétrica acordada para la sesión"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Tras el saludo, ambos extremos comparten una clave simétrica de sesión (la misma para cifrar y descifrar) y la usan con algoritmos rápidos como AES-GCM o ChaCha20. Cifrar todo con claves asimétricas sería demasiado lento.",
+      "whyNot": {
+        "0": "La clave pública va dentro del certificado y se usa en el saludo; cifrar los datos con criptografía asimétrica sería muy lento.",
+        "1": "La clave privada del servidor se usa en el saludo para demostrar su identidad; nunca se comparte ni cifra las páginas.",
+        "2": "La autoridad certificadora usa su clave privada solo para firmar certificados, y no interviene en el cifrado de las páginas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t91",
+      "q": "Durante el handshake de TLS, cliente y servidor deben calcular una clave de sesión común sin enviarla por la red. ¿Qué mecanismo se encarga de ese acuerdo?",
+      "options": [
+        "`AES-GCM`",
+        "`ECDHE`",
+        "`SNI`",
+        "`X.509`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ECDHE` es un intercambio de claves de Diffie-Hellman con curvas elípticas: cada extremo aporta un valor y ambos calculan el mismo secreto, sin que este viaje por la red. De ese secreto sale la clave de sesión.",
+      "whyNot": {
+        "0": "`AES-GCM` es un algoritmo de cifrado simétrico: cifra las páginas una vez que la clave ya está acordada.",
+        "2": "`SNI` es una extensión con la que el cliente indica el dominio que pide; no calcula claves.",
+        "3": "`X.509` es el formato de los certificados; sirve para identificar al servidor, no para acordar claves."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t92",
+      "q": "Estás eligiendo entre los módulos Prefork, Worker y Event de Apache. ¿Qué decide el módulo de multiprocesamiento (MPM) que escojas?",
+      "options": [
+        "Cómo reparte las conexiones entre procesos e hilos",
+        "Qué lenguajes puede ejecutar el servidor",
+        "Qué dominios atiende cada sitio virtual",
+        "Cuántos núcleos de CPU usa cada web"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El MPM define el modelo con el que Apache atiende a los clientes: Prefork usa un proceso por conexión, mientras que Worker y Event usan hilos dentro de menos procesos. Eso afecta a la memoria y al rendimiento.",
+      "whyNot": {
+        "1": "Que Apache ejecute PHP, Perl u otros lenguajes depende de módulos como `mod_php` o de CGI, no del MPM.",
+        "2": "Los dominios de cada sitio se definen con `ServerName` y `ServerAlias` dentro de cada `<VirtualHost>`.",
+        "3": "El reparto de la CPU entre programas lo hace el planificador del kernel, no Apache."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t93",
+      "q": "Un Apache con miles de conexiones simultáneas se queda sin memoria con el MPM Prefork. Cambias a Event y el consumo baja mucho. ¿Por qué?",
+      "options": [
+        "Atiende conexiones con hilos que comparten la memoria del proceso",
+        "Guarda las peticiones pendientes en disco",
+        "Rechaza las conexiones cifradas con HTTPS",
+        "Reduce el tamaño de las páginas que sirve"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Prefork dedica un proceso entero a cada conexión, y cada proceso reserva su propia memoria. Event usa hilos, que comparten la memoria de su proceso, así que el coste por conexión es mucho menor.",
+      "whyNot": {
+        "1": "Las conexiones se gestionan en memoria; pasarlas a disco las haría más lentas y no es lo que hace Event.",
+        "2": "Event también admite HTTPS; elegir un MPM no deshabilita el cifrado.",
+        "3": "El MPM no cambia el contenido: las páginas se sirven con el mismo tamaño."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t94",
+      "q": "Un cliente te pide cambiar una redirección que está en el `.htaccess` de su web, y su carpeta tiene `AllowOverride All`. Tras guardar el fichero, ¿qué tienes que hacer en el servidor?",
+      "options": [
+        "Reiniciar el servicio con `systemctl restart`",
+        "Recargar con `apache2ctl graceful`",
+        "Nada: se aplica en la siguiente petición",
+        "Añadir el fichero con `Include` a la configuración central"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Apache busca y lee los `.htaccess` en cada petición, así que el cambio se nota enseguida sin recargar nada. Esa comodidad tiene un coste: leer esos ficheros en cada visita resta algo de rendimiento.",
+      "whyNot": {
+        "0": "Reiniciar solo hace falta cuando se cambia la configuración central; los `.htaccess` no la necesitan.",
+        "1": "`graceful` hace que Apache relea sus ficheros de configuración centrales; los `.htaccess` ya se leen solos.",
+        "3": "`Include` carga ficheros en la configuración central al arrancar; un `.htaccess` funciona sin añadirlo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t95",
+      "q": "Migras una web de Apache a Nginx y sus reglas de acceso y reescritura estaban repartidas en ficheros `.htaccess`. ¿Qué haces con ellas?",
+      "options": [
+        "Dejarlas donde están: Nginx también las lee",
+        "Activar la directiva `AllowOverride` en Nginx",
+        "Copiarlas a un `.htaccess` en la raíz del sitio",
+        "Traducirlas a sintaxis de Nginx en su configuración central"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Nginx no lee ficheros de configuración por carpeta, así que las reglas hay que adaptarlas a su sintaxis y escribirlas en sus ficheros de configuración (por ejemplo, dentro de un `location`).",
+      "whyNot": {
+        "0": "Nginx no busca ni interpreta ningún `.htaccess`; si los dejas, simplemente se ignoran.",
+        "1": "`AllowOverride` es una directiva de Apache; en Nginx no existe.",
+        "2": "Nginx tampoco lee un `.htaccess` situado en la raíz del sitio; ese fichero es exclusivo de Apache."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t96",
+      "q": "Configuras Nginx en un servidor con 4 núcleos de CPU. ¿Cuántos procesos trabajadores (`worker_processes`) se suelen poner?",
+      "options": [
+        "Uno por cada núcleo",
+        "Uno por cada web alojada",
+        "Uno por cada conexión abierta",
+        "Uno por cada fichero servido"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cada proceso trabajador de Nginx atiende miles de conexiones con un bucle de eventos, así que basta con uno por núcleo para aprovechar toda la CPU (de ahí el valor habitual `auto`).",
+      "whyNot": {
+        "1": "Todos los procesos trabajadores atienden todos los sitios; no se reparten por web.",
+        "2": "Un proceso por conexión es el modelo de Prefork en Apache; Nginx está diseñado para evitarlo.",
+        "3": "Un mismo proceso sirve muchos ficheros a la vez; no hace falta uno por fichero."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t97",
+      "q": "Nginx vigila miles de conexiones con muy pocos procesos porque el kernel de Linux le avisa de cuáles tienen actividad. ¿Qué mecanismo usa para ello?",
+      "options": [
+        "`inotify`",
+        "`netfilter`",
+        "`epoll`",
+        "`cgroups`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`epoll` permite a un proceso vigilar muchas conexiones a la vez y recibir un aviso solo de las que tienen datos, sin dedicar un hilo a cada una. Es la base del modelo asíncrono de Nginx.",
+      "whyNot": {
+        "0": "`inotify` avisa de cambios en ficheros y carpetas, no de actividad en conexiones de red.",
+        "1": "`netfilter` es el sistema de filtrado de paquetes del kernel, en el que se basa el cortafuegos.",
+        "3": "`cgroups` limitan la CPU y la memoria que puede usar un grupo de procesos; no vigilan conexiones."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t98",
+      "q": "Apache ya sirve en el puerto 80 de la máquina. Arrancas Nginx con `listen 80;` en esa misma IP y falla. ¿Qué mensaje de error aparece en su log?",
+      "options": [
+        "`Connection refused`",
+        "`No route to host`",
+        "`Permission denied`",
+        "`Address already in use`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Dos programas no pueden escuchar a la vez en la misma IP y el mismo puerto. El primero que arranca lo ocupa y el segundo falla al intentar abrirlo con el mensaje `Address already in use`.",
+      "whyNot": {
+        "0": "`Connection refused` lo recibe un cliente cuando nadie escucha en ese puerto; aquí el puerto sí está ocupado.",
+        "1": "`No route to host` indica que no se puede llegar a la máquina por la red; es un problema de conectividad.",
+        "2": "`Permission denied` saldría, por ejemplo, al abrir el puerto 80 sin privilegios de administrador, que aquí no es el caso."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t99",
+      "q": "En Rocky Linux con SELinux en modo enforcing, ejecutas `ps -eZ` para ver el proceso de Nginx. ¿Qué dominio (tipo del proceso) aparece?",
+      "options": [
+        "`nginx_t`",
+        "`httpd_t`",
+        "`httpd_sys_content_t`",
+        "`init_t`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky Linux Nginx se ejecuta en el mismo dominio que Apache, `httpd_t`. Por eso le afectan los mismos booleanos de SELinux que empiezan por `httpd_` (por ejemplo, para permitir conexiones de red).",
+      "whyNot": {
+        "0": "La política de SELinux de Rocky Linux no define un dominio propio `nginx_t`; Nginx reutiliza el de Apache.",
+        "2": "`httpd_sys_content_t` es el tipo de los ficheros web que el servidor puede leer, no de un proceso.",
+        "3": "`init_t` es el dominio de `systemd` (el proceso que arranca los servicios), no el del servidor ya iniciado."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t100",
+      "q": "Te piden montar un servidor «LAMP» en Linux. ¿Qué programa es el servidor web de esa pila?",
+      "options": [
+        "Nginx",
+        "Apache",
+        "Tomcat",
+        "IIS"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La A de LAMP es Apache. Las otras letras son Linux (sistema operativo), MariaDB o MySQL (base de datos) y PHP (lenguaje de las páginas dinámicas).",
+      "whyNot": {
+        "0": "Nginx sustituye a Apache en la variante llamada LEMP, pero no es el servidor de LAMP.",
+        "2": "Tomcat ejecuta aplicaciones Java y no forma parte de esta pila.",
+        "3": "IIS es el servidor web de Windows Server; LAMP se monta sobre Linux."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t101",
+      "q": "Tu `DocumentRoot` es `/var/www/html`, pero quieres que la URL `/nube` muestre la carpeta `/mnt/datos/nube`, que está fuera de él. ¿Qué directiva usas?",
+      "options": [
+        "`ServerAlias`",
+        "`Redirect`",
+        "`Alias`",
+        "`DirectoryIndex`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Alias` asocia una ruta de la URL (como `/nube`) con una carpeta del disco, aunque esté fuera de `DocumentRoot`. Así Apache la sirve sin tener que mover ficheros.",
+      "whyNot": {
+        "0": "`ServerAlias` añade nombres de dominio a un sitio virtual; no tiene que ver con rutas de carpetas.",
+        "1": "`Redirect` manda al navegador a otra URL; no publica una carpeta del disco.",
+        "3": "`DirectoryIndex` elige el fichero que se entrega al pedir una carpeta; no cambia qué carpetas se publican."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t102",
+      "q": "Tu Squid escucha en su puerto de fábrica, pero la empresa ha decidido que los navegadores usen el 8080. ¿Qué directiva de `squid.conf` modificas en el servidor?",
+      "options": [
+        "`icp_port`",
+        "`snmp_port`",
+        "`http_port`",
+        "`http_access`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`http_port` fija el puerto (y, si quieres, la IP) donde Squid espera las peticiones de los navegadores. De fábrica es el 3128; basta poner `http_port 8080` y reiniciar el servicio.",
+      "whyNot": {
+        "0": "`icp_port` es el puerto del protocolo ICP, con el que varias cachés Squid se consultan entre sí (3130 por defecto); no atiende a los navegadores.",
+        "1": "`snmp_port` abre el puerto de monitorización por SNMP (3401 por defecto), no el de los clientes web.",
+        "3": "`http_access` no elige puertos: es la regla que permite o deniega peticiones a un grupo definido con una ACL."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t103",
+      "q": "Un empleado intenta abrir una web que has metido en una ACL con `http_access deny`. En el navegador ve una página de error de Squid. ¿Qué código de estado HTTP lleva esa respuesta?",
+      "options": [
+        "`404`",
+        "`403`",
+        "`407`",
+        "`502`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "**403 Forbidden** significa «he entendido la petición, pero no tienes permiso». Squid lo usa al denegar por una regla `http_access`, y en `access.log` queda como `TCP_DENIED/403`.",
+      "whyNot": {
+        "0": "404 es «no encontrado»: lo da un servidor cuando el fichero no existe, no cuando una regla lo prohíbe.",
+        "2": "407 (Proxy Authentication Required) lo envía Squid cuando exige usuario y contraseña, no cuando una ACL deniega el acceso.",
+        "3": "502 (Bad Gateway) indica que el proxy no pudo obtener una respuesta válida del servidor de origen; aquí ni siquiera se le consulta."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t104",
+      "q": "En un Rocky Linux con SELinux en modo Enforcing has movido la caché de Squid a un disco nuevo montado en `/data/squid`, y Squid no puede escribir en él. ¿Qué tipo SELinux registras para esa carpeta con `semanage fcontext -a -t` antes de `restorecon -R`?",
+      "options": [
+        "`squid_conf_t`",
+        "`squid_exec_t`",
+        "`squid_cache_t`",
+        "`squid_log_t`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SELinux etiqueta cada fichero con un tipo y solo deja a cada programa tocar los previstos. `squid_cache_t` es el tipo de los objetos de la caché de Squid. `semanage fcontext` apunta la regla en la política y `restorecon -R` la aplica a los ficheros.",
+      "whyNot": {
+        "0": "`squid_conf_t` etiqueta los ficheros de configuración (`/etc/squid`), que Squid solo necesita leer.",
+        "1": "`squid_exec_t` es el tipo del ejecutable de Squid (`/usr/sbin/squid`), no el de una carpeta de datos.",
+        "3": "`squid_log_t` corresponde a los registros de `/var/log/squid`, no a los objetos guardados en caché."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t105",
+      "q": "Montas Squid en modo transparente en la pasarela de tu red con Rocky Linux. Un PC cliente no tiene ninguna otra salida a Internet. ¿Cómo debe quedar su configuración?",
+      "options": [
+        "Puerta de enlace: el router externo; proxy del navegador apuntando a Squid",
+        "Puerta de enlace: el router externo; proxy del navegador sin configurar",
+        "Puerta de enlace: el servidor Squid; proxy del navegador apuntando a Squid",
+        "Puerta de enlace: el servidor Squid; proxy del navegador sin configurar"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El tráfico solo se puede desviar si pasa por la pasarela, así que el cliente la usa como puerta de enlace. El navegador queda sin proxy: Squid recibe las peticiones desviadas por el cortafuegos, no peticiones dirigidas a él.",
+      "whyNot": {
+        "0": "Con el router como puerta de enlace, el tráfico no pasaría por la pasarela y nunca se desviaría a Squid.",
+        "1": "Con el router externo como salida, el tráfico no se desvía; además, sin proxy en el navegador, nada llevaría las peticiones a Squid.",
+        "2": "Pasar por la pasarela es correcto, pero un proxy manual enviaría al puerto de interceptación peticiones de proxy, que ese puerto no espera."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t106",
+      "q": "En la pasarela, una única regla de cortafuegos desvía el TCP 80 hacia Squid. Un cliente de la LAN abre `https://ejemplo.org`, que va por el puerto 443. ¿Qué ocurre con esa conexión?",
+      "options": [
+        "Squid abre automáticamente un túnel `CONNECT` hacia la web",
+        "Squid descifra la conexión y filtra su contenido",
+        "Sale hacia Internet sin pasar por Squid",
+        "El cortafuegos la bloquea por no tener una regla"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El cortafuegos solo captura lo que encaja con su regla: el TCP 80. El tráfico al 443 sigue su ruta normal y Squid ni lo ve, así que tampoco puede filtrarlo. Para HTTPS habría que desviar también el 443 y usar SSL Bump.",
+      "whyNot": {
+        "0": "`CONNECT` lo manda el navegador cuando conoce el proxy (modo explícito); aquí el tráfico al 443 ni llega a Squid.",
+        "1": "Descifrar exige SSL Bump y una CA instalada en los clientes; sin eso, y sin desviar el 443, Squid no interviene.",
+        "3": "Sin regla de bloqueo, la pasarela reenvía ese tráfico como cualquier otro; el cortafuegos solo desvía lo que se le indica."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t107",
+      "q": "En `squid.conf` tienes `http_port 3128` para el modo explícito y `http_port 3129 intercept` para el tráfico desviado. En la pasarela Rocky con firewalld, ¿qué regla mandará el tráfico web en claro de la LAN al puerto de interceptación?",
+      "options": [
+        "`firewall-cmd --permanent --add-forward-port=port=80:proto=tcp:toport=3128`",
+        "`firewall-cmd --permanent --add-forward-port=port=443:proto=tcp:toport=3129`",
+        "`firewall-cmd --permanent --add-forward-port=port=3129:proto=tcp:toport=80`",
+        "`firewall-cmd --permanent --add-forward-port=port=80:proto=tcp:toport=3129`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`--add-forward-port` captura el tráfico del puerto `port` y lo entrega en `toport`. El HTTP en claro va al 80 y debe acabar en el puerto que lleva `intercept` (3129). Después se aplica con `--reload`.",
+      "whyNot": {
+        "0": "Manda el tráfico al 3128, la escucha normal: allí Squid espera peticiones de proxy, no tráfico desviado, y no lo entendería.",
+        "1": "El 443 es HTTPS cifrado: sin SSL Bump, Squid no puede tratarlo como tráfico interceptado.",
+        "2": "Invierte la regla: reenviaría lo que llegue al 3129 hacia el 80 en lugar de capturar el tráfico web de los clientes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t108",
+      "q": "Has desviado con el cortafuegos el tráfico web de la LAN hacia un puerto de Squid y los navegadores no tienen proxy configurado. ¿Qué opción añades a la línea `http_port` de ese puerto para que Squid acepte esas peticiones desviadas?",
+      "options": [
+        "`accel`",
+        "`ssl-bump`",
+        "`vhost`",
+        "`intercept`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`intercept` avisa a Squid de que las peticiones llegan desviadas por el cortafuegos y van dirigidas al servidor web, no al proxy. Squid averigua el destino real por su cuenta, así que el navegador no necesita saber que existe.",
+      "whyNot": {
+        "0": "`accel` pone el puerto en modo proxy inverso, delante de un servidor web propio; es lo que hace Nginx, no una interceptación.",
+        "1": "`ssl-bump` permite descifrar HTTPS; es un añadido para inspección, no lo que acepta tráfico desviado en claro.",
+        "2": "`vhost` se usa junto a `accel` para elegir el servidor según la cabecera Host; no tiene que ver con desvíos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t109",
+      "q": "Rellenas una lista de dominios prohibidos para una ACL `dstdomain`, una entrada por línea. ¿Cuál cubre `ejemplo.com` y también `www.ejemplo.com`, `tienda.ejemplo.com` y el resto de sus subdominios?",
+      "options": [
+        "`ejemplo.com`",
+        "`www.ejemplo.com`",
+        "`.ejemplo.com`",
+        "`ejemplo.com:80`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `dstdomain`, el punto inicial es el truco: `.ejemplo.com` coincide con el dominio y con cualquier subdominio. Sin ese punto, la entrada solo casa con el nombre exacto.",
+      "whyNot": {
+        "0": "Sin punto inicial solo coincide con ese nombre exacto, no con `www.ejemplo.com` ni otros subdominios.",
+        "1": "Solo cubre el nombre `www`; `tienda.ejemplo.com` o el dominio sin `www` quedarían sin bloquear.",
+        "3": "`dstdomain` compara nombres de dominio, no puertos; para el puerto existe un tipo de ACL distinto, `port`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t110",
+      "q": "Quieres una ACL que bloquee toda URL que contenga la palabra `facebook`, tanto si aparece como `Facebook` como `FACEBOOK`. ¿Qué tipo de ACL y opción usas?",
+      "options": [
+        "`dstdomain`",
+        "`url_regex`",
+        "`url_regex -i`",
+        "`dstdomain -i`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`url_regex` busca una expresión regular dentro de toda la URL. Por defecto distingue mayúsculas de minúsculas; la opción `-i` lo desactiva, y así coincide con cualquier forma de escribir la palabra.",
+      "whyNot": {
+        "0": "`dstdomain` compara el dominio de destino con una lista exacta; no busca palabras dentro de la URL.",
+        "1": "`url_regex` sin `-i` distingue mayúsculas: `Facebook` y `FACEBOOK` se le escaparían.",
+        "3": "`-i` hace que no importen las mayúsculas, pero `dstdomain` sigue comparando solo nombres de dominio, no palabras de la URL."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t111",
+      "q": "En tu `squid.conf`, `Safe_ports` contiene 80, 443 y 21, y `SSL_ports` solo el 443. Un cliente de `localnet` envía `CONNECT servidor.com:80`. ¿Qué regla lo bloquea?",
+      "options": [
+        "`http_access deny !Safe_ports`",
+        "`http_access deny manager`",
+        "`http_access deny CONNECT !SSL_ports`",
+        "`http_access allow localnet`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Una petición `CONNECT` abre un túnel y solo debería ir a puertos SSL. Aquí el destino es el 80, que no está en `SSL_ports`, así que coincide con `CONNECT` y con `!SSL_ports` (la `!` niega la lista) y se rechaza.",
+      "whyNot": {
+        "0": "El 80 sí está en `Safe_ports`, así que la negación `!Safe_ports` no coincide y esta regla no actúa.",
+        "1": "`deny manager` protege la interfaz de administración de Squid (cachemgr), no los túneles.",
+        "3": "Es una regla de permiso: dejaría pasar a los equipos de `localnet` en lugar de bloquear nada."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t112",
+      "q": "Tu `squid.conf` ya tiene `http_access allow localnet`. Vas a añadir `http_access deny dominios_bloqueados` para que la LAN no entre en esas webs. ¿Dónde la colocas?",
+      "options": [
+        "Justo después de `http_access allow localnet`",
+        "Antes de `http_access allow localnet`",
+        "Al final del fichero, detrás de `http_access deny all`",
+        "En cualquier posición: Squid reúne todas las reglas"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Squid lee las reglas `http_access` de arriba abajo y aplica la primera que coincide. Si el `allow localnet` va antes, una petición de la LAN a un dominio bloqueado ya habrá sido permitida; la denegación debe ir antes.",
+      "whyNot": {
+        "0": "La petición de la LAN coincide primero con `allow localnet` y se permite; la denegación posterior no llega a evaluarse.",
+        "2": "Tras `deny all` nada se evalúa: esa regla ya ha resuelto todo lo que no coincidía antes.",
+        "3": "El orden importa: Squid se detiene en la primera regla que coincide, no las combina todas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t113",
+      "q": "En Rocky Linux quieres que ningún objeto individual mayor de 512 KB se guarde en la RAM de Squid, aunque sí pueda ir al disco. ¿Qué directiva ajustas?",
+      "options": [
+        "`cache_mem`",
+        "`maximum_object_size`",
+        "`maximum_object_size_in_memory`",
+        "`minimum_object_size`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`maximum_object_size_in_memory` marca el tamaño máximo de cada objeto que Squid mantiene en memoria; los mayores se quedan solo en disco. Es un límite por objeto, no el total de RAM de la caché.",
+      "whyNot": {
+        "0": "`cache_mem` es el total de RAM dedicada a objetos, no el límite de cada uno.",
+        "1": "`maximum_object_size` es el tope por objeto, pero para la caché de disco, no para la RAM.",
+        "3": "`minimum_object_size` descarta objetos demasiado pequeños para el disco; no limita los grandes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t114",
+      "q": "Una ACL no se comporta como esperas. Quieres que Squid escriba en `cache.log` mucho detalle sobre cómo evalúa las ACL (sección 28), dejando el resto de mensajes en el nivel normal. ¿Qué línea pones?",
+      "options": [
+        "`debug_options ALL,3 28,1`",
+        "`debug_options ALL,1 28,3`",
+        "`debug_options ALL,3`",
+        "`debug_options ALL,1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`debug_options` va en pares sección,nivel. `ALL,1` mantiene todo en el nivel normal (1) y `28,3` sube a 3 la sección 28, la de control de acceso (ACL). Así el log solo se llena de detalle donde lo necesitas.",
+      "whyNot": {
+        "0": "Hace lo contrario: todo en nivel 3 (muchísimo log) y las ACL, justo lo que quieres ver, en el nivel 1.",
+        "2": "`ALL,3` sube todas las secciones a 3, no solo las ACL, y el log se llena de ruido.",
+        "3": "`ALL,1` deja todo en el nivel normal; sin `28,3`, no aparece más detalle de ACL."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t115",
+      "q": "Has editado `squid.conf` y quieres saber si tiene errores de sintaxis antes de arrancar el servicio. ¿Qué orden ejecutas?",
+      "options": [
+        "`squid -z`",
+        "`squid -k reconfigure`",
+        "`systemctl status squid`",
+        "`squid -k parse`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`squid -k parse` lee el fichero de configuración y avisa de los errores de sintaxis sin arrancar el servicio. Es el primer paso antes de crear la caché y arrancar Squid.",
+      "whyNot": {
+        "0": "`squid -z` crea la estructura de directorios de la caché; no valida la sintaxis.",
+        "1": "`squid -k reconfigure` ordena a un Squid ya en marcha que relea la configuración, así que necesita el servicio arrancado.",
+        "2": "`systemctl status squid` informa de si el servicio está activo, no de si el fichero tiene errores."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t116",
+      "q": "Estás probando el proxy en Rocky Linux y quieres ver en tu terminal, en directo, cada petición nueva de los clientes según llega. ¿Qué ejecutas?",
+      "options": [
+        "`tail -n 20 /var/log/squid/access.log`",
+        "`tail -f /var/log/squid/cache.log`",
+        "`tail -f /var/log/squid/access.log`",
+        "`cat /etc/squid/squid.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/var/log/squid/access.log` apunta una línea por petición (cliente, resultado y URL). `tail -f` deja el comando abierto y va mostrando las líneas nuevas a medida que se escriben.",
+      "whyNot": {
+        "0": "`tail -n 20` muestra las últimas 20 líneas y termina; no sigue el fichero en vivo.",
+        "1": "`cache.log` recoge los mensajes internos de Squid (arranque, avisos, errores), no las peticiones de los clientes.",
+        "3": "`squid.conf` es el fichero de configuración, no un registro de actividad."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t117",
+      "q": "En `access.log` ves dos líneas seguidas para el mismo recurso: primero `TCP_MISS/200` y después `TCP_MEM_HIT/200`. ¿Cómo se atendió la segunda petición?",
+      "options": [
+        "Con la copia que Squid tenía guardada en disco",
+        "Descargándola de nuevo del servidor de origen",
+        "Con la copia que Squid tenía en su memoria RAM",
+        "Squid la rechazó por una ACL"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`TCP_MISS` significa que no había copia y Squid la descargó. `TCP_MEM_HIT` es un acierto de caché con la copia en la RAM de Squid: no hace falta ni leer el disco ni preguntar al origen. El `200` es el código HTTP de éxito.",
+      "whyNot": {
+        "0": "Un acierto servido desde disco se anota como `TCP_HIT`; la palabra `MEM` indica memoria.",
+        "1": "Descargar de nuevo sería otro `TCP_MISS`; un `HIT` significa que se aprovechó una copia ya guardada.",
+        "3": "Una denegación por ACL se anota como `TCP_DENIED/403`, no con un código 200."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t118",
+      "q": "Has instalado Squid en FreeBSD con `pkg`. ¿Qué fichero editas para configurar sus puertos y sus ACL?",
+      "options": [
+        "`/etc/squid/squid.conf`",
+        "`/etc/rc.conf`",
+        "`/usr/local/etc/rc.d/squid`",
+        "`/usr/local/etc/squid/squid.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En FreeBSD, lo que se instala con `pkg` guarda su configuración en `/usr/local/etc`, separada del sistema base. Por eso la configuración de Squid está en `/usr/local/etc/squid/squid.conf`.",
+      "whyNot": {
+        "0": "Es la ruta de Linux (Rocky, Red Hat); en FreeBSD los paquetes de terceros no usan `/etc`.",
+        "1": "`/etc/rc.conf` es donde se activan servicios del sistema (por ejemplo `squid_enable`), no donde se definen puertos y ACL de Squid.",
+        "2": "Es el script de arranque del servicio; sirve para iniciarlo o pararlo, no para configurarlo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t119",
+      "q": "Tienes `http_port 3128 intercept` y además has definido `auth_param`. Al comprobar el fichero, Squid avisa: `Disabling Authentication on port ... (interception enabled)`. ¿Qué te está diciendo?",
+      "options": [
+        "Que el puerto explícito ha dejado de escuchar",
+        "Que en ese puerto no pedirá usuario y contraseña",
+        "Que las ACL de dominio no se aplicarán en ese puerto",
+        "Que el fichero tiene un error de credenciales y no arrancará"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En un puerto `intercept` el navegador no sabe que existe un proxy, así que no podría responder a una petición de credenciales. Squid desactiva allí la autenticación y lo avisa. Es solo un aviso: el servicio arranca igual.",
+      "whyNot": {
+        "0": "Cada `http_port` es independiente: el puerto explícito sigue escuchando con normalidad.",
+        "2": "Las ACL siguen aplicándose a ese puerto; lo que se desactiva es únicamente la autenticación.",
+        "3": "No es un error ni habla de credenciales de un usuario; es un aviso sobre una limitación del modo intercept."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t120",
+      "q": "Acabas de arrancar Squid en FreeBSD y quieres comprobar en qué puertos IPv4 está esperando conexiones. ¿Qué comando usas?",
+      "options": [
+        "`ps aux | grep squid`",
+        "`sockstat -4 -l | grep squid`",
+        "`sockstat -6 -l | grep squid`",
+        "`sockstat -4 -c | grep squid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`sockstat` lista los sockets del sistema. `-4` limita a IPv4 y `-l` a los que están en escucha (esperando conexiones). Filtrando con `grep squid` ves solo los de Squid.",
+      "whyNot": {
+        "0": "`ps` muestra el proceso en marcha, pero no los puertos que tiene abiertos.",
+        "2": "`-6` filtra los sockets IPv6, no los IPv4.",
+        "3": "`-c` muestra sockets con conexión establecida, no los que están a la espera."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t121",
+      "q": "En FreeBSD redirigís el tráfico web hacia Squid con `ipfw fwd 127.0.0.1,3128` y Squid está compilado con soporte para `ipfw`. ¿Qué ventaja tiene `fwd` para interceptar?",
+      "options": [
+        "Cambia el destino del paquete a `127.0.0.1` para que Squid lo lea",
+        "Añade autenticación al puerto interceptado",
+        "Squid recibe la conexión sin perder la IP de destino original",
+        "Sustituye el NAT de salida de la red local"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ipfw fwd` no reescribe el paquete: solo decide a qué proceso local se entrega. Por eso Squid, al aceptar la conexión, sigue viendo a qué IP y puerto iba el cliente y sabe a qué web pedir el contenido.",
+      "whyNot": {
+        "0": "Eso sería reescribir el destino y perderlo; `fwd` justamente evita modificar el paquete.",
+        "1": "La autenticación no funciona en puertos interceptados; `fwd` no añade nada de eso.",
+        "3": "El NAT de salida traduce direcciones al salir a Internet; `fwd` solo desvía tráfico hacia un proceso local."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t122",
+      "q": "Esta regla de `ipfw` desvía el HTTP de la LAN hacia Squid: `fwd 127.0.0.1,3128 tcp from <LAN> to not me dst-port 80 in recv <interna>`. ¿Qué parte impide que acaben en Squid las visitas a webs alojadas en el propio servidor?",
+      "options": [
+        "`from <LAN>`",
+        "`dst-port 80`",
+        "`to not me`",
+        "`in recv <interna>`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`me` es el propio equipo en `ipfw`, y `to not me` limita la regla a tráfico cuyo destino no es ninguna de sus direcciones. Así, las webs alojadas en el servidor no se desvían a Squid.",
+      "whyNot": {
+        "0": "`from <LAN>` limita el origen a la red local; no mira el destino.",
+        "1": "`dst-port 80` elige solo el tráfico HTTP; las webs del propio servidor también usan el 80.",
+        "3": "`in recv <interna>` limita a paquetes que entran por la interfaz interna, sin distinguir destino."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t123",
+      "q": "Acabas de instalar un FreeBSD y quieres poner Squid desde los repositorios de paquetes binarios, sin que te haga preguntas. ¿Qué ejecutas?",
+      "options": [
+        "`apt install -y squid`",
+        "`pkg install -y squid`",
+        "`pkg search squid`",
+        "`pkg info squid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pkg` es el gestor de paquetes binarios de FreeBSD: `install` instala y `-y` responde «sí» automáticamente a las preguntas.",
+      "whyNot": {
+        "0": "`apt` es el gestor de Debian y Ubuntu; FreeBSD no lo trae.",
+        "2": "`pkg search` solo busca el paquete en los repositorios, no instala nada.",
+        "3": "`pkg info` muestra datos de paquetes ya instalados; no instala."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t124",
+      "q": "Has instalado Squid en Windows Server con el MSI de Diladele y vas a inicializar la caché con `squid.exe -z`, para lo que antes debes parar el servicio. ¿Qué comando de PowerShell lo detiene?",
+      "options": [
+        "`Stop-Service squid`",
+        "`Get-Service squidsrv`",
+        "`Stop-Service squidsrv`",
+        "`Restart-Service squidsrv`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El instalador registra Squid como servicio de Windows con el nombre `squidsrv`. `Stop-Service` detiene un servicio por su nombre, así que hay que usar `Stop-Service squidsrv`.",
+      "whyNot": {
+        "0": "El servicio no se llama `squid` sino `squidsrv`; PowerShell daría un error de servicio no encontrado.",
+        "1": "`Get-Service` solo consulta el estado del servicio; no lo detiene.",
+        "3": "`Restart-Service` lo para y lo vuelve a arrancar, y aquí necesitas que quede parado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t125",
+      "q": "En Windows Server generas con PowerShell un fichero de dominios bloqueados para Squid, un programa de origen Unix. ¿Con qué codificación y fin de línea lo guardas para que ninguna entrada lleve caracteres invisibles de más?",
+      "options": [
+        "UTF-8 con BOM y fin de línea CRLF",
+        "UTF-8 con BOM y fin de línea LF",
+        "UTF-8 sin BOM y fin de línea CRLF",
+        "UTF-8 sin BOM y fin de línea LF"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El BOM son unos bytes invisibles al inicio del fichero que se pegarían a la primera entrada. CRLF (el fin de línea de Windows) deja un retorno de carro `\\r` pegado al final de cada línea. Squid espera LF, por eso: UTF-8 sin BOM y LF.",
+      "whyNot": {
+        "0": "Con BOM, la primera entrada empieza con caracteres invisibles, y con CRLF todas acaban con un retorno de carro extra.",
+        "1": "Con BOM, la primera entrada de la lista empieza con bytes invisibles y no coincidiría con el dominio escrito.",
+        "2": "Sin BOM está bien, pero CRLF deja un retorno de carro pegado al final de cada línea y las entradas no coinciden."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t126",
+      "q": "Desde un PC cliente quieres comprobar con `curl` que una petición HTTP pasa por tu Squid (`proxy:3128`), sin tocar variables de entorno ni ajustes del sistema. ¿Qué comando usas?",
+      "options": [
+        "`curl -k http://proxy:3128 http://sitio/`",
+        "`curl -x http://proxy:3128 http://sitio/`",
+        "`curl -p http://proxy:3128 http://sitio/`",
+        "`curl -u proxy:3128 http://sitio/`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La opción `-x` (minúscula) de `curl` indica el proxy a usar para esa petición. Si Squid responde, la petición habrá pasado por él, y lo verás en su `access.log`.",
+      "whyNot": {
+        "0": "`-k` desactiva la comprobación de certificados HTTPS; no indica ningún proxy y la petición iría directa a la web.",
+        "2": "`-p` solo pide un túnel cuando ya hay un proxy indicado con `-x`; por sí sola no designa ninguno.",
+        "3": "`-u` envía usuario y contraseña; no indica el proxy, y `proxy:3128` se tomaría como credenciales."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t127",
+      "q": "En el `access.log` de Squid aparece una línea con `TCP_REFRESH_MODIFIED/200`. ¿Qué ha pasado con esa petición?",
+      "options": [
+        "Tenía copia, preguntó al origen y este confirmó que seguía igual",
+        "Tenía una copia dudosa, preguntó al origen y este envió una versión nueva",
+        "Entregó la copia de su memoria sin consultar al origen",
+        "No tenía copia y la descargó por primera vez"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`REFRESH` indica que Squid tenía una copia pero dudaba de que siguiera vigente, así que preguntó al origen. `MODIFIED` indica que el origen devolvió contenido distinto, que Squid sirve y guarda en lugar de la copia vieja.",
+      "whyNot": {
+        "0": "Eso es una revalidación sin cambios, que se anota como `TCP_REFRESH_UNMODIFIED`.",
+        "2": "Entregar la copia de RAM sin preguntar es un `TCP_MEM_HIT`.",
+        "3": "Sin copia previa y con descarga completa se anota `TCP_MISS`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap09-t128",
+      "q": "Has instalado Squid en Rocky Linux y quieres arrancarlo ya y que además se inicie solo en cada arranque del servidor, con una única orden. ¿Cuál usas?",
+      "options": [
+        "`systemctl start squid`",
+        "`systemctl enable squid`",
+        "`systemctl enable --now squid`",
+        "`systemctl reload squid`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`systemctl enable` programa el servicio para los próximos arranques y `--now` añade el inicio inmediato. Con `enable --now` haces las dos cosas de una vez.",
+      "whyNot": {
+        "0": "`start` lo arranca ahora, pero tras un reinicio del servidor no volvería a iniciarse.",
+        "1": "`enable` solo lo deja habilitado para los próximos arranques; no lo inicia en este momento.",
+        "3": "`reload` pide a un servicio ya en marcha que relea su configuración; no lo arranca ni lo habilita."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t129",
+      "q": "Quieres que las páginas de error que Squid muestra al denegar un acceso salgan en español. ¿Qué directiva de `squid.conf` apuntas a la carpeta de plantillas `es`?",
+      "options": [
+        "`visible_hostname`",
+        "`debug_options`",
+        "`error_directory`",
+        "`cache_log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`error_directory` indica la carpeta de plantillas de las páginas de error que Squid envía al cliente. En Rocky están en `/usr/share/squid/errors/`, con una subcarpeta por idioma; apuntando a `es` salen en español.",
+      "whyNot": {
+        "0": "`visible_hostname` solo cambia el nombre del proxy que aparece en esas páginas, no su idioma.",
+        "1": "`debug_options` regula cuánto detalle de depuración escribe Squid en su log.",
+        "3": "`cache_log` define el fichero donde Squid escribe sus mensajes internos, no las páginas que ve el usuario."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t130",
+      "q": "¿Qué es un Servidor Proxy Caché y cómo funciona?",
+      "options": [
+        "Un equipo que traduce direcciones privadas a públicas y reenvía los paquetes sin mirar su contenido",
+        "Un intermediario que recibe las peticiones web, aplica reglas, las pide a Internet y devuelve el contenido",
+        "Un servidor que resuelve nombres de dominio y recuerda las respuestas para otros equipos de la red",
+        "Un equipo situado delante de los servidores web que reparte las peticiones entre varios de ellos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un proxy caché (como Squid) trabaja en la capa de aplicación: el cliente no sale directamente a Internet, sino que entrega su petición web al proxy, que comprueba las reglas, descarga el contenido (o usa su copia guardada) y se lo devuelve.",
+      "whyNot": {
+        "0": "Eso describe un router con NAT, que trabaja con paquetes e IP y no interpreta las peticiones web.",
+        "2": "Eso es un servidor DNS caché: resuelve nombres, pero no gestiona peticiones web ni contenido.",
+        "3": "Eso es un proxy inverso (como Nginx), que se coloca junto a los servidores, no junto a los clientes."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t131",
+      "q": "En Rocky Linux, Squid recibe una petición HTTP permitida y carece de una copia del recurso. ¿Qué hace como intermediario de aplicación?",
+      "options": [
+        "Redirige al navegador para que se conecte directamente a la web",
+        "Pide el recurso al origen y devuelve la respuesta al cliente",
+        "Le devuelve al navegador solo la IP del servidor para que lo pida él",
+        "Encamina los paquetes hasta el servidor sin leer la petición, como un router"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Squid actúa en nombre del cliente: entiende la petición HTTP, la comprueba con sus reglas, la pide él mismo al servidor de origen y devuelve la respuesta (guardando una copia para la próxima vez).",
+      "whyNot": {
+        "0": "Redirigir al cliente es lo que haría un servidor con una redirección HTTP; Squid no suelta la petición, la resuelve.",
+        "2": "Dar una IP es trabajo del DNS; Squid entrega el contenido de la web, no una dirección.",
+        "3": "Reenviar paquetes sin interpretarlos es lo que hace un router; un proxy de aplicación sí lee la petición."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t132",
+      "q": "En Rocky Linux, Squid ya tiene una copia vigente de una imagen. Una ACL aplicable al segundo cliente le prohíbe acceder al dominio. ¿Cómo debe responder el proxy?",
+      "options": [
+        "Entregar la copia, porque ya está guardada y sigue siendo válida",
+        "Preguntar antes al servidor de origen si la imagen ha cambiado",
+        "Rechazar la petición, aplicando la regla de acceso",
+        "Mandar al cliente a bajarla directamente del servidor de origen"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Squid comprueba las reglas de acceso (`http_access`) antes de mirar su caché. Que tenga la copia no da permiso al cliente: si la ACL lo prohíbe, la petición se rechaza aunque el contenido estuviera guardado.",
+      "whyNot": {
+        "0": "Tener la copia no salta las reglas: primero se decide si el cliente puede pedir ese recurso.",
+        "1": "Revalidar sirve para saber si una copia sigue vigente, pero no sustituye el permiso del cliente; antes hay que aplicar la ACL.",
+        "3": "Squid no reparte permisos entre origen y cliente: lo deniega él mismo, no manda al cliente a otro sitio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t133",
+      "q": "Squid desempeña dos funciones primarias. Además de la caché de contenidos para ahorrar ancho de banda, ¿cuál es la otra?",
+      "options": [
+        "Servir como servidor de nombres DNS de la red local",
+        "Repartir direcciones IP a los equipos de la LAN",
+        "Control de acceso y filtrado de webs mediante ACL",
+        "Filtrar paquetes de red según su IP y su puerto"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Además de guardar copias, Squid decide qué se puede visitar: con las ACL (listas de control de acceso) agrupa dominios, palabras de la URL, extensiones u horarios, y con `http_access` permite o deniega cada grupo.",
+      "whyNot": {
+        "0": "Resolver nombres es tarea de un servidor DNS; Squid usa DNS, pero no lo ofrece como servicio.",
+        "1": "Repartir direcciones IP es el trabajo de un servidor DHCP, no de un proxy.",
+        "3": "Filtrar paquetes por IP y puerto es lo que hace un cortafuegos; Squid decide según lo que se pide (dominio, URL, hora)."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t134",
+      "q": "Un cliente usa Squid de forma explícita y abre una web `https://`. Su navegador le manda primero a Squid una orden para que abra un túnel TCP hasta el servidor, y por ahí negocia el cifrado sin que Squid lo vea. ¿Qué método HTTP es?",
+      "options": [
+        "`GET`",
+        "`POST`",
+        "`CONNECT`",
+        "`TRACE`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`CONNECT` pide al proxy que abra un túnel hasta el destino. Una vez creado, navegador y servidor negocian TLS de extremo a extremo y Squid solo pasa bytes cifrados, sin ver el contenido (salvo que use SSL Bump).",
+      "whyNot": {
+        "0": "`GET` pide un recurso; si Squid lo recibiera para una web HTTPS no habría cifrado de extremo a extremo.",
+        "1": "`POST` envía datos a un servidor, por ejemplo un formulario; no abre ningún túnel.",
+        "3": "`TRACE` sirve para depurar: el servidor devuelve la petición tal cual la recibió; no crea túneles."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t135",
+      "q": "En Rocky Linux, `squid -k parse` no da errores y aún no has arrancado Squid nunca. ¿Qué orden crea en disco los directorios de la caché definidos en `cache_dir`?",
+      "options": [
+        "`squid -k rotate`",
+        "`squid -k check`",
+        "`squid -k parse`",
+        "`squid -z`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`squid -z` crea la jerarquía de subdirectorios de la caché (los niveles que indica `cache_dir`), y se hace antes del primer arranque. Sin esos directorios, Squid no puede guardar objetos.",
+      "whyNot": {
+        "0": "`squid -k rotate` rota los ficheros de registro; no toca la caché.",
+        "1": "`squid -k check` comprueba si Squid está en marcha y responde; no crea nada.",
+        "2": "`squid -k parse` solo valida la sintaxis, que es justo lo que ya has hecho."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t136",
+      "q": "Estás siguiendo `access.log` mientras un cliente intenta abrir un dominio que está en una ACL de bloqueo. ¿Qué etiqueta de resultado deja Squid en esa línea?",
+      "options": [
+        "`TCP_MISS/200`",
+        "`TCP_DENIED/403`",
+        "`TCP_HIT/200`",
+        "`TCP_TUNNEL/200`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`TCP_DENIED` indica que Squid rechazó la petición por una regla de acceso y `403` es el código que recibe el navegador. Squid ni contacta con el servidor de origen.",
+      "whyNot": {
+        "0": "`TCP_MISS/200` es una petición permitida que no estaba en caché y se descargó.",
+        "2": "`TCP_HIT/200` es una petición permitida servida con una copia guardada.",
+        "3": "`TCP_TUNNEL/200` es un túnel `CONNECT` que se abrió correctamente, es decir, un acceso permitido."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t137",
+      "q": "Quieres que Squid pueda inspeccionar el contenido de las conexiones HTTPS de los clientes, que ya confían en la CA de tu proxy. ¿Qué técnica activas?",
+      "options": [
+        "Un túnel HTTP `CONNECT`",
+        "Una regla de enmascaramiento en el cortafuegos",
+        "`SSL Bump`",
+        "Una ACL de tipo `dstdomain`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`SSL Bump` hace que Squid termine la conexión TLS con el cliente y abra otra hacia el servidor, presentando certificados firmados por su propia CA. Así ve el contenido en claro y puede filtrarlo.",
+      "whyNot": {
+        "0": "`CONNECT` abre un túnel por el que el cifrado va de extremo a extremo; Squid no ve el contenido.",
+        "1": "El enmascaramiento (NAT) cambia direcciones al salir a Internet, pero no descifra nada.",
+        "3": "`dstdomain` solo compara el nombre del destino; puede bloquear un dominio, pero no inspecciona el contenido."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t138",
+      "q": "En Rocky Linux acabas de instalar Squid con `dnf` y vas a escribir tus ACL y tus reglas `http_access`. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/sysconfig/squid`",
+        "`/etc/squid/cachemgr.conf`",
+        "`/etc/squid3/squid.conf`",
+        "`/etc/squid/squid.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El fichero principal de configuración de Squid es `squid.conf`. En la familia Red Hat vive en la carpeta `/etc/squid/` (en Debian, antiguamente, en `squid3`).",
+      "whyNot": {
+        "0": "`/etc/sysconfig/squid` guarda variables del entorno con el que arranca el servicio, no ACL ni reglas.",
+        "1": "`cachemgr.conf` es la configuración de la herramienta web de administración de la caché, no del proxy.",
+        "2": "La carpeta `squid3` es la de versiones antiguas de Debian; en Rocky la carpeta es `/etc/squid`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t139",
+      "q": "En una oficina cada navegador apunta a mano al Squid de la pasarela Rocky, que atiende en su puerto de fábrica. ¿Qué opción de `firewall-cmd --permanent` permite que los clientes lleguen al proxy?",
+      "options": [
+        "`--add-service=http`",
+        "`--add-port=3128/tcp`",
+        "`--add-masquerade`",
+        "`--add-forward-port=port=3128:proto=tcp:toport=80`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En modo explícito el navegador se conecta directamente al puerto 3128/TCP de Squid, así que basta abrirlo con `--add-port=3128/tcp` (firewalld también trae el servicio predefinido `squid`, que abre lo mismo). No hay que desviar nada.",
+      "whyNot": {
+        "0": "`--add-service=http` abre el 80, el puerto de los servidores web; Squid no escucha ahí.",
+        "2": "`--add-masquerade` activa el NAT para el tráfico que sale; no abre el puerto del proxy.",
+        "3": "Esa regla reenviaría lo que llega al 3128 hacia el 80, justo lo contrario de lo que hace falta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t140",
+      "q": "Quieres una ACL llamada `Safe_ports` que agrupe las peticiones según su puerto de destino: 80, 443 y 21. ¿Qué tipo de ACL usas?",
+      "options": [
+        "`dst`",
+        "`proto`",
+        "`port`",
+        "`localport`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El tipo `port` compara el puerto de destino de la petición con la lista que indiques, por ejemplo `acl Safe_ports port 80 443 21`.",
+      "whyNot": {
+        "0": "`dst` compara la dirección IP de destino, no su puerto.",
+        "1": "`proto` distingue el protocolo de la petición (HTTP, FTP...), no el número de puerto.",
+        "3": "`localport` mira el puerto de Squid por el que entró la petición, no el del servidor al que va."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t141",
+      "q": "Quieres una ACL que identifique las peticiones `CONNECT` (los túneles HTTPS) para tratarlas aparte de las peticiones `GET`. ¿Qué tipo de ACL usas?",
+      "options": [
+        "`proto`",
+        "`dstdomain`",
+        "`method`",
+        "`url_regex`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El tipo `method` compara el método HTTP de la petición (`GET`, `POST`, `CONNECT`...). Con `acl CONNECT method CONNECT` agrupas todos los túneles.",
+      "whyNot": {
+        "0": "`proto` distingue el protocolo (HTTP, FTP), no el método con el que se pide.",
+        "1": "`dstdomain` mira el dominio de destino; un `GET` y un `CONNECT` pueden ir al mismo dominio.",
+        "3": "`url_regex` busca un patrón dentro de la URL, pero el método no forma parte de ella."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t142",
+      "q": "Un cliente de la LAN solicita `GET http://ejemplo.com:8081/`. En tu configuración `Safe_ports` agrupa los puertos 80, 443 y 21, y `SSL_ports` el 443. ¿Qué regla `http_access` frena esa petición?",
+      "options": [
+        "`http_access deny manager`",
+        "`http_access deny Safe_ports`",
+        "`http_access deny CONNECT !SSL_ports`",
+        "`http_access deny !Safe_ports`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`!Safe_ports` significa «cualquier puerto que no esté en la lista». El 8081 no está, así que la regla coincide y deniega. Es la regla que impide usar el proxy para llegar a puertos no habituales.",
+      "whyNot": {
+        "0": "`deny manager` protege la interfaz de administración de Squid; no mira puertos.",
+        "1": "Sin la `!` rechazaría justo los puertos 80, 443 y 21, es decir, los permitidos.",
+        "2": "Solo actúa sobre peticiones `CONNECT`; esta es un `GET`, así que no coincide."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t143",
+      "q": "Quieres que, tras todas tus reglas `http_access`, Squid deniegue de forma explícita cualquier petición que no haya coincidido con ninguna. ¿Qué línea pones al final?",
+      "options": [
+        "`http_access deny !Safe_ports`",
+        "`http_access deny all`",
+        "`http_access allow localhost`",
+        "`http_access deny manager`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La ACL `all` coincide con cualquier petición. Con `http_access deny all` como última regla, todo lo que no haya sido permitido antes queda denegado, sin depender del comportamiento por defecto.",
+      "whyNot": {
+        "0": "Solo deniega los puertos que no están en `Safe_ports`; no cubre todo lo demás.",
+        "2": "Es una regla de permiso, además limitada a las peticiones del propio servidor.",
+        "3": "`manager` se refiere a la interfaz de administración de Squid, no a todo el tráfico."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t144",
+      "q": "El servidor de Squid tiene mucha RAM libre y quieres que dedique más memoria a guardar objetos en caché para servirlos más rápido. ¿Qué directiva cambias?",
+      "options": [
+        "`cache_dir`",
+        "`maximum_object_size`",
+        "`cache_mem`",
+        "`maximum_object_size_in_memory`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`cache_mem` fija la RAM que Squid dedica a guardar objetos de la caché (los más usados, servidos más rápido que desde disco). No limita toda la memoria que usa el proceso, solo esa parte.",
+      "whyNot": {
+        "0": "`cache_dir` define el tamaño y la carpeta de la caché en disco, no en RAM.",
+        "1": "`maximum_object_size` limita el tamaño de cada objeto guardado en disco, no la memoria total.",
+        "3": "`maximum_object_size_in_memory` limita cada objeto en RAM, pero no cuánta RAM se dedica en total."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t145",
+      "q": "Los usuarios descargan a diario un instalador de 300 MB y Squid lo vuelve a bajar de Internet cada vez, aunque el disco de caché está casi vacío. ¿Qué directiva tienes que subir?",
+      "options": [
+        "`cache_mem`",
+        "`maximum_object_size`",
+        "`cache_dir`",
+        "`maximum_object_size_in_memory`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`maximum_object_size` es el tamaño máximo de objeto que Squid guarda en disco (unos 4 MB por defecto). Todo lo mayor se descarga siempre del origen; subirlo permite cachear instaladores grandes.",
+      "whyNot": {
+        "0": "`cache_mem` controla cuánta RAM se usa para objetos; el instalador no se guarda por su tamaño, no por falta de RAM.",
+        "2": "`cache_dir` fija la carpeta y el espacio total del disco; sobra espacio, el problema es el límite por objeto.",
+        "3": "`maximum_object_size_in_memory` limita los objetos que se guardan en RAM y no afecta a lo que se almacena en disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t146",
+      "q": "Quieres cambiar la ruta del fichero donde Squid apunta las peticiones de los clientes (quién pidió qué y con qué resultado). ¿Qué directiva de `squid.conf` lo fija?",
+      "options": [
+        "`cache_log`",
+        "`access_log`",
+        "`coredump_dir`",
+        "`error_directory`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`access_log` indica dónde y con qué formato Squid anota cada petición de los clientes. Es el registro que se consulta para ver quién navega y qué resultado obtuvo.",
+      "whyNot": {
+        "0": "`cache_log` es el fichero de mensajes internos de Squid (arranque, avisos, errores), no de peticiones.",
+        "2": "`coredump_dir` es la carpeta donde se vuelcan datos de depuración si Squid se cuelga.",
+        "3": "`error_directory` es la carpeta de plantillas de las páginas de error que ve el usuario."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t147",
+      "q": "Squid arranca con avisos y fallos internos y quieres leerlos, no las peticiones de los clientes. ¿Qué directiva indica el fichero donde los escribe?",
+      "options": [
+        "`access_log`",
+        "`cache_log`",
+        "`debug_options`",
+        "`error_directory`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`cache_log` fija el fichero de mensajes de funcionamiento del propio Squid: arranque, avisos y errores. Es lo primero que se mira cuando el servicio no arranca o se comporta raro.",
+      "whyNot": {
+        "0": "`access_log` es el registro de peticiones de los clientes, no de los mensajes internos de Squid.",
+        "2": "`debug_options` regula cuánto detalle de depuración se escribe, no dónde se guarda.",
+        "3": "`error_directory` apunta a las plantillas de las páginas de error que ve el usuario, no a un log."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t148",
+      "q": "Un usuario ve una página de error de Squid y quiere saber qué proxy se la mostró. ¿Qué directiva de `squid.conf` fija el nombre del equipo que Squid enseña en esas páginas?",
+      "options": [
+        "`cache_effective_user`",
+        "`error_directory`",
+        "`debug_options`",
+        "`visible_hostname`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`visible_hostname` define el nombre con el que Squid se presenta ante los usuarios, por ejemplo en las páginas de error. Ayuda a saber qué proxy ha respondido cuando hay varios.",
+      "whyNot": {
+        "0": "`cache_effective_user` es la cuenta del sistema con la que se ejecuta Squid, no un nombre que se muestre.",
+        "1": "`error_directory` es la carpeta de plantillas de error (por ejemplo, para cambiar el idioma), no el nombre del proxy.",
+        "2": "`debug_options` configura el nivel de detalle de los logs de depuración."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t149",
+      "q": "Vas a dedicar un disco de 50 GB a la caché de Squid. ¿Qué directiva de `squid.conf` indica la carpeta donde se guarda y el espacio que puede ocupar?",
+      "options": [
+        "`cache_mem`",
+        "`coredump_dir`",
+        "`cache_dir`",
+        "`maximum_object_size`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`cache_dir` lleva el tipo de almacén, la ruta, el tamaño en MB y los niveles de subdirectorios, por ejemplo `cache_dir ufs /var/spool/squid 50000 16 256`.",
+      "whyNot": {
+        "0": "`cache_mem` es la RAM que Squid usa para objetos, no la caché de disco.",
+        "1": "`coredump_dir` es la carpeta de volcados de memoria si Squid falla, no la de la caché.",
+        "3": "`maximum_object_size` limita el tamaño de cada objeto, no el espacio total ni la carpeta."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t150",
+      "q": "Quieres bloquear en Squid una lista de webs, subdominios incluidos (por ejemplo `.ejemplo.com`). ¿Qué tipo de ACL usas para compararlas con el dominio al que va la petición?",
+      "options": [
+        "`srcdomain`",
+        "`dstdomain`",
+        "`src`",
+        "`dst`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dstdomain` compara el nombre de dominio al que se dirige la petición con una lista. Con un punto delante (`.ejemplo.com`) incluye también los subdominios.",
+      "whyNot": {
+        "0": "`srcdomain` mira el dominio del cliente que hace la petición, no el de la web de destino.",
+        "2": "`src` compara la IP de origen (el cliente), no el destino.",
+        "3": "`dst` compara la IP del servidor de destino, no su nombre de dominio."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t151",
+      "q": "Un cortafuegos de paquetes mira IP y puertos, pero un proxy web como Squid puede decidir según la URL. ¿En qué capa del modelo OSI trabaja el proxy?",
+      "options": [
+        "Red",
+        "Aplicación",
+        "Transporte",
+        "Enlace de datos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un proxy web está en la capa de aplicación: entiende el protocolo HTTP, así que ve la URL, el dominio o el método y puede filtrar por ellos, algo que las capas inferiores no pueden.",
+      "whyNot": {
+        "0": "La capa de red trabaja con direcciones IP y encaminamiento; no entiende HTTP ni URL.",
+        "2": "La capa de transporte maneja puertos y conexiones TCP/UDP, sin interpretar el contenido de las peticiones.",
+        "3": "La capa de enlace de datos trata tramas y direcciones MAC dentro de una red local."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap09-t152",
+      "q": "Squid debe ahorrar ancho de banda guardando una copia que sirva a muchos usuarios. ¿Cuál de estos recursos es buen candidato para quedarse en caché?",
+      "options": [
+        "Los mensajes de la bandeja de un correo web",
+        "El contenido del carrito de una tienda en línea",
+        "El logotipo en PNG de una web pública",
+        "La respuesta a un formulario de inicio de sesión"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Una imagen de una web pública es un fichero estático, igual para todos los usuarios, así que una sola copia vale para todos. Eso es lo que más rentabiliza una caché.",
+      "whyNot": {
+        "0": "Cada usuario tiene su propio correo: una copia no sirve a nadie más y mostraría datos privados.",
+        "1": "El carrito es distinto para cada cliente y cambia con cada compra, así que no se puede reutilizar.",
+        "3": "Esa respuesta depende del usuario y del momento; guardarla y repetirla sería un fallo de seguridad."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t153",
+      "q": "En una empresa, los navegadores tienen escritos a mano `192.168.1.5` y `3128` en los ajustes de proxy. ¿Qué modo de proxy es ese?",
+      "options": [
+        "Transparente",
+        "Inverso",
+        "Explícito",
+        "En cascada"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En el modo explícito el cliente sabe que hay un proxy y le envía directamente las peticiones, por eso se configuran su IP y su puerto en el navegador.",
+      "whyNot": {
+        "0": "En el transparente el cortafuegos desvía el tráfico sin que el navegador se entere ni configure nada.",
+        "1": "El proxy inverso se coloca delante de los servidores web, no se configura en los navegadores de los clientes.",
+        "3": "En cascada es un proxy que pide a otro proxy («padre»); no describe cómo se configura el navegador."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t154",
+      "q": "Tu Squid está en una máquina que no es la puerta de enlace de la LAN, y los navegadores tienen configurados su IP y su puerto. ¿Podrá atender a los clientes?",
+      "options": [
+        "No, hay que hacer que el servidor sea la puerta de enlace",
+        "Sí, siempre que el router le desvíe el puerto 80",
+        "Sí, porque los navegadores le envían las peticiones directamente",
+        "No, hay que activar el reenvío de paquetes IPv4 en el servidor"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En modo explícito los navegadores se conectan por sí mismos a la IP y puerto de Squid. No hace falta que el tráfico pase por él como puerta de enlace, basta con que sea alcanzable por la red.",
+      "whyNot": {
+        "0": "Ser puerta de enlace solo hace falta para interceptar tráfico (transparente); en modo explícito no.",
+        "1": "Desviar el 80 es una técnica del modo transparente; aquí los clientes ya apuntan a Squid.",
+        "3": "El reenvío IPv4 es necesario para reenviar paquetes ajenos como router; Squid recibe peticiones dirigidas a él y las pide por su cuenta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t155",
+      "q": "Quieres que Squid pida usuario y contraseña antes de dejar navegar, pero tienes montado el modo transparente. ¿Por qué no te funcionará?",
+      "options": [
+        "El modo transparente ignora las reglas `http_access`",
+        "Solo el puerto 3128 admite autenticación de usuarios",
+        "El navegador no sabe que hay un proxy y no puede dar sus credenciales",
+        "El cortafuegos de la pasarela borra las contraseñas al desviar el tráfico"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Squid pide credenciales respondiendo con un error 407 que solo entiende un navegador configurado para usar un proxy. En modo transparente el navegador cree que habla con la web, y no contesta. Hace falta modo explícito.",
+      "whyNot": {
+        "0": "En transparente las reglas `http_access` se aplican con normalidad; lo que no va es la autenticación.",
+        "1": "La autenticación no depende del número de puerto; depende de que el cliente sepa que habla con un proxy.",
+        "3": "El cortafuegos solo desvía el tráfico; no lee ni borra contraseñas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t156",
+      "q": "En un dominio de Active Directory quieres que todos los equipos Windows usen el mismo proxy explícito (IP y puerto de Squid) sin ir de PC en PC. ¿Qué mecanismo usas?",
+      "options": [
+        "Una reserva DHCP por cada PC",
+        "Una ACL de tipo `src` en Squid",
+        "Un registro `A` en el DNS",
+        "Una directiva de grupo (GPO)"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Las directivas de grupo (GPO) de Active Directory reparten ajustes a todos los equipos y usuarios del dominio, incluido el proxy del navegador, desde un único sitio.",
+      "whyNot": {
+        "0": "Una reserva DHCP asigna siempre la misma IP a un PC, pero no le configura el navegador.",
+        "1": "Una ACL `src` está en Squid y agrupa clientes por IP; decide quién pasa, no configura los equipos.",
+        "2": "Un registro `A` solo asocia un nombre con una IP; no cambia ajustes de los navegadores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t157",
+      "q": "Tu empresa usa Squid transparente. Un empleado quita todo rastro de proxy de su navegador para librarse del filtro, pero sigue sin poder entrar en las webs bloqueadas. ¿Qué lo explica?",
+      "options": [
+        "Squid reconfigura el navegador del cliente por la red",
+        "El servidor DNS devuelve siempre la IP de Squid",
+        "La pasarela desvía su tráfico web hacia Squid sin pasar por el navegador",
+        "El navegador no carga páginas si no tiene proxy configurado"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En modo transparente la intercepción se hace en la red: el cortafuegos de la pasarela desvía el tráfico web hacia Squid. Como no depende de los ajustes del navegador, el usuario no puede esquivarlo borrándolos.",
+      "whyNot": {
+        "0": "Squid no modifica los equipos de los clientes; actúa solo sobre el tráfico que le llega.",
+        "1": "El DNS responde con la IP real de cada web; el desvío se hace después, en la pasarela.",
+        "3": "Un navegador funciona sin proxy sin problemas; si funciona o no depende de la red, no de ese ajuste."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t158",
+      "q": "Has activado SSL Bump y, al entrar en una web HTTPS, el navegador de un cliente muestra una advertencia de certificado no confiable. ¿Qué te falta hacer?",
+      "options": [
+        "Instalar en la web de destino el certificado de Squid",
+        "Abrir el puerto 3128 en el cortafuegos del cliente",
+        "Registrar al cliente en una ACL `proxy_auth`",
+        "Instalar en el cliente la CA con la que Squid firma los certificados"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con SSL Bump, Squid presenta al navegador certificados propios, firmados por su CA. Si el cliente no tiene instalada esa CA, no se fía de ellos y muestra la advertencia. Al instalarla, los acepta.",
+      "whyNot": {
+        "0": "Quien debe confiar en Squid es el cliente; la web de destino sigue con su propio certificado.",
+        "1": "El puerto del proxy no influye en la advertencia: el aviso es sobre la confianza del certificado.",
+        "2": "Una ACL `proxy_auth` identifica usuarios, pero no hace que el navegador se fíe de los certificados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t159",
+      "q": "Tienes 200 dominios en `/etc/squid/webs.acl`, uno por línea. ¿Qué línea de `squid.conf` crea una ACL que los use?",
+      "options": [
+        "`acl webs dstdomain /etc/squid/webs.acl`",
+        "`acl webs dstdomain \"/etc/squid/webs.acl\"`",
+        "`acl webs file \"/etc/squid/webs.acl\"`",
+        "`include \"/etc/squid/webs.acl\"`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Si el valor de una ACL va entre comillas dobles, Squid lo interpreta como la ruta de un fichero y lee de ahí los valores, uno por línea. Así la lista puede crecer sin tocar `squid.conf`.",
+      "whyNot": {
+        "0": "Sin comillas, Squid toma `/etc/squid/webs.acl` como un dominio literal, no como un fichero.",
+        "2": "`file` no es un tipo de ACL; el tipo sigue siendo `dstdomain`, y las comillas indican que viene de fichero.",
+        "3": "`include` carga otro fichero de configuración, no una lista de dominios; Squid lo leería como directivas y daría error."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t160",
+      "q": "Estás revisando la línea `cache_dir ufs /var/cache/squid 5000 64 256`. ¿Qué significa el `64`?",
+      "options": [
+        "Cuántos subdirectorios de segundo nivel hay",
+        "El tamaño máximo de cada objeto",
+        "Cuántos directorios de primer nivel se crean",
+        "El tamaño total de la caché en GB"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Tras el tipo y la ruta, `cache_dir` lleva el tamaño en MB (5000), los directorios de primer nivel (64) y los subdirectorios de segundo nivel dentro de cada uno (256). Repartir los objetos así evita carpetas enormes.",
+      "whyNot": {
+        "0": "Los de segundo nivel son el último número (256), dentro de cada directorio de primer nivel.",
+        "1": "El tamaño máximo de cada objeto no se pone en `cache_dir`, sino con `maximum_object_size`.",
+        "3": "El tamaño total es el primer número, 5000, y está en MB, no en GB."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t161",
+      "q": "Un cliente pide una página que nadie había visitado antes. ¿Qué etiqueta de resultado deja Squid en `access.log` (del tipo `TCP_.../200`)?",
+      "options": [
+        "`TCP_HIT`",
+        "`TCP_MEM_HIT`",
+        "`TCP_MISS`",
+        "`TCP_DENIED`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`TCP_MISS` significa «fallo de caché»: Squid no tenía copia, así que fue a buscar el recurso al servidor de origen. La próxima vez, con la copia guardada, será un `HIT`.",
+      "whyNot": {
+        "0": "`TCP_HIT` es un acierto: la copia ya estaba guardada, no es el caso de una página nueva.",
+        "1": "`TCP_MEM_HIT` es un acierto con la copia en RAM; tampoco hay copia previa.",
+        "3": "`TCP_DENIED` aparece cuando una regla rechaza la petición, y aquí se permite y se descarga."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap09-t162",
+      "q": "Ves en el `access.log` de Squid una línea con `TCP_HIT/200`. ¿Qué te indica sobre esa petición?",
+      "options": [
+        "Squid la descargó del servidor de origen",
+        "Squid la respondió con una copia guardada en su caché",
+        "Una regla de acceso la rechazó",
+        "El origen envió una versión modificada al revalidar"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`HIT` es un acierto de caché: el recurso ya estaba guardado y Squid lo entregó sin tener que descargarlo, con lo que ahorra ancho de banda. El `200` es el código de éxito.",
+      "whyNot": {
+        "0": "Descargarlo del origen sería un `TCP_MISS`.",
+        "2": "Una denegación por ACL queda como `TCP_DENIED/403`.",
+        "3": "Revalidar y recibir una versión nueva se anota como `TCP_REFRESH_MODIFIED`."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

@@ -14,19 +14,43 @@
       "scenes": [
         {
           "say": "La misma IP fija se pone en dos sistemas, y no comparten ni un solo comando para hacerlo.",
-          "visual": { "type": "hook", "text": "Misma IP fija, dos sistemas, ni un comando en común", "sub": "Rocky Linux frente a FreeBSD" }
+          "visual": {
+            "type": "hook",
+            "text": "Misma IP fija, dos sistemas, ni un comando en común",
+            "sub": "Rocky Linux frente a FreeBSD"
+          }
         },
         {
           "say": "En la práctica dos, la red solo anfitrión pasa a la subred veintiséis, sin DHCP. Cada máquina lleva su dirección fija.",
           "visual": {
             "type": "table",
             "title": "Host-Only 192.168.26.0/24",
-            "headers": ["Equipo", "Interfaz", "IP"],
+            "headers": [
+              "Equipo",
+              "Interfaz",
+              "IP"
+            ],
             "rows": [
-              ["Anfitrión", "vboxnet0", "192.168.26.1"],
-              ["Rocky Linux", "enp0s8", "192.168.26.10"],
-              ["FreeBSD", "em1", "192.168.26.11"],
-              ["Windows Server", "Ethernet", "192.168.26.12"]
+              [
+                "Anfitrión",
+                "vboxnet0",
+                "192.168.26.1"
+              ],
+              [
+                "Rocky Linux",
+                "enp0s8",
+                "192.168.26.10"
+              ],
+              [
+                "FreeBSD",
+                "em1",
+                "192.168.26.11"
+              ],
+              [
+                "Windows Server",
+                "Ethernet",
+                "192.168.26.12"
+              ]
             ]
           }
         },
@@ -36,10 +60,21 @@
             "type": "terminal",
             "title": "Rocky Linux",
             "lines": [
-              { "cmd": "nmcli connection modify enp0s8 \\", "root": true },
-              { "out": "  ipv4.addresses 192.168.26.10/24 ipv4.method manual" },
-              { "cmd": "nmcli connection reload", "root": true },
-              { "cmd": "nmcli connection up enp0s8", "root": true }
+              {
+                "cmd": "nmcli connection modify enp0s8 \\",
+                "root": true
+              },
+              {
+                "out": "  ipv4.addresses 192.168.26.10/24 ipv4.method manual"
+              },
+              {
+                "cmd": "nmcli connection reload",
+                "root": true
+              },
+              {
+                "cmd": "nmcli connection up enp0s8",
+                "root": true
+              }
             ]
           }
         },
@@ -49,9 +84,17 @@
             "type": "terminal",
             "title": "FreeBSD",
             "lines": [
-              { "cmd": "ee /etc/rc.conf", "root": true },
-              { "out": "ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\"" },
-              { "cmd": "service netif restart em1", "root": true }
+              {
+                "cmd": "ee /etc/rc.conf",
+                "root": true
+              },
+              {
+                "out": "ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\""
+              },
+              {
+                "cmd": "service netif restart em1",
+                "root": true
+              }
             ]
           }
         },
@@ -60,10 +103,18 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "ip r" },
-              { "out": "default via 10.0.2.1 dev enp0s3 proto dhcp" },
-              { "out": "192.168.26.0/24 dev enp0s8 proto kernel scope link" },
-              { "note": "una sola ruta default, y sale por enp0s3" }
+              {
+                "cmd": "ip r"
+              },
+              {
+                "out": "default via 10.0.2.1 dev enp0s3 proto dhcp"
+              },
+              {
+                "out": "192.168.26.0/24 dev enp0s8 proto kernel scope link"
+              },
+              {
+                "note": "una sola ruta default, y sale por enp0s3"
+              }
             ]
           }
         },
@@ -89,7 +140,9 @@
           "`ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\"` en `/etc/rc.conf`",
           "`ip a add 192.168.26.11/24 dev em1` en la consola"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "En FreeBSD la configuración persistente de red vive en `/etc/rc.conf`, con la directiva `ifconfig_em1`; luego se aplica con `service netif restart em1`.",
         "whyNot": {
           "0": "`nmcli` es el cliente de NetworkManager, la herramienta de Rocky, no de FreeBSD.",
@@ -109,18 +162,37 @@
       "scenes": [
         {
           "say": "Systemctl dice que sshd está activo. Pero eso no demuestra que esté escuchando en el puerto veintidós.",
-          "visual": { "type": "hook", "text": "«active (running)» no demuestra que el puerto esté abierto", "sub": "Lo demuestra la tabla de sockets" }
+          "visual": {
+            "type": "hook",
+            "text": "«active (running)» no demuestra que el puerto esté abierto",
+            "sub": "Lo demuestra la tabla de sockets"
+          }
         },
         {
           "say": "Primero, olvida net tools: ifconfig, route, arp y netstat están obsoletos. Sus relevos son ip y ss.",
           "visual": {
             "type": "table",
-            "headers": ["Obsoleto", "iproute2"],
+            "headers": [
+              "Obsoleto",
+              "iproute2"
+            ],
             "rows": [
-              ["ifconfig", "ip a"],
-              ["route -n", "ip r"],
-              ["arp -n", "ip n"],
-              ["netstat -tunlp", "ss -tunlp"]
+              [
+                "ifconfig",
+                "ip a"
+              ],
+              [
+                "route -n",
+                "ip r"
+              ],
+              [
+                "arp -n",
+                "ip n"
+              ],
+              [
+                "netstat -tunlp",
+                "ss -tunlp"
+              ]
             ]
           }
         },
@@ -130,9 +202,18 @@
             "type": "anatomy",
             "command": "ss -tunlp | grep :22",
             "parts": [
-              { "token": "ss", "label": "Socket Statistics" },
-              { "token": "-tunlp", "label": "TCP, UDP, numérico, en escucha, proceso y PID" },
-              { "token": "grep :22", "label": "filtra el puerto de SSH" }
+              {
+                "token": "ss",
+                "label": "Socket Statistics"
+              },
+              {
+                "token": "-tunlp",
+                "label": "TCP, UDP, numérico, en escucha, proceso y PID"
+              },
+              {
+                "token": "grep :22",
+                "label": "filtra el puerto de SSH"
+              }
             ]
           }
         },
@@ -141,12 +222,28 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "systemctl stop sshd", "root": true },
-              { "cmd": "ss -tunlp | grep :22", "root": true },
-              { "note": "sin salida: no existe el puerto 22" },
-              { "cmd": "systemctl start sshd", "root": true },
-              { "cmd": "ss -tunlp | grep :22", "root": true },
-              { "out": "tcp  LISTEN  0  128  0.0.0.0:22  0.0.0.0:*" }
+              {
+                "cmd": "systemctl stop sshd",
+                "root": true
+              },
+              {
+                "cmd": "ss -tunlp | grep :22",
+                "root": true
+              },
+              {
+                "note": "sin salida: no existe el puerto 22"
+              },
+              {
+                "cmd": "systemctl start sshd",
+                "root": true
+              },
+              {
+                "cmd": "ss -tunlp | grep :22",
+                "root": true
+              },
+              {
+                "out": "tcp  LISTEN  0  128  0.0.0.0:22  0.0.0.0:*"
+              }
             ]
           }
         },
@@ -154,8 +251,22 @@
           "say": "En FreeBSD cambia todo: el servicio se maneja con service, se deja fijo con sysrc y los puertos se miran con sockstat.",
           "visual": {
             "type": "compare",
-            "left": { "title": "Rocky Linux", "points": ["`systemctl start sshd`", "`systemctl enable sshd`", "`ss -tunlp`"] },
-            "right": { "title": "FreeBSD", "points": ["`service sshd start`", "`sysrc sshd_enable=\"YES\"`", "`sockstat -4l`"] },
+            "left": {
+              "title": "Rocky Linux",
+              "points": [
+                "`systemctl start sshd`",
+                "`systemctl enable sshd`",
+                "`ss -tunlp`"
+              ]
+            },
+            "right": {
+              "title": "FreeBSD",
+              "points": [
+                "`service sshd start`",
+                "`sysrc sshd_enable=\"YES\"`",
+                "`sockstat -4l`"
+              ]
+            },
             "verdict": "Mismo trabajo, herramientas distintas en cada sistema"
           }
         },
@@ -177,7 +288,9 @@
           "`systemctl status sshd`",
           "`ip n`"
         ],
-        "answer": [1],
+        "answer": [
+          1
+        ],
         "why": "`sockstat -4l` es la herramienta nativa de FreeBSD para listar los sockets IPv4 en escucha, con usuario, proceso, PID y puerto.",
         "whyNot": {
           "0": "`ss` es de iproute2, la suite de Linux; en Rocky sí sería la respuesta.",
@@ -197,7 +310,11 @@
       "scenes": [
         {
           "say": "Entras en el servidor sin escribir tu contraseña, y tu secreto no ha viajado por la red en ningún momento.",
-          "visual": { "type": "hook", "text": "Entras sin contraseña y tu secreto no viaja por la red", "sub": "Autenticación por clave pública RSA" }
+          "visual": {
+            "type": "hook",
+            "text": "Entras sin contraseña y tu secreto no viaja por la red",
+            "sub": "Autenticación por clave pública RSA"
+          }
         },
         {
           "say": "En el cliente generas el par: algoritmo RSA, cuatro mil noventa y seis bits. La frase de paso protege la privada en tu disco.",
@@ -205,9 +322,18 @@
             "type": "anatomy",
             "command": "ssh-keygen -t rsa -b 4096",
             "parts": [
-              { "token": "ssh-keygen", "label": "genera el par de claves" },
-              { "token": "-t rsa", "label": "algoritmo RSA" },
-              { "token": "-b 4096", "label": "longitud de 4096 bits" }
+              {
+                "token": "ssh-keygen",
+                "label": "genera el par de claves"
+              },
+              {
+                "token": "-t rsa",
+                "label": "algoritmo RSA"
+              },
+              {
+                "token": "-b 4096",
+                "label": "longitud de 4096 bits"
+              }
             ]
           }
         },
@@ -216,10 +342,22 @@
           "visual": {
             "type": "flow",
             "steps": [
-              { "label": "`ssh-keygen` en el cliente", "sub": "crea `id_rsa` e `id_rsa.pub`" },
-              { "label": "`ssh-copy-id`", "sub": "pide la contraseña por última vez" },
-              { "label": "`authorized_keys`", "sub": "en el servidor, con la clave pública" },
-              { "label": "`ssh -i ~/.ssh/id_rsa`", "sub": "entra firmando el reto" }
+              {
+                "label": "`ssh-keygen` en el cliente",
+                "sub": "crea `id_rsa` e `id_rsa.pub`"
+              },
+              {
+                "label": "`ssh-copy-id`",
+                "sub": "pide la contraseña por última vez"
+              },
+              {
+                "label": "`authorized_keys`",
+                "sub": "en el servidor, con la clave pública"
+              },
+              {
+                "label": "`ssh -i ~/.ssh/id_rsa`",
+                "sub": "entra firmando el reto"
+              }
             ]
           }
         },
@@ -229,9 +367,17 @@
             "type": "terminal",
             "title": "En el servidor",
             "lines": [
-              { "cmd": "chmod 700 /home/adminprofesor/.ssh", "root": true },
-              { "cmd": "chmod 600 /home/adminprofesor/.ssh/authorized_keys", "root": true },
-              { "note": "700 = rwx------   600 = rw-------" }
+              {
+                "cmd": "chmod 700 /home/adminprofesor/.ssh",
+                "root": true
+              },
+              {
+                "cmd": "chmod 600 /home/adminprofesor/.ssh/authorized_keys",
+                "root": true
+              },
+              {
+                "note": "700 = rwx------   600 = rw-------"
+              }
             ]
           }
         },
@@ -240,8 +386,13 @@
           "visual": {
             "type": "file",
             "path": "/etc/ssh/sshd_config",
-            "lines": ["PubkeyAuthentication yes", "PasswordAuthentication no"],
-            "highlight": [1],
+            "lines": [
+              "PubkeyAuthentication yes",
+              "PasswordAuthentication no"
+            ],
+            "highlight": [
+              1
+            ],
             "note": "Solo después de comprobar que la clave funciona"
           }
         },
@@ -263,7 +414,9 @@
           "`chmod 700 .ssh` y `chmod 600 authorized_keys`",
           "Volver a generar el par en el servidor con `-b 4096`"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "OpenSSH comprueba los permisos: si `.ssh` o `authorized_keys` son accesibles por el grupo u otros, rechaza la clave. `.ssh` debe ser 700 y `authorized_keys` 600 (y del propio usuario).",
         "whyNot": {
           "0": "La privada no se copia nunca a otra máquina; el servidor solo necesita la pública.",
@@ -283,7 +436,11 @@
       "scenes": [
         {
           "say": "Invitado escribe su contraseña perfectamente y el servidor le dice que no. Y no es ningún error.",
-          "visual": { "type": "hook", "text": "Contraseña correcta… y `Permission denied`", "sub": "Lo ha decidido una sola línea de `sshd_config`" }
+          "visual": {
+            "type": "hook",
+            "text": "Contraseña correcta… y `Permission denied`",
+            "sub": "Lo ha decidido una sola línea de `sshd_config`"
+          }
         },
         {
           "say": "En sshd config fijas el puerto, el registro en modo depuración para la memoria, root prohibido y tres intentos como máximo.",
@@ -298,15 +455,29 @@
               "MaxAuthTries 3",
               "AllowUsers adminprofesor alumno1"
             ],
-            "highlight": [5]
+            "highlight": [
+              5
+            ]
           }
         },
         {
           "say": "AllowUsers es una lista blanca. Sin ella, cualquier usuario local puede intentarlo. Con ella, solo entran los que nombras.",
           "visual": {
             "type": "compare",
-            "left": { "title": "Sin AllowUsers", "points": ["Cualquier usuario local puede intentarlo", "Decide solo la credencial"] },
-            "right": { "title": "Con AllowUsers", "points": ["Solo `adminprofesor` y `alumno1`", "Admite filtro: `alumno1@192.168.26.*`"] },
+            "left": {
+              "title": "Sin AllowUsers",
+              "points": [
+                "Cualquier usuario local puede intentarlo",
+                "Decide solo la credencial"
+              ]
+            },
+            "right": {
+              "title": "Con AllowUsers",
+              "points": [
+                "Solo `adminprofesor` y `alumno1`",
+                "Admite filtro: `alumno1@192.168.26.*`"
+              ]
+            },
             "verdict": "El resto recibe `Permission denied (publickey,password)`"
           }
         },
@@ -315,11 +486,25 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "sshd -t", "root": true },
-              { "note": "sin salida = sintaxis correcta" },
-              { "cmd": "systemctl enable --now sshd", "root": true },
-              { "cmd": "firewall-cmd --permanent --add-service=ssh", "root": true },
-              { "cmd": "firewall-cmd --reload", "root": true }
+              {
+                "cmd": "sshd -t",
+                "root": true
+              },
+              {
+                "note": "sin salida = sintaxis correcta"
+              },
+              {
+                "cmd": "systemctl enable --now sshd",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-service=ssh",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              }
             ]
           }
         },
@@ -341,7 +526,9 @@
           "Añadir `invitado@192.168.26.*` al `~/.ssh/known_hosts` del servidor",
           "Poner `PermitRootLogin no` y `MaxAuthTries 3`"
         ],
-        "answer": [1],
+        "answer": [
+          1
+        ],
         "why": "`AllowUsers` es una lista blanca: los que ya estaban deben seguir en ella, y admite el filtro `usuario@IP` con comodín para limitar el origen.",
         "whyNot": {
           "0": "Así solo podría entrar `invitado`: `adminprofesor` y `alumno1` quedarían fuera.",
@@ -361,14 +548,32 @@
       "scenes": [
         {
           "say": "Te conectas a tu servidor de siempre y SSH te avisa de que alguien podría estar espiándote.",
-          "visual": { "type": "hook", "text": "Tu servidor de siempre… y SSH avisa de un man-in-the-middle", "sub": "Lo que guarda `known_hosts`" }
+          "visual": {
+            "type": "hook",
+            "text": "Tu servidor de siempre… y SSH avisa de un man-in-the-middle",
+            "sub": "Lo que guarda `known_hosts`"
+          }
         },
         {
           "say": "Hay dos ficheros que se confunden. Authorized keys está en el servidor y valida al usuario. Known hosts está en el cliente y valida al servidor.",
           "visual": {
             "type": "compare",
-            "left": { "title": "authorized_keys", "points": ["Está en el **servidor**", "Claves públicas de **usuarios**", "Permisos 600"] },
-            "right": { "title": "known_hosts", "points": ["Está en el **cliente**", "Claves públicas de **servidores**", "Permisos 644"] },
+            "left": {
+              "title": "authorized_keys",
+              "points": [
+                "Está en el **servidor**",
+                "Claves públicas de **usuarios**",
+                "Permisos 600"
+              ]
+            },
+            "right": {
+              "title": "known_hosts",
+              "points": [
+                "Está en el **cliente**",
+                "Claves públicas de **servidores**",
+                "Permisos 644"
+              ]
+            },
             "verdict": "Uno valida quién entra; el otro, a quién te conectas"
           }
         },
@@ -377,10 +582,22 @@
           "visual": {
             "type": "flow",
             "steps": [
-              { "label": "Primera conexión", "sub": "«authenticity … can't be established»" },
-              { "label": "Compruebas la huella", "sub": "`ssh-keygen -l -f` en el servidor" },
-              { "label": "Respondes `yes`", "sub": "se añade a `~/.ssh/known_hosts`" },
-              { "label": "Conexiones siguientes", "sub": "verificación transparente" }
+              {
+                "label": "Primera conexión",
+                "sub": "«authenticity … can't be established»"
+              },
+              {
+                "label": "Compruebas la huella",
+                "sub": "`ssh-keygen -l -f` en el servidor"
+              },
+              {
+                "label": "Respondes `yes`",
+                "sub": "se añade a `~/.ssh/known_hosts`"
+              },
+              {
+                "label": "Conexiones siguientes",
+                "sub": "verificación transparente"
+              }
             ]
           }
         },
@@ -390,10 +607,18 @@
             "type": "terminal",
             "title": "En el cliente",
             "lines": [
-              { "out": "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!" },
-              { "out": "Host key verification failed." },
-              { "cmd": "ssh-keygen -R 192.168.26.10" },
-              { "note": "borra la clave guardada para esa IP" }
+              {
+                "out": "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!"
+              },
+              {
+                "out": "Host key verification failed."
+              },
+              {
+                "cmd": "ssh-keygen -R 192.168.26.10"
+              },
+              {
+                "note": "borra la clave guardada para esa IP"
+              }
             ]
           }
         },
@@ -415,7 +640,9 @@
           "Ejecutar `ssh-keygen -t rsa -b 4096` en el servidor",
           "Ejecutar `ssh-keygen -R 192.168.26.10` en el anfitrión"
         ],
-        "answer": [3],
+        "answer": [
+          3
+        ],
         "why": "Al reinstalar se regeneraron las claves de host del servidor; el anfitrión guarda la antigua en su `known_hosts`. `ssh-keygen -R` borra esa entrada y en la siguiente conexión se acepta la nueva.",
         "whyNot": {
           "0": "`ssh-copy-id` instala tu clave de usuario; el bloqueo es por la clave de host, antes de autenticarte.",
@@ -435,14 +662,30 @@
       "scenes": [
         {
           "say": "Tu servidor VNC arranca sin errores, te conectas y solo ves una pantalla negra.",
-          "visual": { "type": "hook", "text": "VNC arranca bien… y solo ves negro", "sub": "El culpable es el servidor gráfico" }
+          "visual": {
+            "type": "hook",
+            "text": "VNC arranca bien… y solo ves negro",
+            "sub": "El culpable es el servidor gráfico"
+          }
         },
         {
           "say": "En X11, un demonio con permisos podía leer la pantalla entera. Wayland aísla cada ventana, y los servidores clásicos de VNC y XRDP dependen de X11.",
           "visual": {
             "type": "compare",
-            "left": { "title": "X11 (Xorg)", "points": ["Un demonio con permisos lee la pantalla", "`tigervnc-server` y `xorgxrdp` van bien"] },
-            "right": { "title": "Wayland", "points": ["El compositor aísla cada ventana", "Por defecto en el GNOME de Rocky"] },
+            "left": {
+              "title": "X11 (Xorg)",
+              "points": [
+                "Un demonio con permisos lee la pantalla",
+                "`tigervnc-server` y `xorgxrdp` van bien"
+              ]
+            },
+            "right": {
+              "title": "Wayland",
+              "points": [
+                "El compositor aísla cada ventana",
+                "Por defecto en el GNOME de Rocky"
+              ]
+            },
             "verdict": "Bajo Wayland: pantalla negra, fallos al iniciar o sin teclado ni ratón"
           }
         },
@@ -451,8 +694,16 @@
           "visual": {
             "type": "file",
             "path": "/etc/gdm/custom.conf",
-            "lines": ["[daemon]", "# Forzar X11 / Xorg", "WaylandEnable=false", "", "[security]"],
-            "highlight": [2],
+            "lines": [
+              "[daemon]",
+              "# Forzar X11 / Xorg",
+              "WaylandEnable=false",
+              "",
+              "[security]"
+            ],
+            "highlight": [
+              2
+            ],
             "note": "Después: `systemctl restart gdm`"
           }
         },
@@ -461,10 +712,20 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "dnf install -y epel-release", "root": true },
-              { "cmd": "dnf groupinstall -y \"Xfce\" \"base-x\"", "root": true },
-              { "cmd": "echo \"exec startxfce4\" > ~/.Xclients" },
-              { "cmd": "chmod +x ~/.Xclients" }
+              {
+                "cmd": "dnf install -y epel-release",
+                "root": true
+              },
+              {
+                "cmd": "dnf groupinstall -y \"Xfce\" \"base-x\"",
+                "root": true
+              },
+              {
+                "cmd": "echo \"exec startxfce4\" > ~/.Xclients"
+              },
+              {
+                "cmd": "chmod +x ~/.Xclients"
+              }
             ]
           }
         },
@@ -486,7 +747,9 @@
           "Poner `security_layer=negotiate` en `/etc/xrdp/xrdp.ini`",
           "`WaylandEnable=false` en `/etc/gdm/custom.conf` y reiniciar gdm"
         ],
-        "answer": [3],
+        "answer": [
+          3
+        ],
         "why": "Es GDM quien arranca las sesiones: con `WaylandEnable=false` en la sección `[daemon]` de `/etc/gdm/custom.conf` y `systemctl restart gdm`, todas van sobre X11.",
         "whyNot": {
           "0": "`~/.vnc/config` define sesión, resolución y `localhost`; no controla Wayland.",
@@ -506,17 +769,37 @@
       "scenes": [
         {
           "say": "Tu VNC de la pantalla uno no escucha en el puerto cinco mil novecientos. Escucha en el siguiente.",
-          "visual": { "type": "hook", "text": "Tu VNC no escucha en el 5900", "sub": "Escucha en 5900 + número de pantalla" }
+          "visual": {
+            "type": "hook",
+            "text": "Tu VNC no escucha en el 5900",
+            "sub": "Escucha en 5900 + número de pantalla"
+          }
         },
         {
           "say": "VNC suma el número de display a cinco mil novecientos. RDP va siempre por el tres mil trescientos ochenta y nueve.",
           "visual": {
             "type": "table",
-            "headers": ["Servicio", "Display", "Puerto TCP"],
+            "headers": [
+              "Servicio",
+              "Display",
+              "Puerto TCP"
+            ],
             "rows": [
-              ["VNC (TigerVNC)", ":1", "5901"],
-              ["VNC (TigerVNC)", ":2", "5902"],
-              ["RDP (XRDP)", "—", "3389"]
+              [
+                "VNC (TigerVNC)",
+                ":1",
+                "5901"
+              ],
+              [
+                "VNC (TigerVNC)",
+                ":2",
+                "5902"
+              ],
+              [
+                "RDP (XRDP)",
+                "—",
+                "3389"
+              ]
             ],
             "highlightRow": 0
           }
@@ -526,8 +809,13 @@
           "visual": {
             "type": "file",
             "path": "/etc/tigervnc/vncserver.users",
-            "lines": ["# :número_display=nombre_usuario", ":1=adminprofesor"],
-            "highlight": [1],
+            "lines": [
+              "# :número_display=nombre_usuario",
+              ":1=adminprofesor"
+            ],
+            "highlight": [
+              1
+            ],
             "note": "Antes, `vncpasswd` con ese usuario (no es su clave del sistema)"
           }
         },
@@ -536,11 +824,26 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "systemctl enable --now vncserver@:1.service", "root": true },
-              { "cmd": "systemctl enable --now xrdp", "root": true },
-              { "cmd": "firewall-cmd --permanent --add-port=5901/tcp", "root": true },
-              { "cmd": "firewall-cmd --permanent --add-port=3389/tcp", "root": true },
-              { "cmd": "firewall-cmd --reload", "root": true }
+              {
+                "cmd": "systemctl enable --now vncserver@:1.service",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now xrdp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-port=5901/tcp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-port=3389/tcp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              }
             ]
           }
         },
@@ -548,8 +851,22 @@
           "say": "Y no transmiten igual. VNC manda rectángulos de píxeles. RDP manda órdenes de dibujo, y Windows ya trae su cliente.",
           "visual": {
             "type": "compare",
-            "left": { "title": "VNC (RFB)", "points": ["Rectángulos de **píxeles**", "Ancho de banda alto", "Cliente aparte (RealVNC…)"] },
-            "right": { "title": "RDP (XRDP)", "points": ["**Primitivas** de dibujo", "Ancho de banda bajo o moderado", "Nativo en Windows: `mstsc.exe`"] }
+            "left": {
+              "title": "VNC (RFB)",
+              "points": [
+                "Rectángulos de **píxeles**",
+                "Ancho de banda alto",
+                "Cliente aparte (RealVNC…)"
+              ]
+            },
+            "right": {
+              "title": "RDP (XRDP)",
+              "points": [
+                "**Primitivas** de dibujo",
+                "Ancho de banda bajo o moderado",
+                "Nativo en Windows: `mstsc.exe`"
+              ]
+            }
           }
         },
         {
@@ -570,7 +887,9 @@
           "`5902/tcp`",
           "`5901/tcp`"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "VNC escucha en 5900 + número de display: el display `:2` usa el TCP 5902.",
         "whyNot": {
           "0": "Sería el display 0; la práctica usa displays a partir del 1.",
@@ -590,14 +909,30 @@
       "scenes": [
         {
           "say": "Este disco aparece en lsblk como si estuviera enchufado a la placa, y en realidad está en otra máquina.",
-          "visual": { "type": "hook", "text": "Este disco sale en `lsblk`… y está en otra máquina", "sub": "iSCSI: almacenamiento por bloques" }
+          "visual": {
+            "type": "hook",
+            "text": "Este disco sale en `lsblk`… y está en otra máquina",
+            "sub": "iSCSI: almacenamiento por bloques"
+          }
         },
         {
           "say": "NFS o Samba comparten carpetas ya formateadas. iSCSI mete comandos SCSI en TCP y entrega un disco crudo: el cliente elige el sistema de archivos.",
           "visual": {
             "type": "compare",
-            "left": { "title": "NAS (NFS, Samba)", "points": ["Comparte **archivos**", "El servidor gestiona el formato"] },
-            "right": { "title": "SAN (iSCSI)", "points": ["Comparte **bloques**: disco crudo", "El cliente formatea, particiona…"] },
+            "left": {
+              "title": "NAS (NFS, Samba)",
+              "points": [
+                "Comparte **archivos**",
+                "El servidor gestiona el formato"
+              ]
+            },
+            "right": {
+              "title": "SAN (iSCSI)",
+              "points": [
+                "Comparte **bloques**: disco crudo",
+                "El cliente formatea, particiona…"
+              ]
+            },
             "verdict": "iSCSI viaja por TCP, puerto **3260**"
           }
         },
@@ -605,11 +940,27 @@
           "say": "El que ofrece el disco es el target, aquí FreeNAS. El que lo usa es el initiator, Rocky. Cada disco del target es una LUN.",
           "visual": {
             "type": "table",
-            "headers": ["Papel", "Quién", "Hace"],
+            "headers": [
+              "Papel",
+              "Quién",
+              "Hace"
+            ],
             "rows": [
-              ["Target", "FreeNAS / TrueNAS", "Publica las LUN"],
-              ["Initiator", "Rocky Linux", "Inicia la E/S SCSI"],
-              ["LUN 0", "Disco virtual", "Va dentro del target"]
+              [
+                "Target",
+                "FreeNAS / TrueNAS",
+                "Publica las LUN"
+              ],
+              [
+                "Initiator",
+                "Rocky Linux",
+                "Inicia la E/S SCSI"
+              ],
+              [
+                "LUN 0",
+                "Disco virtual",
+                "Va dentro del target"
+              ]
             ]
           }
         },
@@ -618,10 +969,19 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "dnf install -y iscsi-initiator-utils", "root": true },
-              { "cmd": "cat /etc/iscsi/initiatorname.iscsi" },
-              { "out": "InitiatorName=iqn.2026-10.org.rocky:client-linux1" },
-              { "note": "formato: iqn.AAAA-MM.dominio_inverso:id" }
+              {
+                "cmd": "dnf install -y iscsi-initiator-utils",
+                "root": true
+              },
+              {
+                "cmd": "cat /etc/iscsi/initiatorname.iscsi"
+              },
+              {
+                "out": "InitiatorName=iqn.2026-10.org.rocky:client-linux1"
+              },
+              {
+                "note": "formato: iqn.AAAA-MM.dominio_inverso:id"
+              }
             ]
           }
         },
@@ -643,7 +1003,9 @@
           "`/var/lib/iscsi/nodes/` (base de nodos)",
           "`/etc/fstab`"
         ],
-        "answer": [0],
+        "answer": [
+          0
+        ],
         "why": "El IQN local del initiator se define en `/etc/iscsi/initiatorname.iscsi` con `InitiatorName=`. Es el nombre que FreeNAS compara con su Initiator Group.",
         "whyNot": {
           "1": "`iscsid.conf` guarda tiempos de espera y credenciales CHAP, no el nombre del cliente.",
@@ -663,16 +1025,27 @@
       "scenes": [
         {
           "say": "Tu disco iSCSI conecta perfecto, reinicias el cliente y ha desaparecido.",
-          "visual": { "type": "hook", "text": "El disco iSCSI estaba… hasta que reiniciaste", "sub": "Descubrir no es conectar, y conectar no es quedarse" }
+          "visual": {
+            "type": "hook",
+            "text": "El disco iSCSI estaba… hasta que reiniciaste",
+            "sub": "Descubrir no es conectar, y conectar no es quedarse"
+          }
         },
         {
           "say": "Primero preguntas al servidor qué targets te deja ver: modo discovery, tipo sendtargets y la IP de FreeNAS.",
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "iscsiadm -m discovery -t sendtargets -p 192.168.26.20", "root": true },
-              { "out": "192.168.26.20:3260,1 iqn.2005-10.org.freenas:ctl.target1" },
-              { "note": "si sale el target, red y permisos están bien" }
+              {
+                "cmd": "iscsiadm -m discovery -t sendtargets -p 192.168.26.20",
+                "root": true
+              },
+              {
+                "out": "192.168.26.20:3260,1 iqn.2005-10.org.freenas:ctl.target1"
+              },
+              {
+                "note": "si sale el target, red y permisos están bien"
+              }
             ]
           }
         },
@@ -681,11 +1054,24 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "iscsiadm -m node", "root": true },
-              { "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 --login", "root": true },
-              { "out": "Login to [iface: default, target: …] successful." },
-              { "cmd": "lsblk", "root": true },
-              { "out": "sdb      8:16   0   10G  0 disk" }
+              {
+                "cmd": "iscsiadm -m node",
+                "root": true
+              },
+              {
+                "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 --login",
+                "root": true
+              },
+              {
+                "out": "Login to [iface: default, target: …] successful."
+              },
+              {
+                "cmd": "lsblk",
+                "root": true
+              },
+              {
+                "out": "sdb      8:16   0   10G  0 disk"
+              }
             ]
           }
         },
@@ -694,9 +1080,17 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 \\", "root": true },
-              { "out": "  -o update -n node.startup -v automatic" },
-              { "cmd": "systemctl enable --now iscsid iscsi", "root": true }
+              {
+                "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 \\",
+                "root": true
+              },
+              {
+                "out": "  -o update -n node.startup -v automatic"
+              },
+              {
+                "cmd": "systemctl enable --now iscsid iscsi",
+                "root": true
+              }
             ]
           }
         },
@@ -730,7 +1124,9 @@
           "`firewall-cmd --permanent --add-port=3389/tcp` y `--reload`",
           "Hacer login: `iscsiadm -m node -T <IQN> -p 192.168.26.20 --login`"
         ],
-        "answer": [3],
+        "answer": [
+          3
+        ],
         "why": "El discovery solo registra el target en la base de nodos. Hasta que no haces `--login` contra él, el kernel no crea el dispositivo de bloques.",
         "whyNot": {
           "0": "No se puede formatear un disco que aún no existe para el kernel; el formateo viene después del login.",
@@ -750,17 +1146,33 @@
       "scenes": [
         {
           "say": "Si montas tu disco iSCSI en fstab como un disco normal, tu servidor puede quedarse sin arrancar.",
-          "visual": { "type": "hook", "text": "Una línea en `fstab` y tu servidor acaba en modo rescate", "sub": "El disco iSCSI depende de la red" }
+          "visual": {
+            "type": "hook",
+            "text": "Una línea en `fstab` y tu servidor acaba en modo rescate",
+            "sub": "El disco iSCSI depende de la red"
+          }
         },
         {
           "say": "Al arrancar, el sistema monta lo que hay en fstab. Si lo intenta antes de que haya red, el disco iSCSI aún no existe y se cuelga.",
           "visual": {
             "type": "flow",
             "steps": [
-              { "label": "Arranque", "sub": "lee `/etc/fstab`" },
-              { "label": "Monta el disco iSCSI", "sub": "…antes de levantar la red" },
-              { "label": "`/dev/sdb` aún no existe", "sub": "el montaje falla" },
-              { "label": "Modo de rescate", "sub": "el servidor no termina de arrancar" }
+              {
+                "label": "Arranque",
+                "sub": "lee `/etc/fstab`"
+              },
+              {
+                "label": "Monta el disco iSCSI",
+                "sub": "…antes de levantar la red"
+              },
+              {
+                "label": "`/dev/sdb` aún no existe",
+                "sub": "el montaje falla"
+              },
+              {
+                "label": "Modo de rescate",
+                "sub": "el servidor no termina de arrancar"
+              }
             ]
           }
         },
@@ -769,10 +1181,21 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "mkfs.xfs /dev/sdb", "root": true },
-              { "cmd": "blkid /dev/sdb", "root": true },
-              { "out": "/dev/sdb: UUID=\"e4b2d18a-…\" TYPE=\"xfs\"" },
-              { "cmd": "mount /dev/sdb /mnt/freenas_iscsi", "root": true }
+              {
+                "cmd": "mkfs.xfs /dev/sdb",
+                "root": true
+              },
+              {
+                "cmd": "blkid /dev/sdb",
+                "root": true
+              },
+              {
+                "out": "/dev/sdb: UUID=\"e4b2d18a-…\" TYPE=\"xfs\""
+              },
+              {
+                "cmd": "mount /dev/sdb /mnt/freenas_iscsi",
+                "root": true
+              }
             ]
           }
         },
@@ -781,8 +1204,13 @@
           "visual": {
             "type": "file",
             "path": "/etc/fstab",
-            "lines": ["UUID=e4b2d18a-3f91-4c20-a889-123456789abc", "  /mnt/freenas_iscsi xfs defaults,_netdev 0 0"],
-            "highlight": [1],
+            "lines": [
+              "UUID=e4b2d18a-3f91-4c20-a889-123456789abc",
+              "  /mnt/freenas_iscsi xfs defaults,_netdev 0 0"
+            ],
+            "highlight": [
+              1
+            ],
             "note": "En el fichero real va todo en una sola línea"
           }
         },
@@ -804,7 +1232,9 @@
           "Usa la letra en vez del UUID y le falta `_netdev`",
           "El último campo debe valer 1 para que se compruebe"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "La letra `/dev/sdb` puede cambiar tras reiniciar, por eso se usa el UUID de `blkid`; y sin `_netdev` el sistema intenta montarlo antes de tener red e `iscsid`, y el arranque se cuelga.",
         "whyNot": {
           "0": "El tipo es el sistema de archivos que diste con `mkfs.xfs`; la práctica no usa `noauto`, sino `_netdev`.",
@@ -824,36 +1254,81 @@
       "scenes": [
         {
           "say": "Metes cuatro discos de cinco gigas en un RAID 5 y solo puedes usar quince.",
-          "visual": { "type": "hook", "text": "4 discos de 5 GB… y solo puedes usar 15", "sub": "RAID 5 reserva un disco de espacio para la paridad" }
+          "visual": {
+            "type": "hook",
+            "text": "4 discos de 5 GB… y solo puedes usar 15",
+            "sub": "RAID 5 reserva un disco de espacio para la paridad"
+          }
         },
         {
           "say": "RAID 5 reparte datos y paridad entre todos los discos. La paridad es un XOR: si cae un disco, se recalcula con los demás.",
           "visual": {
             "type": "table",
             "title": "Paridad distribuida",
-            "headers": ["sdb", "sdc", "sdd", "sde"],
+            "headers": [
+              "sdb",
+              "sdc",
+              "sdd",
+              "sde"
+            ],
             "rows": [
-              ["A1", "A2", "A3", "Ap"],
-              ["B1", "B2", "Bp", "B3"],
-              ["C1", "Cp", "C2", "C3"],
-              ["Dp", "D1", "D2", "D3"]
+              [
+                "A1",
+                "A2",
+                "A3",
+                "Ap"
+              ],
+              [
+                "B1",
+                "B2",
+                "Bp",
+                "B3"
+              ],
+              [
+                "C1",
+                "Cp",
+                "C2",
+                "C3"
+              ],
+              [
+                "Dp",
+                "D1",
+                "D2",
+                "D3"
+              ]
             ]
           }
         },
         {
           "say": "Por eso el espacio útil es ene menos uno por el tamaño de cada disco. Aguanta un fallo; si cae otro antes de reconstruir, se pierde todo.",
-          "visual": { "type": "fact", "big": "(N−1)×C", "label": "Capacidad útil de RAID 5", "sub": "(4 − 1) × 5 GB = 15 GB · tolera un único disco caído" }
+          "visual": {
+            "type": "fact",
+            "big": "(N−1)×C",
+            "label": "Capacidad útil de RAID 5",
+            "sub": "(4 − 1) × 5 GB = 15 GB · tolera un único disco caído"
+          }
         },
         {
           "say": "Lo creas con mdadm: nivel cinco y cuatro dispositivos activos. La sincronización inicial la sigues en mdstat.",
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "mdadm --create --verbose /dev/md0 --level=5 \\", "root": true },
-              { "out": "  --raid-devices=4 /dev/sdb /dev/sdc /dev/sdd /dev/sde" },
-              { "cmd": "cat /proc/mdstat" },
-              { "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0]" },
-              { "out": "      … [4/4] [UUUU]" }
+              {
+                "cmd": "mdadm --create --verbose /dev/md0 --level=5 \\",
+                "root": true
+              },
+              {
+                "out": "  --raid-devices=4 /dev/sdb /dev/sdc /dev/sdd /dev/sde"
+              },
+              {
+                "cmd": "cat /proc/mdstat"
+              },
+              {
+                "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0]"
+              },
+              {
+                "out": "      … [4/4] [UUUU]"
+              }
             ]
           }
         },
@@ -862,7 +1337,10 @@
           "visual": {
             "type": "file",
             "path": "/etc/mdadm.conf",
-            "lines": ["ARRAY /dev/md0 metadata=1.2 name=rocky10:0", "  UUID=f83a1234:56789abc:def01234:56789abc"],
+            "lines": [
+              "ARRAY /dev/md0 metadata=1.2 name=rocky10:0",
+              "  UUID=f83a1234:56789abc:def01234:56789abc"
+            ],
             "note": "Se genera con `mdadm --detail --scan >> /etc/mdadm.conf`"
           }
         },
@@ -888,7 +1366,9 @@
           "40 GB y 1 disco",
           "30 GB y 2 discos"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "Capacidad útil = (N − 1) × C = (5 − 1) × 10 GB = 40 GB. RAID 5 solo tolera un disco caído: si falla un segundo antes de reconstruir, la matriz colapsa.",
         "whyNot": {
           "0": "50 GB sería la suma bruta; RAID 5 dedica el equivalente a un disco a la paridad.",
@@ -908,18 +1388,33 @@
       "scenes": [
         {
           "say": "Delante del profesor rompes un disco de tu RAID, y tus ficheros siguen ahí como si nada.",
-          "visual": { "type": "hook", "text": "Rompes un disco delante del profesor… y no pierdes nada", "sub": "Fallo y reconstrucción en caliente" }
+          "visual": {
+            "type": "hook",
+            "text": "Rompes un disco delante del profesor… y no pierdes nada",
+            "sub": "Fallo y reconstrucción en caliente"
+          }
         },
         {
           "say": "Marcas sdb como defectuoso con la opción fail. En mdstat sale con una efe, y el contador pasa a tres de cuatro.",
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "mdadm --manage /dev/md0 --fail /dev/sdb", "root": true },
-              { "out": "mdadm: set /dev/sdb faulty in /dev/md0" },
-              { "cmd": "cat /proc/mdstat" },
-              { "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0](F)" },
-              { "out": "      … [4/3] [_UUU]" }
+              {
+                "cmd": "mdadm --manage /dev/md0 --fail /dev/sdb",
+                "root": true
+              },
+              {
+                "out": "mdadm: set /dev/sdb faulty in /dev/md0"
+              },
+              {
+                "cmd": "cat /proc/mdstat"
+              },
+              {
+                "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0](F)"
+              },
+              {
+                "out": "      … [4/3] [_UUU]"
+              }
             ]
           }
         },
@@ -927,12 +1422,32 @@
           "say": "Degradado no es roto: los datos siguen accesibles porque la paridad recalcula al vuelo lo que había en el disco caído.",
           "visual": {
             "type": "table",
-            "headers": ["Momento", "Contador", "Mapa"],
+            "headers": [
+              "Momento",
+              "Contador",
+              "Mapa"
+            ],
             "rows": [
-              ["Sano", "[4/4]", "[UUUU]"],
-              ["Degradado", "[4/3]", "[_UUU]"],
-              ["Reconstruyendo", "[4/3]", "[_UUU] + recovery"],
-              ["Terminado", "[4/4]", "[UUUU]"]
+              [
+                "Sano",
+                "[4/4]",
+                "[UUUU]"
+              ],
+              [
+                "Degradado",
+                "[4/3]",
+                "[_UUU]"
+              ],
+              [
+                "Reconstruyendo",
+                "[4/3]",
+                "[_UUU] + recovery"
+              ],
+              [
+                "Terminado",
+                "[4/4]",
+                "[UUUU]"
+              ]
             ],
             "highlightRow": 1
           }
@@ -942,10 +1457,22 @@
           "visual": {
             "type": "flow",
             "steps": [
-              { "label": "`--fail /dev/sdb`", "sub": "lo marca como defectuoso (F)" },
-              { "label": "`--remove /dev/sdb`", "sub": "«hot removed» del array" },
-              { "label": "`--add /dev/sdf`", "sub": "empieza la recuperación" },
-              { "label": "`mdadm --detail /dev/md0`", "sub": "vuelve a [4/4] [UUUU]" }
+              {
+                "label": "`--fail /dev/sdb`",
+                "sub": "lo marca como defectuoso (F)"
+              },
+              {
+                "label": "`--remove /dev/sdb`",
+                "sub": "«hot removed» del array"
+              },
+              {
+                "label": "`--add /dev/sdf`",
+                "sub": "empieza la recuperación"
+              },
+              {
+                "label": "`mdadm --detail /dev/md0`",
+                "sub": "vuelve a [4/4] [UUUU]"
+              }
             ]
           }
         },
@@ -954,8 +1481,12 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "md5sum -c /mnt/raid5/checksum.md5" },
-              { "note": "compara con la suma guardada antes del fallo" }
+              {
+                "cmd": "md5sum -c /mnt/raid5/checksum.md5"
+              },
+              {
+                "note": "compara con la suma guardada antes del fallo"
+              }
             ]
           }
         },
@@ -977,7 +1508,9 @@
           "`mdadm --detail --scan >> /etc/mdadm.conf` y reiniciar el servidor",
           "`mkfs.xfs /dev/md0` para limpiar el estado degradado de la matriz"
         ],
-        "answer": [1],
+        "answer": [
+          1
+        ],
         "why": "El disco marcado como (F) se retira con `--remove` y el reemplazo se añade con `--add`; al añadirlo, el kernel empieza a reconstruir sobre `sdf` sin perder datos.",
         "whyNot": {
           "0": "`--create` construiría una matriz nueva desde cero: perderías los datos.",
@@ -997,17 +1530,37 @@
       "scenes": [
         {
           "say": "Es viernes, se rompe el servidor, y con solo dos ficheros recuperas toda la semana.",
-          "visual": { "type": "hook", "text": "Viernes, desastre… y te bastan dos ficheros", "sub": "La copia diferencial" }
+          "visual": {
+            "type": "hook",
+            "text": "Viernes, desastre… y te bastan dos ficheros",
+            "sub": "La copia diferencial"
+          }
         },
         {
           "say": "La completa lo copia todo. La incremental, lo cambiado desde la última copia de cualquier tipo. La diferencial, desde la última completa.",
           "visual": {
             "type": "table",
-            "headers": ["Tipo", "Cambiado desde", "Para restaurar"],
+            "headers": [
+              "Tipo",
+              "Cambiado desde",
+              "Para restaurar"
+            ],
             "rows": [
-              ["Completa", "— (copia todo)", "Solo esa copia"],
-              ["Incremental", "la última copia", "Completa + todas"],
-              ["Diferencial", "la última completa", "Completa + la última"]
+              [
+                "Completa",
+                "— (copia todo)",
+                "Solo esa copia"
+              ],
+              [
+                "Incremental",
+                "la última copia",
+                "Completa + todas"
+              ],
+              [
+                "Diferencial",
+                "la última completa",
+                "Completa + la última"
+              ]
             ],
             "highlightRow": 2
           }
@@ -1017,9 +1570,18 @@
           "visual": {
             "type": "flow",
             "steps": [
-              { "label": "Sábado 01:00", "sub": "copia absoluta `_Abs`" },
-              { "label": "Domingo a viernes 01:00", "sub": "diferencial `_Diff` desde el sábado" },
-              { "label": "Retención 14 días", "sub": "borra la copia de hace 14 días" }
+              {
+                "label": "Sábado 01:00",
+                "sub": "copia absoluta `_Abs`"
+              },
+              {
+                "label": "Domingo a viernes 01:00",
+                "sub": "diferencial `_Diff` desde el sábado"
+              },
+              {
+                "label": "Retención 14 días",
+                "sub": "borra la copia de hace 14 días"
+              }
             ]
           }
         },
@@ -1033,7 +1595,9 @@
               "ADD_TO_TAR=\"-N '$DATE'\"",
               "TYPE=$BACKUP_FILE_NAME_DIFF"
             ],
-            "highlight": [1],
+            "highlight": [
+              1
+            ],
             "note": "Luego `tar cvzf $DIR/$FILE /var/www/… $ADD_TO_TAR`"
           }
         },
@@ -1042,11 +1606,24 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "/root/backup.sh -d", "root": true },
-              { "cmd": "tar -ztvf /r1data/backup*Abs.tgz", "root": true },
-              { "note": "todos los archivos" },
-              { "cmd": "tar -ztvf /r1data/backup*Diff.tgz", "root": true },
-              { "note": "solo lo modificado desde el sábado" }
+              {
+                "cmd": "/root/backup.sh -d",
+                "root": true
+              },
+              {
+                "cmd": "tar -ztvf /r1data/backup*Abs.tgz",
+                "root": true
+              },
+              {
+                "note": "todos los archivos"
+              },
+              {
+                "cmd": "tar -ztvf /r1data/backup*Diff.tgz",
+                "root": true
+              },
+              {
+                "note": "solo lo modificado desde el sábado"
+              }
             ]
           }
         },
@@ -1068,7 +1645,9 @@
           "El `_Abs` del sábado y el `_Diff` del jueves",
           "El `_Abs` del sábado y todos los `_Diff` de domingo a jueves"
         ],
-        "answer": [2],
+        "answer": [
+          2
+        ],
         "why": "Cada diferencial contiene todo lo cambiado desde el último sábado. Con la absoluta del sábado más la diferencial del jueves tienes el estado del jueves a la 01:00.",
         "whyNot": {
           "0": "La diferencial solo trae lo cambiado; sin la absoluta faltan los ficheros que no se tocaron.",
@@ -1088,7 +1667,11 @@
       "scenes": [
         {
           "say": "Tu copia semanal está programada para el sábado, y en la línea no aparece la palabra sábado por ningún lado.",
-          "visual": { "type": "hook", "text": "Tu copia es los sábados… y «sábado» no aparece en ningún sitio", "sub": "Los cinco campos de crontab" }
+          "visual": {
+            "type": "hook",
+            "text": "Tu copia es los sábados… y «sábado» no aparece en ningún sitio",
+            "sub": "Los cinco campos de crontab"
+          }
         },
         {
           "say": "Cinco campos: minuto, hora, día del mes, mes y día de la semana. Cero uno es la una en punto, y el seis es el sábado.",
@@ -1096,10 +1679,22 @@
             "type": "anatomy",
             "command": "0 1 * * 6 /bin/sh /root/backup.sh -a",
             "parts": [
-              { "token": "0 1", "label": "minuto 0, hora 1: a la 01:00" },
-              { "token": "* *", "label": "cualquier día del mes, cualquier mes" },
-              { "token": "6", "label": "día de la semana: sábado" },
-              { "token": "-a", "label": "argumento del script: copia absoluta" }
+              {
+                "token": "0 1",
+                "label": "minuto 0, hora 1: a la 01:00"
+              },
+              {
+                "token": "* *",
+                "label": "cualquier día del mes, cualquier mes"
+              },
+              {
+                "token": "6",
+                "label": "día de la semana: sábado"
+              },
+              {
+                "token": "-a",
+                "label": "argumento del script: copia absoluta"
+              }
             ]
           }
         },
@@ -1107,12 +1702,27 @@
           "say": "En el día de la semana, el domingo vale cero o siete, el lunes uno, y así hasta el sábado, que es el seis.",
           "visual": {
             "type": "table",
-            "headers": ["Día", "Valor"],
+            "headers": [
+              "Día",
+              "Valor"
+            ],
             "rows": [
-              ["Domingo", "0 o 7"],
-              ["Lunes", "1"],
-              ["Viernes", "5"],
-              ["Sábado", "6"]
+              [
+                "Domingo",
+                "0 o 7"
+              ],
+              [
+                "Lunes",
+                "1"
+              ],
+              [
+                "Viernes",
+                "5"
+              ],
+              [
+                "Sábado",
+                "6"
+              ]
             ],
             "highlightRow": 3
           }
@@ -1129,7 +1739,10 @@
               "0 1 * * 6 /bin/sh /root/backup.sh -a",
               "0 1 * * 0,1,2,3,4,5 /bin/sh /root/backup.sh -d"
             ],
-            "highlight": [3, 4],
+            "highlight": [
+              3,
+              4
+            ],
             "note": "Cada orden acaba en `>/dev/null`; se lista con `crontab -l`"
           }
         },
@@ -1138,11 +1751,25 @@
           "visual": {
             "type": "terminal",
             "lines": [
-              { "cmd": "chmod +x /root/backup.sh", "root": true },
-              { "cmd": "systemctl enable --now crond", "root": true },
-              { "cmd": "/root/backup.sh -a", "root": true },
-              { "cmd": "ls -lh /r1data", "root": true },
-              { "note": "aparece backupAAAAMMDD_Abs.tgz" }
+              {
+                "cmd": "chmod +x /root/backup.sh",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now crond",
+                "root": true
+              },
+              {
+                "cmd": "/root/backup.sh -a",
+                "root": true
+              },
+              {
+                "cmd": "ls -lh /r1data",
+                "root": true
+              },
+              {
+                "note": "aparece backupAAAAMMDD_Abs.tgz"
+              }
             ]
           }
         },
@@ -1164,7 +1791,9 @@
           "`30 1 * * 0,1,2,3,4 /bin/sh /root/backup.sh -d`",
           "`30 1 * * 1,2,3,4,5 /bin/sh /root/backup.sh -d`"
         ],
-        "answer": [3],
+        "answer": [
+          3
+        ],
         "why": "Minuto 30, hora 1, cualquier día del mes y mes, y en el quinto campo los días 1 a 5 (lunes a viernes).",
         "whyNot": {
           "0": "Tiene minuto y hora al revés: el primer campo es el minuto.",
@@ -1181,8 +1810,15 @@
     {
       "id": "p2a-t01",
       "q": "En la Práctica 2, ¿qué IP estática lleva el servidor Rocky Linux en su interfaz Host-Only `enp0s8`?",
-      "options": ["192.168.56.10", "192.168.26.11", "192.168.26.10", "192.168.26.1"],
-      "answer": [2],
+      "options": [
+        "192.168.56.10",
+        "192.168.26.11",
+        "192.168.26.10",
+        "192.168.26.1"
+      ],
+      "answer": [
+        2
+      ],
       "why": "La red Host-Only pasa a 192.168.26.0/24 sin DHCP: Rocky es la .10, FreeBSD la .11, Windows la .12 y el anfitrión la .1.",
       "whyNot": {
         "0": "192.168.56.0/24 era la subred Host-Only de la Práctica 1.",
@@ -1202,7 +1838,9 @@
         "`service netif restart enp0s8` tras editar `/etc/network/interfaces`",
         "`sysrc ifconfig_enp0s8=\"192.168.26.10/24\"` y reiniciar"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "En Rocky la red se gestiona de forma nativa con NetworkManager: se modifica la conexión con `nmcli`, se recarga y se levanta.",
       "whyNot": {
         "0": "`/etc/rc.conf` con `ifconfig_<interfaz>` es el método de FreeBSD.",
@@ -1222,7 +1860,9 @@
         "La ruta por defecto debería salir por `enp0s8`, la Host-Only",
         "`enp0s8` no debe tener puerta de enlace; solo la lleva `enp0s3`"
       ],
-      "answer": [3],
+      "answer": [
+        3
+      ],
       "why": "Para evitar tráfico asimétrico, solo la interfaz NAT (`enp0s3`) lleva gateway, hacia 10.0.2.1. La Host-Only va en enlace directo, sin puerta de enlace.",
       "whyNot": {
         "0": "La práctica exige un gateway único para evitar asimetría de tráfico.",
@@ -1236,8 +1876,15 @@
     {
       "id": "p2a-t04",
       "q": "La práctica sustituye `netstat -tunlp` por su equivalente de iproute2. ¿Cuál es?",
-      "options": ["`ip n`", "`ss -tunlp`", "`sockstat -4l`", "`ip r`"],
-      "answer": [1],
+      "options": [
+        "`ip n`",
+        "`ss -tunlp`",
+        "`sockstat -4l`",
+        "`ip r`"
+      ],
+      "answer": [
+        1
+      ],
       "why": "`ss` (Socket Statistics) es el relevo de `netstat` en iproute2 y admite las mismas letras `-tunlp`.",
       "whyNot": {
         "0": "`ip n` sustituye a `arp -n`: muestra la caché de vecinos.",
@@ -1257,7 +1904,9 @@
         "`sysrc sshd_enable=\"YES\"`",
         "`sockstat -4l` tras el arranque"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "En FreeBSD el arranque automático se habilita en `/etc/rc.conf`, y `sysrc` escribe ahí la variable `sshd_enable=\"YES\"`.",
       "whyNot": {
         "0": "`systemctl` es de systemd, en Linux; FreeBSD no lo usa.",
@@ -1271,8 +1920,16 @@
     {
       "id": "p2a-t06",
       "q": "Señala las DOS herramientas que la práctica usa para listar los puertos en escucha: una en Rocky y otra en FreeBSD.",
-      "options": ["`ss -tunlp`", "`ip n`", "`sockstat -4l`", "`systemctl status`"],
-      "answer": [0, 2],
+      "options": [
+        "`ss -tunlp`",
+        "`ip n`",
+        "`sockstat -4l`",
+        "`systemctl status`"
+      ],
+      "answer": [
+        0,
+        2
+      ],
       "why": "En Rocky se usa `ss -tunlp` (iproute2) y en FreeBSD `sockstat -4l`; ambas muestran proceso, PID y puerto en escucha.",
       "whyNot": {
         "1": "`ip n` muestra la caché ARP, no los sockets.",
@@ -1291,7 +1948,9 @@
         "`/etc/ssh/sshd_config`",
         "`~/.ssh/authorized_keys`"
       ],
-      "answer": [3],
+      "answer": [
+        3
+      ],
       "why": "`~/.ssh/authorized_keys`, en el home del usuario del servidor, contiene las claves públicas con las que ese usuario puede entrar.",
       "whyNot": {
         "0": "`known_hosts` está en el cliente y guarda claves de servidores.",
@@ -1311,7 +1970,9 @@
         "`ssh-keygen -l -f 4096`",
         "`ssh-keygen -R rsa -b 4096`"
       ],
-      "answer": [0],
+      "answer": [
+        0
+      ],
       "why": "`ssh-keygen` genera el par: `-t rsa` fija el algoritmo y `-b 4096` la longitud en bits.",
       "whyNot": {
         "1": "`ssh-copy-id` instala una clave existente en el servidor; no genera claves.",
@@ -1331,7 +1992,9 @@
         "600 para `.ssh` y 700 para `authorized_keys`",
         "700 para `.ssh` y 644 para `authorized_keys`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`.ssh` con 700 (rwx------) y `authorized_keys` con 600 (rw-------): solo el propietario. Si el grupo u otros tienen acceso, OpenSSH rechaza la clave.",
       "whyNot": {
         "0": "Con 755 y 644 el grupo y otros pueden leer: OpenSSH rechaza la autenticación por clave.",
@@ -1351,7 +2014,9 @@
         "Instalar la pública, probar con `ssh -i` y luego `PasswordAuthentication no`",
         "Poner `PermitRootLogin no` y borrar `known_hosts` para forzar las claves"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "La práctica empieza con `PasswordAuthentication yes`, despliega la clave, comprueba que entra con `ssh -i ~/.ssh/id_rsa` y solo después cambia a `no`.",
       "whyNot": {
         "0": "`ssh-copy-id` pide la contraseña del usuario para instalar la clave; si ya la has desactivado, te quedas sin forma de copiarla.",
@@ -1371,7 +2036,9 @@
         "`MaxAuthTries adminprofesor alumno1`",
         "`PubkeyAuthentication adminprofesor alumno1`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`AllowUsers` es una lista blanca: solo los usuarios nombrados pueden iniciar sesión, aunque otros pongan bien su contraseña.",
       "whyNot": {
         "0": "`PermitRootLogin` solo decide si root puede entrar directamente (en la práctica, `no`).",
@@ -1391,7 +2058,9 @@
         "`sshd -t`",
         "`firewall-cmd --list-services`"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "`sshd -t` valida la sintaxis del fichero de configuración; si no muestra nada, es correcta.",
       "whyNot": {
         "0": "Enseña el estado del servicio actual, pero no valida el fichero que acabas de editar.",
@@ -1411,7 +2080,9 @@
         "`MaxAuthTries 3`",
         "`PermitRootLogin no`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`LogLevel DEBUG` sube el nivel de detalle de los registros de `sshd`, que luego se extraen a `linux.log`.",
       "whyNot": {
         "0": "Indica la categoría de syslog a la que se envían los mensajes, no su nivel de detalle.",
@@ -1431,7 +2102,9 @@
         "En el servidor; guarda las claves de host propias en `/etc/ssh`",
         "En el cliente; guarda la clave privada del usuario"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`~/.ssh/known_hosts` está en el cliente: guarda la clave pública de host de cada servidor para comprobar en cada conexión que es el mismo.",
       "whyNot": {
         "0": "Eso describe `authorized_keys`.",
@@ -1451,7 +2124,9 @@
         "Que tu clave privada tiene permisos 4 y debe tener 600",
         "Que has superado los intentos de `MaxAuthTries`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "El cliente compara la clave de host recibida con la guardada; la entrada problemática es la línea 4 de su `known_hosts`. Se limpia con `ssh-keygen -R`.",
       "whyNot": {
         "0": "El aviso habla del `known_hosts` del cliente, no de `authorized_keys`, y ocurre antes de autenticar al usuario.",
@@ -1471,7 +2146,9 @@
         "`/etc/gdm/custom.conf`, con `WaylandEnable=false`",
         "`/etc/tigervnc/vncserver.users`, con `:1=x11`"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "Es GDM quien decide el servidor gráfico: `WaylandEnable=false` en la sección `[daemon]` de `/etc/gdm/custom.conf`, y después `systemctl restart gdm`.",
       "whyNot": {
         "0": "`xrdp.ini` configura puerto, cifrado y sesiones de XRDP, no el gestor de pantalla.",
@@ -1491,7 +2168,9 @@
         "Porque Wayland solo admite conexiones de escritorio remoto por RDP",
         "Porque `vncpasswd` no funciona bajo Wayland"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "En X11 un demonio con permisos podía leer el búfer de pantalla global; Wayland lo aísla y solo se accede por portales (D-Bus / PipeWire). Los servidores clásicos dependen de X11.",
       "whyNot": {
         "0": "Wayland no toca el cortafuegos; es un protocolo de pantalla.",
@@ -1505,8 +2184,15 @@
     {
       "id": "p2a-t18",
       "q": "¿Qué puerto TCP abres en firewalld para el servidor RDP (XRDP) de la práctica?",
-      "options": ["5901", "3260", "22", "3389"],
-      "answer": [3],
+      "options": [
+        "5901",
+        "3260",
+        "22",
+        "3389"
+      ],
+      "answer": [
+        3
+      ],
       "why": "XRDP escucha en el TCP 3389, el puerto que fija `port=3389` en `/etc/xrdp/xrdp.ini`.",
       "whyNot": {
         "0": "5901 es VNC en el display `:1`.",
@@ -1526,7 +2212,9 @@
         "`/etc/xrdp/xrdp.ini`",
         "`/etc/gdm/custom.conf`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "En TigerVNC el mapeo display–usuario se hace en `/etc/tigervnc/vncserver.users`, con líneas como `:1=adminprofesor`.",
       "whyNot": {
         "0": "`~/.vnc/config` define sesión, resolución y `localhost`, no qué usuario tiene cada display.",
@@ -1546,7 +2234,9 @@
         "Los dos mandan píxeles, pero RDP siempre cifra con SSH",
         "VNC trae cliente nativo en Windows y RDP necesita instalar RealVNC"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "RDP envía primitivas de dibujo que el cliente pinta (menos ancho de banda) y Windows trae `mstsc.exe`. VNC (RFB) envía rectángulos de píxeles y necesita un visor aparte.",
       "whyNot": {
         "0": "Está al revés: los píxeles son de VNC y las primitivas de RDP.",
@@ -1560,8 +2250,15 @@
     {
       "id": "p2a-t21",
       "q": "¿Por qué puerto TCP viaja iSCSI entre Rocky y FreeNAS?",
-      "options": ["3389", "3260", "5901", "22"],
-      "answer": [1],
+      "options": [
+        "3389",
+        "3260",
+        "5901",
+        "22"
+      ],
+      "answer": [
+        1
+      ],
       "why": "iSCSI usa el TCP 3260: es el puerto del Portal en FreeNAS y el que aparece en la salida del discovery (`192.168.26.20:3260,1`).",
       "whyNot": {
         "0": "3389 es RDP (XRDP).",
@@ -1581,7 +2278,9 @@
         "Las dos son targets y se reparten las LUN",
         "FreeNAS es el initiator porque inicia la conexión TCP"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "FreeNAS/TrueNAS publica el almacenamiento en LUN (target); Rocky inicia las peticiones de E/S SCSI hacia él (initiator).",
       "whyNot": {
         "0": "Está al revés: quien ofrece el disco es el target.",
@@ -1601,7 +2300,9 @@
         "`/etc/fstab`",
         "`/etc/ssh/sshd_config`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`/etc/iscsi/iscsid.conf` guarda los parámetros de sesión, los tiempos de espera y las credenciales CHAP (también se pueden asignar al nodo con `iscsiadm`).",
       "whyNot": {
         "0": "Solo contiene el IQN local (`InitiatorName=`).",
@@ -1621,7 +2322,9 @@
         "`iscsiadm -m discovery -t sendtargets -p 192.168.26.20`",
         "`iscsiadm -m node -o update -n node.startup -v automatic`"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "El modo `discovery` con tipo `sendtargets` y `-p` con la IP del servidor devuelve los targets autorizados para tu IP o IQN.",
       "whyNot": {
         "0": "Eso hace login en un target ya descubierto.",
@@ -1641,7 +2344,9 @@
         "Añadir `--login` a la línea de `/etc/fstab`",
         "Abrir el 3260 con `firewall-cmd` sin `--permanent`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "Con `iscsiadm -m node -T … -p … -o update -n node.startup -v automatic` el nodo hace login solo, y `systemctl enable --now iscsid iscsi` deja los servicios en el arranque.",
       "whyNot": {
         "0": "`/etc/rc.conf` es de FreeBSD, y el discovery no conecta el disco.",
@@ -1661,7 +2366,9 @@
         "Hace login en el target iSCSI justo antes de montar el disco",
         "Monta el disco en solo lectura para proteger los datos"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`_netdev` avisa a systemd de que el sistema de archivos depende de la red; sin ella intentaría montarlo antes de tener red y el arranque se colgaría en modo rescate.",
       "whyNot": {
         "0": "El formateo se hace aparte con `mkfs.xfs`; `fstab` no formatea.",
@@ -1681,7 +2388,9 @@
         "`mdadm --create /dev/md0 --level=4 --raid-devices=5 /dev/sdb /dev/sdc /dev/sdd /dev/sde`",
         "`mdadm --detail --scan --level=5 /dev/sdb /dev/sdc /dev/sdd /dev/sde`"
       ],
-      "answer": [0],
+      "answer": [
+        0
+      ],
       "why": "`--create` crea el dispositivo `/dev/md0`, `--level=5` fija el nivel y `--raid-devices=4` el número de discos activos, seguido de la lista de miembros.",
       "whyNot": {
         "1": "`--manage … --add` añade discos a una matriz que ya existe.",
@@ -1701,7 +2410,9 @@
         "`mdadm --detail --scan >> /etc/mdadm.conf`",
         "Poner `_netdev` en la línea de `/etc/fstab`"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "El arranque necesita la firma (UUID) de la matriz en `/etc/mdadm.conf` para ensamblarla con su nombre; sin ella puede renombrarla a `/dev/md127` o no ensamblarla.",
       "whyNot": {
         "0": "El formato afecta al sistema de archivos, no al nombre con que se ensambla la matriz.",
@@ -1721,7 +2432,9 @@
         "Sana: el guion bajo `_` indica un disco de reserva en espera",
         "Sincronizando por primera vez tras `--create`"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "`[4/3]` significa 3 discos activos de 4 y `_` marca el hueco del disco con `(F)`. RAID 5 sigue sirviendo los datos recalculando la paridad al vuelo.",
       "whyNot": {
         "0": "RAID 5 tolera un disco caído; solo se pierde si falla un segundo antes de reconstruir.",
@@ -1741,7 +2454,10 @@
         "`mdadm --manage /dev/md0 --add /dev/sdf`",
         "`mdadm --detail --scan >> /etc/mdadm.conf`"
       ],
-      "answer": [0, 2],
+      "answer": [
+        0,
+        2
+      ],
       "why": "Primero se retira el disco defectuoso con `--remove` y después se añade el reemplazo con `--add`; el kernel reconstruye la paridad sobre `sdf`.",
       "whyNot": {
         "1": "`--create` crearía una matriz nueva y destruiría los datos.",
@@ -1760,7 +2476,9 @@
         "Lo cambiado desde la última copia completa",
         "Solo los ficheros borrados desde la última completa"
       ],
-      "answer": [2],
+      "answer": [
+        2
+      ],
       "why": "La diferencial toma siempre como referencia la última copia completa; para restaurar bastan esa completa y la última diferencial.",
       "whyNot": {
         "0": "Esa es la copia completa o absoluta.",
@@ -1774,8 +2492,15 @@
     {
       "id": "p2a-t32",
       "q": "En `/root/backup.sh`, ¿qué opción de `tar` hace que la copia diferencial solo incluya lo modificado después del último sábado?",
-      "options": ["`-z`", "`-t`", "`-N`", "`-v`"],
-      "answer": [2],
+      "options": [
+        "`-z`",
+        "`-t`",
+        "`-N`",
+        "`-v`"
+      ],
+      "answer": [
+        2
+      ],
       "why": "`-N` (`--newer`) con la fecha de `date -d \"last sat\" +%Y%m%d` hace que `tar` solo meta lo cambiado después de esa fecha.",
       "whyNot": {
         "0": "`-z` comprime con gzip para generar el `.tgz`.",
@@ -1795,7 +2520,9 @@
         "Los domingos a la 01:00",
         "Cada día a las 01:06"
       ],
-      "answer": [1],
+      "answer": [
+        1
+      ],
       "why": "Minuto 0, hora 1, cualquier día del mes y mes, y día de la semana 6: los sábados a la 01:00.",
       "whyNot": {
         "0": "El segundo campo es la hora y el tercero el día del mes (aquí `*`).",
@@ -1809,8 +2536,16 @@
     {
       "id": "p2a-t34",
       "q": "Señala los DOS valores que representan el domingo en el campo de día de la semana de crontab.",
-      "options": ["`0`", "`1`", "`6`", "`7`"],
-      "answer": [0, 3],
+      "options": [
+        "`0`",
+        "`1`",
+        "`6`",
+        "`7`"
+      ],
+      "answer": [
+        0,
+        3
+      ],
       "why": "En crontab el día de la semana admite 0 o 7 para el domingo; 1 es lunes y 6 sábado.",
       "whyNot": {
         "1": "1 es el lunes.",
@@ -1819,6 +2554,1090 @@
       "src": "practica",
       "level": 3,
       "lesson": "p2a-l14"
+    },
+    {
+      "id": "p2a-t35",
+      "q": "Usas VNC por una conexión lenta y la pantalla va a tirones porque viaja demasiada información. ¿Qué recurso del propio protocolo RFB reduce ese tráfico?",
+      "options": [
+        "Los canales virtuales de audio y portapapeles",
+        "Las codificaciones de imagen, como Tight o ZRLE",
+        "Las órdenes de dibujo que ejecuta el cliente",
+        "El cifrado del tráfico con un túnel SSH"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "RFB envía rectángulos de píxeles, pero antes los comprime con una codificación (Tight, ZRLE, Hextile...). Así viaja menos información por la red aunque el contenido siga siendo imagen.",
+      "whyNot": {
+        "0": "Los canales virtuales son de RDP: sirven para redirigir audio, impresoras o portapapeles. RFB no los tiene.",
+        "2": "Mandar órdenes de dibujo es la forma de trabajar de RDP. RFB envía píxeles, no instrucciones.",
+        "3": "Un túnel SSH sirve para cifrar y no forma parte del protocolo RFB, así que no es su mecanismo para ahorrar ancho de banda."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t36",
+      "q": "En un servidor Rocky Linux funciona `xrdp`. Cuando un usuario de Windows entra con Escritorio remoto, ¿cómo consigue `xrdp` darle un escritorio Linux?",
+      "options": [
+        "Traduce la conexión RDP a una sesión X11 propia",
+        "Reenvía la conexión a un `mstsc.exe` instalado en Rocky",
+        "Convierte la conexión a RFB y la sirve en el `5901`",
+        "Abre un túnel SSH con reenvío X11 hasta el cliente"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "RDP es un protocolo nativo de Windows. En Linux, `xrdp` hace de puente: recibe la conexión RDP y la traduce a una sesión X11 propia, usando `xorgxrdp` o `Xvnc` como servidor gráfico.",
+      "whyNot": {
+        "1": "`mstsc.exe` es el cliente RDP de Windows. `xrdp` es el servidor que corre en Linux y recibe esas conexiones.",
+        "2": "`xrdp` habla RDP y escucha en el `3389`. El `5901` es el puerto del display `:1` de VNC.",
+        "3": "El reenvío X11 de SSH necesita un servidor X en el cliente; `xrdp` no usa SSH para dar el escritorio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t37",
+      "q": "El cifrado nativo de VNC es débil y vas a conectarte a TigerVNC a través de una red que no controlas. ¿Qué haces para proteger el tráfico?",
+      "options": [
+        "Abrir el `5900` en el cortafuegos y usar una clave larga",
+        "Poner `localhost=0` en `~/.vnc/config`",
+        "Cambiar el visor por `mstsc.exe` sin tocar el servidor",
+        "Llevar VNC dentro de un túnel SSH"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "SSH cifra todo lo que pasa por él. Si metes el tráfico VNC en un túnel SSH (el visor conecta a un puerto local y SSH lo lleva cifrado al servidor), la debilidad del cifrado propio de VNC deja de importar.",
+      "whyNot": {
+        "0": "Una clave larga protege el acceso, pero no el contenido del tráfico. Abrir más puertos solo aumenta la exposición.",
+        "1": "Esa opción hace que TigerVNC acepte conexiones desde la red. No cifra nada y deja el servicio más expuesto.",
+        "2": "`mstsc.exe` es el cliente de RDP; no habla RFB y no puede conectar con un servidor VNC."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t38",
+      "q": "Un compañero quiere entrar al escritorio de tu servidor desde un portátil con Windows donde no puede instalar nada. ¿Qué protocolo de escritorio remoto debes activar en el servidor?",
+      "options": [
+        "VNC, porque Windows incluye un visor RFB",
+        "X11 remoto, porque Windows trae un servidor X",
+        "RDP, porque Windows trae `mstsc.exe`",
+        "SSH con `-X`, porque el cliente SSH dibuja ventanas"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "RDP es el protocolo de Escritorio remoto de Microsoft y Windows trae su cliente, `mstsc.exe` (Conexión a Escritorio remoto). Con VNC o X11 tendrías que instalar antes un programa en el Windows.",
+      "whyNot": {
+        "0": "Windows no trae visor VNC; hay que instalar uno aparte (RealVNC, TightVNC...).",
+        "1": "Windows no incluye servidor X; haría falta instalar uno como Xming o VcXsrv.",
+        "3": "El `ssh` de Windows da un terminal de texto. Para ver ventanas gráficas haría falta además un servidor X local."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t39",
+      "q": "Quieres sustituir GNOME por XFCE en Rocky Linux, porque XFCE funciona sobre X11 y gasta menos memoria, pero `dnf` no encuentra el grupo. ¿Qué te falta?",
+      "options": [
+        "Activar el repositorio `baseos` con `dnf config-manager`",
+        "Instalar `epel-release` para activar el repositorio EPEL",
+        "Instalar el paquete `gnome-session-xsession`",
+        "Ejecutar `dnf update` y reiniciar"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "XFCE no está en los repositorios base de Rocky, sino en EPEL, un repositorio extra mantenido por la comunidad. Con `dnf install epel-release` lo activas y ya puedes instalar el grupo `Xfce` con `dnf groupinstall`.",
+      "whyNot": {
+        "0": "`baseos` ya viene activo y XFCE no está en él, sino en EPEL.",
+        "2": "Ese paquete añade la sesión X11 de GNOME; no instala XFCE.",
+        "3": "Actualizar no añade repositorios nuevos; si XFCE no está en los activos, seguirá sin aparecer."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l06"
+    },
+    {
+      "id": "p2a-t40",
+      "q": "En Rocky Linux con XRDP, un usuario entra por RDP y no obtiene su escritorio XFCE. ¿Qué fichero de su carpeta personal le dice a XRDP qué escritorio arrancar?",
+      "options": [
+        "`~/.xsession` con `startxfce4`, marcado como ejecutable",
+        "`~/.vnc/config` con `session=xfce`, marcado como ejecutable",
+        "`~/.bashrc` con `startxfce4`, que se lee al abrir sesión",
+        "`/etc/xrdp/xrdp.ini` con `session=xfce`, para todos"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Al conectar un cliente RDP, `xrdp-sesman` ejecuta el script `~/.xsession` del usuario. Ahí va `startxfce4`, y como es un script que se ejecuta, necesita permiso de ejecución (`chmod +x`).",
+      "whyNot": {
+        "1": "Ese fichero es de TigerVNC y solo lo lee `vncserver`; XRDP no lo consulta.",
+        "2": "`~/.bashrc` se lee al abrir un terminal, no cuando XRDP inicia la sesión gráfica.",
+        "3": "`xrdp.ini` es la configuración global del servicio (puerto, seguridad); no define el escritorio de cada usuario."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t41",
+      "q": "Vas a montar en Rocky Linux un escritorio remoto: unos compañeros entrarán por VNC y otros desde Windows con Escritorio remoto, sobre X11. ¿Qué tres paquetes instalas?",
+      "options": [
+        "`x11vnc`, `xrdp` y `xorgxrdp`",
+        "`xrdp`, `gnome-remote-desktop` y `tigervnc-server`",
+        "`tigervnc`, `xrdp` y `xorg-x11-xauth`",
+        "`xrdp`, `xorgxrdp` y `tigervnc-server`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`tigervnc-server` aporta el servidor VNC y la plantilla de systemd `vncserver@.service` (una sesión por display). `xrdp` es el servidor RDP y `xorgxrdp` el módulo que le permite usar Xorg para dibujar el escritorio.",
+      "whyNot": {
+        "0": "`x11vnc` comparte una sesión ya abierta; no aporta la plantilla `vncserver@.service` que crea una sesión por display.",
+        "1": "`gnome-remote-desktop` es el RDP nativo de GNOME sobre Wayland; no es el módulo que XRDP usa con Xorg.",
+        "2": "`tigervnc` es el visor (cliente), no el servidor, y `xorg-x11-xauth` solo gestiona permisos de conexión a X."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t42",
+      "q": "En Rocky Linux, el usuario `adminprofesor` va a tener su propia sesión VNC. ¿Cómo debe crear la contraseña con la que entrará?",
+      "options": [
+        "Ejecutando `vncpasswd` como `root`, una vez para todos",
+        "Con `passwd`, porque VNC usa la clave de la cuenta",
+        "Ejecutando `vncpasswd` desde su propia cuenta",
+        "Escribiendo `password=...` en `~/.vnc/config`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cada usuario con sesión VNC ejecuta `vncpasswd` con su cuenta y crea una clave propia, distinta de la de Linux. Si pregunta por una clave de solo lectura (view-only), se responde `n` salvo que se quiera dar acceso solo para ver.",
+      "whyNot": {
+        "0": "`vncpasswd` guarda la clave en `~/.vnc` de quien lo ejecuta; como `root` quedaría en la carpeta de `root`.",
+        "1": "`passwd` cambia la contraseña de Linux; VNC tiene una clave propia e independiente.",
+        "3": "`~/.vnc/config` guarda opciones como `session` o `geometry`; la clave va cifrada en `~/.vnc/passwd`, que crea `vncpasswd`."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t43",
+      "q": "TigerVNC corre en el display `:1` y el `5901/tcp` está abierto en `firewalld`, pero el visor del anfitrión no conecta porque el servidor solo escucha en local. ¿Qué ajustas?",
+      "options": [
+        "`localhost=1` en `~/.vnc/config`",
+        "`localhost=0` en `~/.vnc/config`",
+        "`localhost=0` en `/etc/tigervnc/vncserver.users`",
+        "`securitytypes=none` en `~/.vnc/config`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La opción `localhost` de TigerVNC, en `~/.vnc/config` (junto a `session` y `geometry`), decide si solo se aceptan conexiones locales. Con `localhost=0` el servidor acepta conexiones llegadas por la red.",
+      "whyNot": {
+        "0": "Eso es justo lo que limita el servidor a conexiones locales, que es el problema que tienes.",
+        "2": "Ese fichero solo asocia displays con usuarios (`:1=usuario`); no lee opciones del servidor.",
+        "3": "Quita la autenticación, pero no cambia en qué interfaz escucha el servidor, y además deja la sesión abierta a cualquiera."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t44",
+      "q": "Acabas de configurar la pantalla `:1` de TigerVNC y quieres que arranque ya y también en cada reinicio. ¿Qué ejecutas?",
+      "options": [
+        "`systemctl --now enable vncserver@:1.service`",
+        "`systemctl start vncserver@:1.service`",
+        "`systemctl --now enable vncserver@5901.service`",
+        "`systemctl --now enable vncserver.service`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`tigervnc-server` instala la plantilla `vncserver@.service`; el texto tras la arroba es el display. `enable` la deja arrancar con el sistema y `--now` la arranca en el momento, así que cubres ambas cosas con una sola orden.",
+      "whyNot": {
+        "1": "Lo arranca ahora, pero no lo deja habilitado: tras reiniciar no volverá a arrancar.",
+        "2": "La instancia lleva el número de display (`:1`), no el puerto; `5901` sería un display que no existe.",
+        "3": "La unidad es una plantilla (`vncserver@.service`) y necesita el display tras la arroba; sin él no hay instancia que arrancar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t45",
+      "q": "Revisas `/etc/xrdp/xrdp.ini` en un Rocky Linux recién instalado. La sección `[Globals]` ya tiene `port=3389`. ¿Qué pareja de directivas negocia la capa de seguridad con cada cliente y cifra al nivel alto?",
+      "options": [
+        "`crypt_level=high` y `security_layer=rdp`",
+        "`crypt_level=low` y `security_layer=negotiate`",
+        "`crypt_level=none` y `security_layer=tls`",
+        "`crypt_level=high` y `security_layer=negotiate`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`security_layer=negotiate` hace que servidor y cliente acuerden la mejor capa de seguridad que ambos admitan (TLS o la propia de RDP), y `crypt_level=high` fija el cifrado alto. Ambas van en la sección `[Globals]`.",
+      "whyNot": {
+        "0": "`rdp` fuerza la seguridad propia y antigua de RDP, sin negociar con el cliente otras como TLS.",
+        "1": "`low` es un cifrado mínimo; la pregunta pide el nivel alto.",
+        "2": "`tls` obliga a TLS sin negociar y `none` desactiva el cifrado propio de XRDP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t46",
+      "q": "Acabas de instalar `xrdp` en Rocky Linux y quieres que el servicio funcione ya y arranque con el sistema. ¿Qué ejecutas?",
+      "options": [
+        "`systemctl enable --now xorgxrdp`",
+        "`systemctl start xrdp`",
+        "`systemctl enable --now xrdp`",
+        "`systemctl enable --now xrdp-sesman`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`xrdp` es el servicio que escucha en el puerto `3389`. `enable` lo habilita para el arranque y `--now` lo pone en marcha al instante. Como servicio, se maneja con `systemctl` igual que cualquier otro.",
+      "whyNot": {
+        "0": "`xorgxrdp` es un módulo gráfico que usa XRDP, no un servicio de systemd.",
+        "1": "Lo arranca ahora, pero no queda habilitado y tras reiniciar no estará activo.",
+        "3": "Arranca solo el gestor de sesiones; sin el demonio `xrdp` nadie escucha en el `3389`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t47",
+      "q": "Has ejecutado `firewall-cmd --permanent --add-port=3389/tcp`, pero desde Windows el RDP sigue sin conectar. ¿Qué te falta?",
+      "options": [
+        "`firewall-cmd --runtime-to-permanent`",
+        "`firewall-cmd --reload`",
+        "`firewall-cmd --list-ports`",
+        "`systemctl enable firewalld`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con `--permanent` la regla se guarda en la configuración, pero no afecta al cortafuegos que ya está en marcha. `firewall-cmd --reload` vuelve a leer la configuración permanente y la aplica.",
+      "whyNot": {
+        "0": "Hace lo contrario: copia la configuración activa a la permanente. Aquí falta aplicar la permanente.",
+        "2": "Solo muestra los puertos abiertos en este momento; no cambia nada.",
+        "3": "`firewalld` ya está funcionando (si no, el comando anterior habría fallado); habilitarlo no aplica reglas nuevas."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t48",
+      "q": "Con un visor VNC en Windows quieres entrar al display `:1` del servidor Rocky `192.168.26.10`. ¿Qué dirección escribes?",
+      "options": [
+        "`192.168.26.10:1`",
+        "`192.168.26.10:3389`",
+        "`192.168.26.10:5900`",
+        "`192.168.26.10:5801`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los visores VNC aceptan el número de display tras los dos puntos y le suman 5900: `:1` equivale al puerto `5901`. Al conectar se pide la clave creada con `vncpasswd`, no la de la cuenta de Linux.",
+      "whyNot": {
+        "1": "El `3389` es el puerto de RDP, no el de VNC.",
+        "2": "Ese puerto corresponde al display `:0`, no al `:1`.",
+        "3": "VNC cuenta desde `5900`, no desde `5800`: el display `:1` es el `5901`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t49",
+      "q": "La pantalla `:1` de TigerVNC no arranca en Rocky Linux y quieres ver sus mensajes de error. ¿Dónde los consultas?",
+      "options": [
+        "`cat /var/log/tigervnc.log`",
+        "`tail /var/log/xrdp.log`",
+        "`cat /etc/tigervnc/vncserver.users`",
+        "`journalctl -u vncserver@:1.service`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "TigerVNC se ejecuta como la unidad `vncserver@:1.service`, y systemd recoge su salida en el journal. `journalctl -u` con el nombre de la unidad muestra solo sus mensajes.",
+      "whyNot": {
+        "0": "Ese fichero no existe: al ser una unidad de systemd, TigerVNC manda sus mensajes al journal.",
+        "1": "Es el registro del demonio de XRDP, otro servicio distinto.",
+        "2": "Es el fichero que asocia displays con usuarios; es configuración y no registra errores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t50",
+      "q": "Un usuario no consigue conectar por RDP a Rocky Linux y quieres leer los mensajes del demonio principal de XRDP. ¿Qué fichero abres?",
+      "options": [
+        "`/var/log/xrdp-sesman.log`",
+        "`/etc/xrdp/xrdp.ini`",
+        "`/var/log/xrdp.log`",
+        "`/var/log/secure`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "XRDP escribe en dos registros: `/var/log/xrdp.log` para el demonio principal, que atiende las conexiones, y `/var/log/xrdp-sesman.log` para el gestor de sesiones.",
+      "whyNot": {
+        "0": "Es el registro del gestor de sesiones: lo que pasa al abrir el escritorio, no el del demonio principal.",
+        "1": "Es el fichero de configuración del servicio; no guarda mensajes.",
+        "3": "Registra la autenticación del sistema (por ejemplo SSH), no los mensajes del demonio `xrdp`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t51",
+      "q": "Prefieres no forzar X11 y mantener GNOME sobre Wayland en Rocky Linux. ¿Qué componente de GNOME ofrece RDP en ese caso y con qué herramienta se configura?",
+      "options": [
+        "`xorgxrdp`, con `xrdp.ini`",
+        "`gnome-remote-desktop`, con `grdctl`",
+        "`tigervnc-server`, con `vncpasswd`",
+        "`mstsc.exe`, con `grdctl`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "GNOME incluye su propio servidor RDP, `gnome-remote-desktop`, que funciona sobre Wayland sin depender de X11. Se configura con `grdctl` (por ejemplo `grdctl status`) y comparte la sesión que el usuario ya tiene abierta.",
+      "whyNot": {
+        "0": "`xorgxrdp` necesita un servidor Xorg, es decir, X11, que es justo lo que no usas.",
+        "2": "Es un servidor VNC clásico que depende de X11, y además no da RDP.",
+        "3": "`mstsc.exe` es el cliente RDP de Windows; no corre en Rocky ni ofrece el servicio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t52",
+      "q": "En FreeBSD vas a instalar con `pkg` lo necesario para entrar a su escritorio XFCE por RDP y por VNC. ¿Qué paquetes eliges?",
+      "options": [
+        "`xrdp`, `xorgxrdp` y `x11vnc`",
+        "`tigervnc-server`, `xrdp` y `xorgxrdp`",
+        "`xrdp`, `gnome-remote-desktop` y `x11vnc`",
+        "`gnome-remote-desktop`, `w0vncserver` y `xorgxrdp`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En FreeBSD se instalan `xrdp` (servidor RDP), `xorgxrdp` (módulos para que XRDP use Xorg) y `x11vnc`, que comparte por VNC la sesión X11 abierta. Todo se sirve sobre una sesión XFCE en Xorg.",
+      "whyNot": {
+        "1": "`vncserver@.service` es una unidad de systemd y FreeBSD no usa systemd; allí VNC se comparte con `x11vnc`.",
+        "2": "`gnome-remote-desktop` es el RDP de GNOME sobre Wayland; con XFCE sobre Xorg se usa `xorgxrdp`.",
+        "3": "`gnome-remote-desktop` y `w0vncserver` son piezas de GNOME sobre Wayland, no del camino con XFCE y Xorg."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t53",
+      "q": "En FreeBSD has hecho que `x11vnc` se lance desde el autoarranque de XFCE. Acabas de reiniciar el servidor y nadie ha iniciado sesión. ¿Puedes conectar ya por VNC?",
+      "options": [
+        "Sí: `x11vnc` arranca con el sistema y crea su escritorio",
+        "Sí: `xrdp-sesman` lo lanza al recibir la conexión VNC",
+        "No: antes hay que reiniciar `xrdp` para que lo active",
+        "No: sin sesión XFCE abierta no hay pantalla que compartir"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`x11vnc` comparte la sesión X11 ya abierta. Al lanzarse desde el autoarranque de XFCE, solo existe una vez que alguien abre esa sesión (por ejemplo entrando por RDP); antes del inicio de sesión no hay nada que compartir.",
+      "whyNot": {
+        "0": "`x11vnc` no crea escritorios; solo comparte una sesión X11 que ya existe.",
+        "1": "`xrdp-sesman` gestiona sesiones RDP; no lanza `x11vnc`.",
+        "2": "Reiniciar `xrdp` no activa `x11vnc`; lo que hace falta es que exista una sesión XFCE."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t54",
+      "q": "Quieres que `x11vnc` se inicie solo cuando un usuario abra su sesión XFCE en FreeBSD. ¿Qué creas y qué línea limita el autoarranque a XFCE?",
+      "options": [
+        "Un `.desktop` en `~/.config/autostart/` con `session=xfce`",
+        "Una línea en `/etc/tigervnc/vncserver.users` con `OnlyShowIn=XFCE;`",
+        "Un `.desktop` en `~/.config/autostart/` con `OnlyShowIn=XFCE;`",
+        "Un script en `/etc/rc.d/` con `OnlyShowIn=XFCE;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El autoarranque de escritorios (estándar XDG) usa ficheros `.desktop` en `~/.config/autostart/`. La clave `OnlyShowIn=XFCE;` hace que solo se ejecuten dentro de XFCE, y `Exec=` indica la orden a lanzar.",
+      "whyNot": {
+        "0": "`session=xfce` es una opción del `~/.vnc/config` de TigerVNC; en el autoarranque la clave es `OnlyShowIn`.",
+        "1": "Ese fichero es de TigerVNC en Rocky y solo asocia displays con usuarios.",
+        "3": "`rc.d` arranca servicios con el sistema, sin sesión de usuario; `OnlyShowIn` es una clave de los ficheros `.desktop`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t55",
+      "q": "Escribes `Exec=/usr/local/bin/x11vnc -forever -listen 192.168.26.11` en el autoarranque de XFCE en FreeBSD. ¿Qué consigues con esas dos opciones?",
+      "options": [
+        "`x11vnc` admite varios visores a la vez y pide contraseña",
+        "`x11vnc` sigue escuchando tras cada desconexión y solo en esa IP",
+        "`x11vnc` se cierra al desconectar el cliente y escucha en todas las IP",
+        "`x11vnc` admite varios visores a la vez y escucha solo en esa IP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-forever` evita que `x11vnc` termine cuando se desconecta un cliente, así que puedes volver a conectar sin relanzarlo. `-listen <IP>` hace que solo atienda en esa dirección en lugar de en todas las interfaces.",
+      "whyNot": {
+        "0": "Varios visores a la vez lo da `-shared` y la contraseña se indica con `-rfbauth`; ninguna de las dos está aquí.",
+        "2": "Es lo contrario: sin `-forever` termina al irse el cliente, y `-listen` restringe la IP en vez de abrir todas.",
+        "3": "`-forever` no permite varios visores simultáneos; eso es `-shared`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t56",
+      "q": "En FreeBSD tienes la contraseña VNC guardada en `/home/alumno/.vnc/passwd` y quieres que `x11vnc` la exija y deje conectar varios visores a la vez. ¿Qué opciones añades?",
+      "options": [
+        "`-rfbauth /home/alumno/.vnc/passwd` y `-shared`",
+        "`-rfbauth /home/alumno/.vnc/passwd` y `-forever`",
+        "`-o /home/alumno/.vnc/passwd` y `-shared`",
+        "`-passwd /home/alumno/.vnc/passwd` y `-forever`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-rfbauth <fichero>` apunta al fichero con la contraseña VNC cifrada (el que crea `vncpasswd`) y `x11vnc` la exige. `-shared` permite que haya varios visores conectados a la vez.",
+      "whyNot": {
+        "1": "`-forever` mantiene el servidor tras una desconexión; no permite varios visores a la vez.",
+        "2": "`-o` indica un fichero de registro (log), no la contraseña; `x11vnc` escribiría mensajes sobre ese fichero.",
+        "3": "`-passwd` recibe la contraseña escrita directamente, no la ruta de un fichero; y `-forever` no da varios visores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t57",
+      "q": "En FreeBSD, la sesión Xorg abierta por XRDP es el display `:10` y lanzas `x11vnc` sin indicar ningún puerto. ¿En qué puerto TCP escucha?",
+      "options": [
+        "`5910`",
+        "`5901`",
+        "`3389`",
+        "`5900`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`x11vnc` escucha por defecto en el `5900`, aunque comparta el display `:10`; solo cambia si se le indica con `-rfbport`. Los sockets IPv4 en escucha se comprueban en FreeBSD con `sockstat -4l`.",
+      "whyNot": {
+        "0": "La regla `5900` más el número de display es la de TigerVNC con `vncserver`; `x11vnc` no la aplica por defecto.",
+        "1": "El `5901` correspondería al display `:1` de TigerVNC, y tampoco tiene que ver con el display `:10`.",
+        "2": "Es el puerto de RDP, que atiende `xrdp`, no `x11vnc`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2a-t58",
+      "q": "Has configurado RDP con `xrdp` en FreeBSD. Al comprobar los servicios `rc`, ¿cuáles tienen que estar en marcha?",
+      "options": [
+        "`xrdp` y `xorgxrdp`",
+        "`xrdp` y `x11vnc`",
+        "`xrdp` y `xrdp-sesman`",
+        "`xrdp-sesman` y `sshd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "XRDP funciona con dos piezas: `xrdp`, que atiende las conexiones en el `3389`, y `xrdp-sesman`, el gestor de sesiones que autentica y arranca el escritorio. En FreeBSD se comprueban con `service xrdp status` y `service xrdp-sesman status`.",
+      "whyNot": {
+        "0": "`xorgxrdp` no es un servicio: son módulos que usa Xorg para trabajar con XRDP.",
+        "1": "`x11vnc` es la parte de VNC y no es un servicio de RDP; se lanza desde la sesión del usuario.",
+        "3": "`sshd` es el servidor SSH y no tiene que ver con RDP; además falta el demonio `xrdp`, que escucha en el `3389`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t59",
+      "q": "Instalas TightVNC Server en Windows Server con `msiexec.exe` sin ventanas. Quieres que se registre como servicio y que el instalador no cree regla de cortafuegos, porque la crearás tú. ¿Qué propiedades pasas?",
+      "options": [
+        "`SERVER_REGISTER_AS_SERVICE=0` y `SERVER_ADD_FIREWALL_EXCEPTION=0`",
+        "`SERVER_REGISTER_AS_SERVICE=1` y `SERVER_ADD_FIREWALL_EXCEPTION=0`",
+        "`SERVER_REGISTER_AS_SERVICE=1` y `SERVER_ADD_FIREWALL_EXCEPTION=1`",
+        "`SERVER_REGISTER_AS_SERVICE=0` y `SERVER_ADD_FIREWALL_EXCEPTION=1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`SERVER_REGISTER_AS_SERVICE=1` instala TightVNC como servicio (`tvnserver`) y `SERVER_ADD_FIREWALL_EXCEPTION=0` evita que el instalador cree su propia excepción, de modo que puedes crear después una regla más restringida.",
+      "whyNot": {
+        "0": "Con `0` en la primera no se registra el servicio: TightVNC sería una aplicación que no arranca sola.",
+        "2": "Con `1` en la segunda el instalador sí crea la excepción en el cortafuegos, que es lo que querías evitar.",
+        "3": "Falla en las dos: no registra el servicio y además abre el cortafuegos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t60",
+      "q": "TightVNC Server está instalado en Windows Server, pero solo se puede conectar desde la propia máquina. ¿Qué valor cambias en `HKLM\\SOFTWARE\\TightVNC\\Server` para aceptar conexiones de la red?",
+      "options": [
+        "`\"LoopbackOnly\"=dword:00000000`",
+        "`\"LoopbackOnly\"=dword:00000001`",
+        "`\"RfbPort\"=dword:00000d3d`",
+        "`\"UseVncAuthentication\"=dword:00000000`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`LoopbackOnly` a `1` limita TightVNC a conexiones desde la propia máquina; a `0` acepta las de la red. Su puerto por defecto es el `5900` (`RfbPort=0x170c`).",
+      "whyNot": {
+        "1": "Con `1` solo se aceptan conexiones locales; es justo la situación que quieres cambiar.",
+        "2": "Es el `3389` en hexadecimal, el puerto de RDP; no abre TightVNC a la red.",
+        "3": "Desactiva la contraseña VNC, pero no cambia desde dónde se aceptan conexiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t61",
+      "q": "Necesitas que Windows Server atienda conexiones de Escritorio remoto en el puerto `3389`. ¿Qué servicio de Windows hace ese trabajo?",
+      "options": [
+        "`tvnserver`, el servidor de TightVNC",
+        "`xrdp-sesman`, el gestor de sesiones de XRDP",
+        "`sshd`, el servidor OpenSSH",
+        "`TermService`, de los Servicios de Escritorio remoto"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Windows Server trae su propio servidor RDP, no necesita XRDP. Lo ofrece el servicio `TermService` (Servicios de Escritorio remoto), que escucha en el puerto `3389`.",
+      "whyNot": {
+        "0": "Es un servidor VNC, que trabaja con RFB en el `5900` y no con RDP.",
+        "1": "Pertenece a XRDP, que es para Linux y FreeBSD; Windows no lo usa.",
+        "2": "Da acceso por terminal con SSH en el `22`; no ofrece escritorio gráfico RDP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t62",
+      "q": "Vas a importar un fichero `.reg` con `reg.exe import` para habilitar Escritorio remoto en Windows Server y exigir NLA (autenticación a nivel de red). ¿Qué valores incluyes?",
+      "options": [
+        "`fDenyTSConnections=1` y `UserAuthentication=1`",
+        "`fDenyTSConnections=0` y `UserAuthentication=0`",
+        "`fDenyTSConnections=0` y `UserAuthentication=1`",
+        "`fDenyTSConnections=1` y `UserAuthentication=0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`fDenyTSConnections` es una negación: con `0` se permite RDP (en la clave `Terminal Server`). `UserAuthentication=1`, en `WinStations\\RDP-Tcp`, exige NLA: las credenciales se piden antes de abrir la sesión gráfica.",
+      "whyNot": {
+        "0": "`fDenyTSConnections=1` deniega las conexiones RDP, aunque NLA esté activado.",
+        "1": "Permite RDP, pero `UserAuthentication=0` no exige NLA.",
+        "3": "Falla en las dos: deniega RDP y tampoco exige NLA."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2a-t63",
+      "q": "¿Qué es VNC? El Protocolo RFB",
+      "options": [
+        "Un escritorio remoto que manda órdenes de dibujo al cliente; solo funciona entre máquinas con Windows",
+        "Un escritorio remoto que manda al cliente los rectángulos de píxeles que cambian; no depende del sistema operativo",
+        "Un escritorio remoto que manda rectángulos de píxeles; necesita X11 en el servidor y en el visor",
+        "Un terminal remoto cifrado con RSA que solo transmite texto y sustituye a Telnet"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "VNC (Virtual Network Computing) usa el protocolo RFB (Remote Framebuffer): trabaja con la imagen de la pantalla, envía solo los rectángulos de píxeles que han cambiado y el visor devuelve teclado y ratón. Al mover solo imagen, sirve igual entre Linux, Windows, FreeBSD o macOS.",
+      "whyNot": {
+        "0": "Las órdenes de dibujo son la forma de trabajar de RDP, no de VNC; y VNC no está atado a Windows.",
+        "2": "VNC no exige X11 en el visor: como solo recibe imagen, uno de Windows la dibuja sin bibliotecas gráficas de Linux.",
+        "3": "Eso describe SSH. VNC transmite la imagen del escritorio gráfico."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t64",
+      "q": "Desde Windows se controla por VNC un escritorio de Rocky Linux. ¿Qué protocolo de aplicación utiliza el visor para comunicarse con el servidor VNC?",
+      "options": [
+        "RFB, el protocolo Remote Framebuffer",
+        "RDP, el protocolo de escritorio remoto de Microsoft",
+        "X11, el protocolo de ventanas de Linux",
+        "SSH, el protocolo de acceso remoto cifrado"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "VNC se apoya en RFB (Remote Framebuffer), un protocolo que comparte el contenido del búfer de la pantalla, es decir, la imagen del escritorio. Por eso cualquier visor VNC puede hablar con cualquier servidor VNC.",
+      "whyNot": {
+        "1": "RDP es el protocolo de Microsoft, que usa `mstsc.exe` con XRDP o con servidores Windows; VNC no lo usa.",
+        "2": "X11 es el sistema gráfico de Linux; un visor VNC no habla X11 con el servidor.",
+        "3": "SSH da un terminal cifrado y puede servir de túnel, pero no es el protocolo que usa VNC para mostrar el escritorio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t65",
+      "q": "En una sesión VNC de control completo sobre Rocky Linux, el usuario arrastra una ventana desde el visor. ¿Qué envía el visor al servidor para realizar esa acción?",
+      "options": [
+        "La imagen de la ventana ya colocada en su sitio",
+        "Órdenes de dibujo para recomponer la ventana",
+        "Llamadas X11 para mover la ventana",
+        "Eventos del ratón: pulsación del botón y movimiento"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El visor VNC captura lo que haces con el teclado y el ratón y se lo manda al servidor como eventos (botón pulsado, posición del puntero). El servidor los aplica en su escritorio y devuelve los trozos de pantalla que han cambiado.",
+      "whyNot": {
+        "0": "Las imágenes viajan en sentido contrario: el servidor manda al visor las zonas de pantalla que cambian.",
+        "1": "Las órdenes de dibujo son propias de RDP, y en cualquier caso el visor no recompone nada: lo hace el servidor.",
+        "2": "El visor no habla X11. Envía la entrada del usuario y el escritorio remoto mueve la ventana por su cuenta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t66",
+      "q": "¿Por qué un visor VNC en Windows puede mostrar el escritorio de Rocky Linux sin tener instaladas las bibliotecas gráficas de sus aplicaciones?",
+      "options": [
+        "Porque lleva incorporada una copia de cada aplicación de Linux",
+        "Porque el servidor traduce las llamadas gráficas de Linux a las de Windows",
+        "Porque solo recibe imágenes de la pantalla y las dibuja",
+        "Porque el visor levanta un servidor X11 propio por cada ventana"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "RFB solo transporta regiones del búfer de pantalla, es decir, imagen. El visor decodifica esos píxeles y los muestra, sin necesidad de conocer el entorno gráfico ni las bibliotecas de lo que se ejecuta en el servidor.",
+      "whyNot": {
+        "0": "Las aplicaciones se ejecutan en el servidor; el visor no guarda copias de ninguna.",
+        "1": "No hay traducción de llamadas: el servidor envía píxeles, que valen para cualquier sistema.",
+        "3": "El visor VNC no usa X11; eso lo haría un servidor X para Windows, que es otra tecnología."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t67",
+      "q": "¿Qué es RDP? Remote Desktop Protocol y el proyecto XRDP",
+      "options": [
+        "Protocolo libre que envía rectángulos de píxeles; XRDP es un servidor RDP libre para Linux",
+        "Protocolo de Microsoft que envía órdenes de dibujo al cliente; XRDP es un servidor RDP libre para Linux",
+        "Protocolo de Microsoft que envía órdenes de dibujo; XRDP es el cliente de Linux para conectar a Windows",
+        "Protocolo libre basado en RFB que usa SSH; XRDP es el visor de Windows para Linux"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "RDP es el protocolo propietario de Microsoft: envía instrucciones de dibujo que el cliente representa en local. XRDP es un servidor RDP libre para Linux: recibe conexiones RDP (por ejemplo desde `mstsc.exe`) y las traduce a una sesión X11.",
+      "whyNot": {
+        "0": "Los rectángulos de píxeles son de VNC (RFB), y RDP no es libre: es un protocolo propietario de Microsoft.",
+        "2": "XRDP no es un cliente: es un servidor que permite entrar por RDP a un escritorio Linux.",
+        "3": "RDP no se basa en RFB ni es libre, y XRDP corre en Linux como servidor, no en Windows como visor."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t68",
+      "q": "Al acceder por RDP a Rocky Linux, el servidor envía la instrucción de dibujar un rectángulo azul en unas coordenadas. ¿Dónde se convierte esa instrucción en la imagen visible?",
+      "options": [
+        "En el cliente, que ejecuta la orden de dibujo",
+        "En el servidor, antes de enviar el resultado",
+        "En el gestor de sesiones, al autenticar al usuario",
+        "En el cortafuegos de la red, al reenviar el paquete"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En RDP el servidor manda instrucciones («dibuja un rectángulo azul en X,Y») y es el cliente quien las ejecuta y forma la imagen. Mandar la orden puede ahorrar mucho ancho de banda, sobre todo en redes lentas.",
+      "whyNot": {
+        "1": "Si el servidor lo dibujara antes, enviaría píxeles, como hace VNC; en RDP viaja la orden.",
+        "2": "El gestor de sesiones autentica y abre el escritorio; no pinta la imagen del cliente.",
+        "3": "El cortafuegos solo filtra paquetes por reglas; no interpreta el contenido gráfico."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t69",
+      "q": "Un cliente RDP muestra el escritorio de Rocky Linux y utiliza una impresora local desde la sesión remota. ¿Qué mecanismo de RDP permite redirigir ese recurso?",
+      "options": [
+        "Las codificaciones Tight y ZRLE",
+        "El túnel SSH con reenvío X11",
+        "Las órdenes de dibujo del escritorio",
+        "Los canales virtuales, uno por cada tipo de recurso"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "RDP separa el tráfico en canales virtuales: uno para la imagen, otros para audio, impresoras, portapapeles, carpetas o USB. Así el cliente puede usar sus recursos locales dentro de la sesión remota.",
+      "whyNot": {
+        "0": "Son codificaciones de RFB para comprimir la imagen de VNC; no redirigen dispositivos.",
+        "1": "Reenvía ventanas gráficas de una aplicación, pero no es el mecanismo de RDP para impresoras.",
+        "2": "Sirven para pintar la pantalla del cliente; no sacan dispositivos locales como impresoras o audio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t70",
+      "q": "En Rocky Linux, XRDP utiliza Xvnc como servidor gráfico auxiliar para una sesión X11. ¿Qué cliente de Windows puede conectarse directamente al punto de entrada de XRDP?",
+      "options": [
+        "RealVNC Viewer, porque XRDP usa Xvnc por dentro",
+        "TightVNC Viewer, porque XRDP ofrece un puerto VNC",
+        "El Escritorio remoto de Windows, `mstsc.exe`",
+        "Xming, como servidor X local"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "XRDP es la puerta de entrada y habla RDP con el cliente; lo que haga por detrás (`Xvnc` o `xorgxrdp`) es interno. Por eso el cliente que conecta es el nativo de Windows, `mstsc.exe`, y no un visor VNC.",
+      "whyNot": {
+        "0": "`Xvnc` es un detalle interno; hacia fuera `xrdp` habla RDP, y RealVNC Viewer solo habla RFB.",
+        "1": "`xrdp` no ofrece puerto VNC al cliente; su puerta de entrada es el `3389`, de RDP.",
+        "3": "Xming recibe ventanas X11 de otras máquinas; no entiende RDP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t71",
+      "q": "¿Por qué Wayland genera incompatibilidades con VNC y XRDP?",
+      "options": [
+        "Porque bloquea los puertos `5901` y `3389` al iniciar GNOME",
+        "Porque aísla cada ventana y los servidores que dependen de X11 ya no pueden leer la pantalla",
+        "Porque cifra la pantalla y VNC y XRDP no admiten TLS",
+        "Porque GDM detiene `vncserver` y `xrdp` en cada inicio de sesión"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En X11 un programa con permisos podía leer toda la pantalla, y así capturaban VNC y XRDP. Wayland aísla cada ventana, de modo que `tigervnc-server` y `xorgxrdp`, que dependen de X11, se quedan con pantalla negra o sin entrada de teclado y ratón.",
+      "whyNot": {
+        "0": "Wayland no gestiona puertos ni cortafuegos; eso depende de `firewalld`.",
+        "2": "Wayland no cifra la pantalla: lo que hace es impedir que un programa lea las ventanas de otros.",
+        "3": "GDM muestra el inicio de sesión y no detiene esos servicios."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l06"
+    },
+    {
+      "id": "p2a-t72",
+      "q": "En GNOME sobre Wayland en Rocky Linux, ¿qué componente impide que una aplicación lea libremente la imagen de otras ventanas?",
+      "options": [
+        "El compositor de Wayland, que gestiona cada ventana por separado",
+        "GDM, el gestor de inicio de sesión",
+        "`xrdp-sesman`, el gestor de sesiones de XRDP",
+        "`xorgxrdp`, el módulo gráfico de XRDP"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En Wayland el compositor es quien dibuja y controla las ventanas, y cada aplicación solo ve la suya. Por eso los servidores clásicos que dependían de leer toda la pantalla en X11 ya no pueden hacerlo.",
+      "whyNot": {
+        "1": "GDM valida al usuario y arranca su sesión; no controla qué puede leer cada aplicación.",
+        "2": "Gestiona las sesiones de XRDP y no interviene en el aislamiento de ventanas de Wayland.",
+        "3": "Sirve para que XRDP use Xorg; no es el que aísla las ventanas en Wayland."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2a-l06"
+    },
+    {
+      "id": "p2a-t73",
+      "q": "En Rocky Linux se mantiene GNOME sobre Wayland. ¿Qué vía debe usar una aplicación compatible para obtener acceso autorizado a la captura de otras ventanas?",
+      "options": [
+        "El búfer de pantalla global de X11",
+        "El canal virtual del portapapeles de RDP",
+        "El número de display de TigerVNC",
+        "Los portales de escritorio, con D-Bus y PipeWire"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los portales de escritorio (D-Bus y PipeWire) son el canal permitido por Wayland: la aplicación pide la captura y el sistema autoriza el acceso, normalmente con el consentimiento del usuario.",
+      "whyNot": {
+        "0": "Ese acceso libre es justo lo que Wayland elimina.",
+        "1": "Es una función de RDP para copiar y pegar; no da acceso a la pantalla en Wayland.",
+        "2": "El display (`:1`) solo identifica una sesión de TigerVNC; no concede permisos de captura."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2a-t74",
+      "q": "Quieres que tu sesión de TigerVNC se abra con una resolución de 1920x1080 píxeles. ¿Qué parámetro de `~/.vnc/config` ajustas?",
+      "options": [
+        "`session`",
+        "`localhost`",
+        "`geometry`",
+        "`securitytypes`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`geometry` fija el tamaño del escritorio virtual en píxeles, con un valor como `geometry=1920x1080`.",
+      "whyNot": {
+        "0": "Indica el entorno gráfico a iniciar (por ejemplo `xfce`), no el tamaño de la pantalla.",
+        "1": "Controla si solo se aceptan conexiones locales.",
+        "3": "Elige los métodos de autenticación y cifrado de la conexión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t75",
+      "q": "Quieres que TigerVNC arranque XFCE en lugar de GNOME para un usuario. ¿Qué parámetro de `~/.vnc/config` indica el escritorio a iniciar?",
+      "options": [
+        "`desktop`",
+        "`session`",
+        "`geometry`",
+        "`localhost`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`session` recibe el nombre del entorno gráfico que TigerVNC debe iniciar, por ejemplo `session=xfce`.",
+      "whyNot": {
+        "0": "Es el nombre con el que el visor muestra el escritorio; no elige el entorno gráfico.",
+        "2": "Fija la resolución, no el entorno gráfico.",
+        "3": "Decide si se aceptan solo conexiones locales."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t76",
+      "q": "Quieres cambiar el puerto por el que XRDP atiende a los clientes RDP. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/xrdp/xrdp.ini`",
+        "`/etc/xrdp/sesman.ini`",
+        "`/etc/tigervnc/vncserver.users`",
+        "`/etc/gdm/custom.conf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`/etc/xrdp/xrdp.ini` es la configuración principal de XRDP: en la sección `[Globals]` está `port=3389`, que es el puerto por el que escuchan los clientes RDP, y también los perfiles de conexión.",
+      "whyNot": {
+        "1": "Configura el gestor de sesiones (autenticación y arranque de sesiones), no el puerto de entrada de los clientes.",
+        "2": "Asocia displays de TigerVNC con usuarios; no es de XRDP.",
+        "3": "Es la configuración de GDM, donde se desactiva Wayland; no toca el puerto de XRDP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t77",
+      "q": "Te desconectas de XRDP sin cerrar sesión y quieres volver a tu escritorio con tus programas abiertos. ¿Qué componente de XRDP gestiona las sesiones para eso?",
+      "options": [
+        "`xorgxrdp`",
+        "`mstsc.exe`",
+        "`gdm`",
+        "`xrdp-sesman`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`xrdp-sesman` es el gestor de sesiones de XRDP: autentica al usuario, arranca su escritorio y lo mantiene abierto para que puedas reconectar y encontrar tus programas donde los dejaste.",
+      "whyNot": {
+        "0": "Es el módulo gráfico que permite a XRDP usar Xorg; no gestiona sesiones.",
+        "1": "Es el cliente RDP de Windows y no forma parte del servidor.",
+        "2": "Muestra el inicio de sesión local de GNOME; no gestiona las sesiones de XRDP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t78",
+      "q": "Quieres que una conexión de Escritorio remoto (RDP) viaje cifrada con un estándar moderno. ¿Qué protocolo de seguridad puede usar RDP para ello?",
+      "options": [
+        "RFB",
+        "X11",
+        "TLS",
+        "CHAP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "RDP puede usar TLS como capa de seguridad, además de su cifrado propio. TLS cifra todo el tráfico entre el cliente y el servidor, y es el mismo estándar que protege las páginas web seguras.",
+      "whyNot": {
+        "0": "Es el protocolo de VNC, no un protocolo de cifrado.",
+        "1": "Es el sistema gráfico de Linux y no cifra el tráfico por sí mismo.",
+        "3": "Es un método de autenticación, usado por ejemplo en iSCSI; no cifra una conexión RDP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t79",
+      "q": "Instalas Rocky Linux con GNOME y quieres saber qué sistema gráfico usa la sesión por defecto. ¿Cuál es?",
+      "options": [
+        "X11",
+        "Wayland",
+        "RFB",
+        "RDP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "GNOME en Rocky Linux arranca por defecto sobre Wayland, que ha sustituido a X11. Por eso VNC y XRDP, que dependían de X11, dan problemas si no se fuerza X11 o se cambia de escritorio.",
+      "whyNot": {
+        "0": "Fue el sistema gráfico habitual de GNOME hasta hace poco; Wayland lo ha sustituido como opción por defecto.",
+        "2": "Es el protocolo de VNC para ver escritorios remotos, no el sistema gráfico local.",
+        "3": "Es el protocolo de Escritorio remoto de Microsoft, no el sistema gráfico de la sesión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t80",
+      "q": "Al encender un Rocky Linux con GNOME ves una pantalla para escribir usuario y contraseña. ¿Qué componente la muestra y arranca después tu sesión gráfica?",
+      "options": [
+        "GDM",
+        "`xrdp-sesman`",
+        "`vncserver`",
+        "`startxfce4`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "GDM (GNOME Display Manager) es el gestor de acceso de GNOME: muestra la pantalla de inicio de sesión, valida al usuario y arranca su sesión gráfica. También es quien decide si esa sesión usa Wayland o X11.",
+      "whyNot": {
+        "1": "Gestiona sesiones remotas de XRDP, no la pantalla de inicio local.",
+        "2": "Ofrece sesiones remotas por VNC; no muestra el inicio de sesión local.",
+        "3": "Es la orden que inicia XFCE; no presenta ninguna pantalla de acceso."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t81",
+      "q": "En Rocky Linux quieres tener la plantilla de systemd `vncserver@.service` para lanzar sesiones VNC por display. ¿Qué paquete la instala?",
+      "options": [
+        "`tigervnc`",
+        "`xrdp`",
+        "`xorgxrdp`",
+        "`tigervnc-server`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`tigervnc-server` instala el servidor TigerVNC y la unidad plantilla `vncserver@.service`, de la que se crea una instancia por display (por ejemplo `vncserver@:1.service`).",
+      "whyNot": {
+        "0": "Es el visor (cliente) de VNC; no incluye el servidor ni la plantilla.",
+        "1": "Es el servidor de RDP; no instala nada de VNC.",
+        "2": "Son los módulos de Xorg para XRDP, relacionados con RDP y no con VNC."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t82",
+      "q": "Ya tienes el demonio `xrdp` en Rocky Linux, pero necesitas que pueda mostrar sesiones X11 de Xorg por RDP. ¿Qué paquete añades?",
+      "options": [
+        "`tigervnc-server`",
+        "`xrdp-selinux`",
+        "`xorgxrdp`",
+        "`xorg-x11-xauth`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`xorgxrdp` aporta los módulos con los que XRDP usa directamente el servidor Xorg para dibujar la sesión. Sin él, `xrdp` no tiene un servidor gráfico X11 con el que trabajar.",
+      "whyNot": {
+        "0": "Es un servidor VNC y no un módulo gráfico para XRDP.",
+        "1": "Aporta la política de SELinux para `xrdp`; no añade capacidades gráficas.",
+        "3": "Gestiona la autorización de conexiones a X (por ejemplo con `ssh -X`), no los módulos de XRDP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2a-t83",
+      "q": "Estás preparando el script de inicio de un usuario para que su sesión remota cargue el escritorio XFCE. ¿Qué orden pones?",
+      "options": [
+        "`gnome-session`",
+        "`startxfce4`",
+        "`vncserver`",
+        "`xrdp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`startxfce4` inicia una sesión del escritorio XFCE. Se pone en el script de inicio del usuario (por ejemplo `~/.xsession`) para que la sesión remota cargue XFCE.",
+      "whyNot": {
+        "0": "Inicia GNOME, no XFCE.",
+        "2": "Arranca un servidor VNC; no inicia ningún escritorio.",
+        "3": "Es el demonio de RDP; no inicia el escritorio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2a-t84",
+      "q": "Pusiste una clave a tu sesión de TigerVNC usando `vncpasswd` y más tarde actualizas la contraseña de tu usuario de Linux con `passwd`. ¿Qué clave te pide el visor VNC al conectar?",
+      "options": [
+        "Con la de `vncpasswd`, que sigue igual",
+        "Con la nueva de `passwd`, que sustituye a la anterior",
+        "Con cualquiera de las dos, porque ambas valen",
+        "Con ninguna, porque `passwd` borra la clave VNC"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La contraseña de VNC es independiente de la de la cuenta de Linux: se guarda aparte (con `vncpasswd`) y cambiar una no afecta a la otra.",
+      "whyNot": {
+        "1": "`passwd` solo cambia la clave de la cuenta de Linux; no modifica la de VNC.",
+        "2": "VNC solo mira su propia clave; la de la cuenta de Linux no sirve para entrar.",
+        "3": "`passwd` no toca `~/.vnc/passwd`, así que la clave VNC sigue activa."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t85",
+      "q": "Un compañero te da la clave de solo lectura (view-only) de tu servidor VNC. ¿Qué podrá hacer al conectar?",
+      "options": [
+        "Controlar el escritorio, pero sin transferir ficheros",
+        "Ver solo la lista de sesiones abiertas",
+        "Entrar una única vez con esa clave",
+        "Ver el escritorio, pero no usar teclado ni ratón"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "VNC permite una segunda contraseña opcional, de solo lectura. Quien la usa recibe la imagen del escritorio, pero el servidor ignora su teclado y su ratón.",
+      "whyNot": {
+        "0": "Con una clave de solo lectura no hay control; no tiene que ver con transferir ficheros.",
+        "1": "Ve la imagen del escritorio, no una lista de sesiones.",
+        "2": "La clave de solo lectura no caduca tras un uso; limita lo que se puede hacer, no cuántas veces."
+      },
+      "src": "banco",
+      "level": 1
     }
   ]
 }

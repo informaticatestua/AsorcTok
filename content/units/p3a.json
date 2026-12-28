@@ -2406,6 +2406,1667 @@
       "src": "practica",
       "level": 3,
       "lesson": "p3a-l13"
+    },
+    {
+      "id": "p3a-t35",
+      "q": "Dentro de `<FilesMatch \\.php$>`, ¿qué valor das a `SetHandler` para que Apache envíe los scripts al socket `/run/php-fpm/www.sock` de PHP-FPM usando FastCGI?",
+      "options": [
+        "`\"proxy:unix:/run/php-fpm/www.sock|http://localhost\"`",
+        "`\"proxy:unix:/run/php-fpm/www.sock|fcgi://localhost\"`",
+        "`\"proxy:unix:/run/httpd/httpd.sock|fcgi://localhost\"`",
+        "`\"application/x-httpd-php\"`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`proxy:unix:` indica a `mod_proxy` que el destino es un socket Unix (un fichero que hace de canal local), y `fcgi://` le dice que hable FastCGI, el protocolo que PHP-FPM entiende. El socket del pool `www` en Rocky es `/run/php-fpm/www.sock`.",
+      "whyNot": {
+        "0": "El socket es el bueno, pero `http://` hace que Apache hable HTTP, y PHP-FPM solo entiende FastCGI.",
+        "2": "El protocolo es correcto, pero `/run/httpd` es el directorio de ejecución de Apache; PHP-FPM no escucha ahí.",
+        "3": "Es el manejador del antiguo `mod_php`, que ejecuta PHP dentro de Apache; no reenvía nada a PHP-FPM."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t36",
+      "q": "Escribes en el bloque PHP de Nginx una línea `fastcgi_param SCRIPT_FILENAME ...;` para que PHP-FPM encuentre el fichero en el disco. ¿Qué valor le das?",
+      "options": [
+        "`$document_root$request_uri`",
+        "`$server_name$fastcgi_script_name`",
+        "`$document_root$fastcgi_script_name`",
+        "`$fastcgi_script_name`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`$document_root` es la carpeta física del sitio y `$fastcgi_script_name` el nombre del script (`/index.php`). Al juntarlos sale la ruta completa en disco, que es lo que PHP-FPM necesita para abrir y ejecutar el fichero.",
+      "whyNot": {
+        "0": "`$request_uri` es la URI tal como la pidió el cliente, con la consulta (`?id=3`) incluida, así que no es un nombre de fichero.",
+        "1": "`$server_name` es el nombre del sitio (por ejemplo `ejemplo.com`), no un directorio del disco.",
+        "3": "Solo da la ruta relativa al sitio (`/index.php`); sin la raíz delante, PHP-FPM no sabría en qué carpeta buscarla."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t37",
+      "q": "Estás configurando Apache en FreeBSD para que mande los scripts `.php` a PHP-FPM. Al editar `httpd.conf`, ¿qué pareja de líneas `LoadModule` necesitas?",
+      "options": [
+        "`mod_proxy` y `mod_proxy_fcgi`",
+        "`mod_proxy` y `mod_proxy_http`",
+        "`mod_rewrite` y `mod_proxy_fcgi`",
+        "`mod_proxy_http` y `mod_proxy_ajp`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`mod_proxy` es la base de todo el reenvío (proxy) de Apache y `mod_proxy_fcgi` añade el protocolo FastCGI, que es el que usa PHP-FPM. Hacen falta los dos juntos.",
+      "whyNot": {
+        "1": "`mod_proxy_http` reenvía por HTTP; PHP-FPM no entiende ese protocolo, solo FastCGI.",
+        "2": "`mod_rewrite` reescribe URL, pero `mod_proxy_fcgi` no funciona sin el módulo base `mod_proxy`.",
+        "3": "Ninguno habla FastCGI: uno usa HTTP y el otro AJP, el protocolo de Tomcat."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t38",
+      "q": "PHP-FPM en FreeBSD da problemas y quieres más detalle en el registro del propio gestor de procesos, no el de Apache. ¿Qué línea añades a `/usr/local/etc/php-fpm.conf`?",
+      "options": [
+        "`log_level = notice`",
+        "`error_reporting = E_ALL`",
+        "`LogLevel debug`",
+        "`log_level = debug`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`log_level` es la directiva de PHP-FPM que fija la cantidad de detalle del registro del gestor de procesos (de `alert` a `debug`). Con `debug` escribe el máximo de información.",
+      "whyNot": {
+        "0": "`notice` es el nivel normal (el de por defecto): no añade mensajes de depuración.",
+        "1": "Elige qué errores del código PHP se notifican; no cambia el detalle del registro del gestor.",
+        "2": "Es la directiva equivalente de Apache; PHP-FPM no la reconoce."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t39",
+      "q": "Con IIS ya instalado en Windows Server, quieres ejecutar PHP mediante FastCGI. ¿Qué característica añades con `Install-WindowsFeature`?",
+      "options": [
+        "`Web-CGI`",
+        "`Web-Http-Tracing`",
+        "`Web-Asp-Net45`",
+        "`Web-Stat-Compression`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Web-CGI` da a IIS la capacidad de lanzar programas externos mediante CGI y FastCGI, que es como IIS ejecuta `php-cgi.exe`. Sin esa característica, IIS no sabe qué hacer con un fichero `.php`.",
+      "whyNot": {
+        "1": "Añade el seguimiento de peticiones fallidas para diagnóstico; no ejecuta programas externos.",
+        "2": "Permite ejecutar aplicaciones ASP.NET, no scripts PHP.",
+        "3": "Activa la compresión de contenido estático, nada que ver con ejecutar código."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t40",
+      "q": "En IIS ya está dado de alta `php-cgi.exe` como aplicación FastCGI. Falta decirle que los ficheros `*.php` los atienda `FastCgiModule`: ¿qué sección tocas con `appcmd set config`?",
+      "options": [
+        "`system.webServer/fastCgi`",
+        "`system.webServer/handlers`",
+        "`system.webServer/defaultDocument`",
+        "`system.webServer/staticContent`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En IIS los «handlers» (manejadores) son la tabla que dice qué módulo atiende cada patrón de ficheros. Ahí añades que `*.php` lo gestiona `FastCgiModule` con su `scriptProcessor`, el programa PHP.",
+      "whyNot": {
+        "0": "Aquí solo se registra qué programa ejecutable usa FastCGI, no qué ficheros se le envían.",
+        "2": "Define los documentos por defecto, como `index.php`, cuando se pide un directorio.",
+        "3": "Gestiona los tipos MIME y la caché de ficheros estáticos; no asigna manejadores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t41",
+      "q": "Un sitio de IIS solo servirá PHP por FastCGI, así que su grupo de aplicaciones no debe cargar .NET. ¿Qué valor pones en la propiedad `managedRuntimeVersion`?",
+      "options": [
+        "`\"v4.0\"`",
+        "`\"No Managed Code\"`",
+        "`\"\"` (cadena vacía)",
+        "`\"Integrated\"`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un runtime administrado es el entorno de .NET. Al dejar `managedRuntimeVersion` vacío, el grupo no lo carga (es la opción «Sin código administrado» de la interfaz), ahorra memoria y es lo adecuado para PHP.",
+      "whyNot": {
+        "0": "Carga la versión 4 del runtime de .NET, justo lo que se quiere evitar.",
+        "1": "Es el texto que muestra la interfaz gráfica; en el valor de la propiedad se escribe una cadena vacía.",
+        "3": "Es un modo de canalización de peticiones de IIS, no una versión de runtime."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t42",
+      "q": "En Windows Server instalas el conector oficial de SQLite para WordPress y adaptas la plantilla `db.copy`. ¿Dónde la dejas, y con qué nombre, para que WordPress la use en lugar de MySQL?",
+      "options": [
+        "`wp-content/db.php`",
+        "`wp-content/plugins/db.php`",
+        "`wp-content/plugins/sqlite-database-integration/db.php`",
+        "`wp-content/load.php`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "WordPress permite sustituir su acceso a la base de datos con un fichero «drop-in» (pieza de reemplazo) llamado exactamente `wp-content/db.php`. Si existe, lo carga en lugar de usar MySQL, y el fichero apunta al conector SQLite.",
+      "whyNot": {
+        "1": "WordPress solo busca ese fichero directamente en `wp-content`, no dentro de la carpeta de plugins.",
+        "2": "Ahí vive el plugin, pero WordPress no carga desde esa carpeta su sustituto de base de datos.",
+        "3": "No es un nombre que WordPress reconozca para cambiar su capa de base de datos."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t43",
+      "q": "Tus sitios web de Rocky Linux comparten el pool `www` de PHP-FPM y se quedan sin procesos libres. ¿Qué fichero tocas para ampliar su número?",
+      "options": [
+        "`/etc/php.ini`",
+        "`/etc/php-fpm.conf`",
+        "`/etc/php-fpm.d/www.conf`",
+        "`/etc/httpd/conf.d/php.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cada pool de PHP-FPM (grupo de procesos que atiende peticiones) tiene su propio fichero en `/etc/php-fpm.d/`. El pool por defecto se llama `www` y su fichero define usuario, socket y cuántos procesos puede crear.",
+      "whyNot": {
+        "0": "Contiene los ajustes generales del intérprete PHP (memoria, errores), no los del pool de procesos.",
+        "1": "Es la configuración global de PHP-FPM; el pool `www` está en un fichero aparte que se incluye desde ahí.",
+        "3": "Es configuración de Apache sobre cómo pasar los `.php`, no de los procesos de PHP-FPM."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t44",
+      "q": "En Nginx quieres enviar a PHP-FPM el parámetro `SCRIPT_FILENAME` con la ruta del script. ¿Con qué directiva se define cada parámetro FastCGI?",
+      "options": [
+        "`fastcgi_pass`",
+        "`fastcgi_param`",
+        "`fastcgi_index`",
+        "`fastcgi_read_timeout`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada línea `fastcgi_param NOMBRE valor;` añade una variable a lo que Nginx manda a PHP-FPM. Así se pasan `SCRIPT_FILENAME`, la ruta del script, y otras como `QUERY_STRING`.",
+      "whyNot": {
+        "0": "Indica a qué socket o dirección se envía la petición, no define parámetros.",
+        "2": "Fija el fichero por defecto cuando la URI acaba en `/`.",
+        "3": "Limita cuánto espera Nginx la respuesta de PHP-FPM."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t45",
+      "q": "Nginx no sabe ejecutar PHP: cuando llega una petición a `index.php`, se la entrega a PHP-FPM. ¿Con qué protocolo hablan Nginx y PHP-FPM?",
+      "options": [
+        "HTTP",
+        "AJP",
+        "uWSGI",
+        "FastCGI"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "PHP-FPM (FastCGI Process Manager) solo atiende peticiones FastCGI, un protocolo pensado para pasar peticiones web a un programa externo. Ejecuta el script y devuelve el resultado a Nginx, que lo envía al navegador.",
+      "whyNot": {
+        "0": "Es el protocolo entre navegador y Nginx; PHP-FPM no atiende peticiones HTTP.",
+        "1": "Es el protocolo con el que un servidor web habla con servidores Java como Tomcat.",
+        "2": "Nginx lo soporta, pero está pensado para aplicaciones Python; PHP-FPM no lo habla."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t46",
+      "q": "Estás escribiendo un `location ~ \\.php$` de Nginx en Rocky Linux. ¿Qué directiva indica el destino (socket o IP:puerto) de PHP-FPM al que se envían los scripts?",
+      "options": [
+        "`fastcgi_pass`",
+        "`proxy_pass`",
+        "`SetHandler`",
+        "`try_files`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`fastcgi_pass` envía la petición por FastCGI al destino que le indiques: un socket Unix como `unix:/run/php-fpm/www.sock` o una dirección como `127.0.0.1:9000`.",
+      "whyNot": {
+        "1": "Reenvía por HTTP a otro servidor web; PHP-FPM espera FastCGI.",
+        "2": "Es una directiva de Apache; Nginx no la reconoce.",
+        "3": "Comprueba si existe un fichero antes de seguir; no elige a quién se envía la petición."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t47",
+      "q": "Un script que corre en el mismo servidor Rocky Linux quiere hablar con MariaDB sin pasar por TCP ni por el puerto 3306. ¿Qué ruta es el socket Unix por defecto?",
+      "options": [
+        "`/run/mysqld/mysqld.sock`",
+        "`/var/lib/mysql/mysql.sock`",
+        "`/run/mariadb/mariadb.pid`",
+        "`/var/log/mariadb/mariadb.log`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un socket Unix es un fichero que permite a dos programas de la misma máquina comunicarse sin red. En Rocky, MariaDB lo crea en `/var/lib/mysql/mysql.sock`, y se fija con `socket` en la sección `[mysqld]`.",
+      "whyNot": {
+        "0": "Es la ruta habitual en Debian y Ubuntu, no en Rocky Linux.",
+        "2": "Guarda el número de proceso del servidor; no es un punto de conexión.",
+        "3": "Es el registro de arranque y errores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t48",
+      "q": "Miras `systemctl status mariadb` en Rocky Linux y aparecen varias órdenes de `/usr/libexec`. ¿Cuál es el demonio que guarda las bases y atiende las consultas?",
+      "options": [
+        "`/usr/libexec/mariadb-prepare-db-dir`",
+        "`/usr/libexec/mariadb-check-upgrade`",
+        "`/usr/libexec/mariadb-check-socket`",
+        "`/usr/libexec/mariadbd`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un demonio es un programa que queda ejecutándose en segundo plano. `mariadbd` es el servidor propiamente dicho; los otros tres son scripts de apoyo que `systemd` lanza una sola vez antes de arrancarlo.",
+      "whyNot": {
+        "0": "Es un script que prepara el directorio de datos antes de arrancar.",
+        "1": "Revisa si hace falta actualizar las bases tras una nueva versión.",
+        "2": "Comprueba que el socket no esté en uso antes del arranque."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t49",
+      "q": "SELinux está en Enforcing y has movido los datos de MariaDB a un disco nuevo montado en `/var/lib/mysql`; el servicio no arranca por falta de la etiqueta adecuada. ¿Qué tipo registras con `semanage fcontext -a -t` antes de pasar `restorecon`?",
+      "options": [
+        "`mysqld_db_t`",
+        "`mysqld_log_t`",
+        "`mysqld_var_run_t`",
+        "`httpd_sys_rw_content_t`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "SELinux solo deja a un proceso tocar ficheros con la etiqueta adecuada. `mysqld_db_t` es la de los ficheros de bases de datos de MariaDB: `semanage fcontext` la registra como regla y `restorecon` la aplica a lo que ya existe.",
+      "whyNot": {
+        "1": "Es la etiqueta de los ficheros de registro del motor, no de sus datos.",
+        "2": "Etiqueta el socket y el fichero PID del servidor, no las bases.",
+        "3": "Es contenido web escribible, y `mysqld` no tiene permiso para usarlo como datos."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t50",
+      "q": "En el cliente de MariaDB hay varias bases y quieres que el próximo `CREATE TABLE` sin nombre de base se cree en `tienda`. ¿Qué sentencia ejecutas antes?",
+      "options": [
+        "`SHOW DATABASES;`",
+        "`SELECT DATABASE();`",
+        "`USE tienda;`",
+        "`CREATE DATABASE tienda;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`USE` fija la base de datos por defecto de la sesión. A partir de ahí, las sentencias que no llevan prefijo (`tienda.tabla`) se aplican a esa base.",
+      "whyNot": {
+        "0": "Solo lista las bases disponibles, no elige ninguna.",
+        "1": "Muestra cuál es la base activa en este momento, sin cambiarla.",
+        "3": "Crea la base, pero no la deja seleccionada para tu sesión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t51",
+      "q": "Una tabla de contactos en MariaDB tiene `id` como clave primaria. La aplicación solo inserta nombre, empresa y correo, y quieres que `id` se numere solo y que la fecha de alta se rellene con el momento del `INSERT`. ¿Qué columnas defines?",
+      "options": [
+        "`id` con `AUTO_INCREMENT` y `fecha` con `DEFAULT CURRENT_TIMESTAMP`",
+        "`id` con `NOT NULL` y `fecha` con `DEFAULT CURRENT_TIMESTAMP`",
+        "`id` con `AUTO_INCREMENT` y `fecha` con `DEFAULT NULL`",
+        "`id` con `NOT NULL` y `fecha` con `DEFAULT NULL`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`AUTO_INCREMENT` hace que MariaDB asigne el siguiente número libre cuando no das el `id`. `DEFAULT CURRENT_TIMESTAMP` rellena la columna con la fecha y hora actuales cuando el `INSERT` no la incluye.",
+      "whyNot": {
+        "1": "`NOT NULL` solo impide valores vacíos: nadie genera el número de `id` y el `INSERT` sin él fallaría.",
+        "2": "El `id` sí se numera solo, pero la fecha omitida quedaría en `NULL`.",
+        "3": "Ni se numera el `id` ni se rellena la fecha al insertar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t52",
+      "q": "Un script PHP lanza un `SELECT` que tarda unos milisegundos y quieres comprobar en un registro de MariaDB que la consulta llegó al servidor. ¿Qué registro necesitas tener activado?",
+      "options": [
+        "El registro de consultas lentas (`slow_query_log`)",
+        "El registro general de consultas (`general_log`)",
+        "El registro de errores (`log_error`)",
+        "El registro binario (`log_bin`)"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El registro general escribe cada sentencia que recibe el servidor, sea rápida o lenta, y por eso sirve para comprobar qué llega desde PHP. Genera mucho volumen, así que conviene usarlo solo mientras pruebas.",
+      "whyNot": {
+        "0": "Solo anota las que superan un tiempo umbral; una consulta rápida no aparecería.",
+        "2": "Recoge fallos y mensajes de arranque del servidor, no las consultas normales.",
+        "3": "Anota los cambios de datos para replicar o restaurar; los `SELECT` no se guardan."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t53",
+      "q": "Con el registro de consultas lentas de MariaDB ya activo, quieres que solo anote las que tarden más de 2 segundos. ¿Qué variable ajustas?",
+      "options": [
+        "`slow_query_log`",
+        "`slow_query_log_file`",
+        "`long_query_time`",
+        "`general_log_file`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`long_query_time` es el tiempo en segundos a partir del cual una consulta se considera lenta y entra en el registro. Con `long_query_time = 2` se anotan las que superan esos 2 segundos.",
+      "whyNot": {
+        "0": "Enciende o apaga el registro, pero no fija el umbral de tiempo.",
+        "1": "Indica en qué fichero se escribe ese registro.",
+        "3": "Es el destino del registro general, otro registro distinto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t54",
+      "q": "Tras reiniciar MariaDB quieres confirmar si el registro general y el de consultas lentas están realmente encendidos. ¿Qué consulta lo muestra?",
+      "options": [
+        "`SHOW VARIABLES WHERE Variable_name IN ('general_log', 'slow_query_log');`",
+        "`SHOW STATUS WHERE Variable_name IN ('general_log', 'slow_query_log');`",
+        "`SHOW VARIABLES WHERE Variable_name IN ('general_log_file', 'slow_query_log_file');`",
+        "`SHOW PROCESSLIST;`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`SHOW VARIABLES` muestra los valores que el servidor está usando. `general_log` y `slow_query_log` valen `ON` u `OFF` según estén encendidos, y así los contrastas con lo que pusiste en el fichero de configuración.",
+      "whyNot": {
+        "1": "`SHOW STATUS` da contadores de actividad del servidor, no los ajustes de configuración.",
+        "2": "Devuelve los ficheros de destino, que tienen valor aunque el registro esté apagado.",
+        "3": "Lista las conexiones y consultas que se están ejecutando ahora, no la configuración de registros."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t55",
+      "q": "Abres `phpinfo.php` en un servidor Rocky Linux con Apache y PHP-FPM. ¿Qué campo de la tabla superior indica de qué forma ejecuta el servidor web el código PHP?",
+      "options": [
+        "`Loaded Configuration File`",
+        "`Server API`",
+        "`Thread Safety`",
+        "`PHP API`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Server API` (SAPI) es la interfaz por la que el servidor web invoca a PHP. Con Apache y PHP-FPM aparece `FPM/FastCGI`; con `mod_php` pondría `Apache 2.0 Handler`.",
+      "whyNot": {
+        "0": "Dice qué `php.ini` está leyendo PHP, por ejemplo `/etc/php.ini`.",
+        "2": "Indica si PHP se compiló con soporte de hilos; no cómo lo llama el servidor web.",
+        "3": "Es el número de versión de la interfaz de extensiones, no el modo de ejecución."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t56",
+      "q": "Tu script PHP crea `$conexion = new mysqli(...)` y quieres parar con `die()` si MariaDB no acepta la conexión, antes de lanzar ninguna consulta. ¿Qué compruebas?",
+      "options": [
+        "`$conexion->close()`",
+        "`$resultado->num_rows`",
+        "`$conexion->connect_error`",
+        "`$resultado->fetch_assoc()`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`connect_error` guarda el texto del error si la conexión falló, y está vacío si fue bien. Por eso se usa en un `if` justo después de conectar para cortar con un mensaje claro.",
+      "whyNot": {
+        "0": "Cierra una conexión abierta; no dice si se pudo abrir.",
+        "1": "Cuenta las filas de un resultado, y todavía no hay consulta.",
+        "3": "Lee una fila de un resultado ya obtenido; antes de consultar no hay nada que leer."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t57",
+      "q": "Recorres con un `while` el resultado de un `SELECT` en mysqli y la plantilla usa `$fila['email']`. ¿Qué método te da, en cada vuelta, la siguiente fila con las columnas como claves?",
+      "options": [
+        "`$resultado->fetch_assoc()`",
+        "`$resultado->fetch_row()`",
+        "`$resultado->fetch_object()`",
+        "`$resultado->fetch_all()`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`fetch_assoc()` devuelve un array asociativo, es decir, uno cuyas claves son los nombres de las columnas, y avanza a la fila siguiente en cada llamada. Cuando ya no quedan filas devuelve `null` y el `while` termina.",
+      "whyNot": {
+        "1": "Devuelve la fila con índices numéricos (`$fila[0]`), no con nombres de columna.",
+        "2": "Devuelve un objeto (`$fila->email`), no un array asociativo.",
+        "3": "Entrega todas las filas de golpe, con índices numéricos por defecto, y no una por vuelta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t58",
+      "q": "En Rocky Linux los scripts PHP los ejecuta PHP-FPM con el usuario `apache`. ¿Qué propietario y permisos les das para que `apache` pueda leerlos y escribirlos, mientras el grupo y el resto solo los lean?",
+      "options": [
+        "`apache:apache` con `664`",
+        "`mysql:mysql` con `644`",
+        "`root:root` con `600`",
+        "`apache:apache` con `644`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los permisos `644` equivalen a lectura y escritura para el propietario y solo lectura para grupo y resto. PHP no necesita el bit de ejecución, porque el intérprete lee el script, no lo ejecuta como programa.",
+      "whyNot": {
+        "0": "Con `664` el grupo también podría escribir.",
+        "1": "`mysql` es la cuenta del servidor de bases de datos, no la del proceso web.",
+        "2": "Solo `root` podría leerlos, y el proceso web (`apache`) no tendría acceso."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t59",
+      "q": "Tienes una página PHP que consulta una tabla de MariaDB. ¿Qué ves en el navegador que demuestre que PHP conectó y que el `SELECT` devolvió datos?",
+      "options": [
+        "Una tabla HTML con las filas guardadas en la base",
+        "La página de `phpinfo()` con el módulo `mysqli` cargado",
+        "Un mensaje de «conexión correcta» sin ninguna fila",
+        "La versión de PHP y los ajustes de PHP-FPM"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Ver las filas esperadas en pantalla confirma toda la cadena a la vez: PHP conectó, la cuenta tenía permiso, el `SELECT` se ejecutó y el resultado se convirtió en HTML.",
+      "whyNot": {
+        "1": "Prueba que PHP tiene el módulo, pero no que se haya consultado nada.",
+        "2": "Conectar no garantiza que la cuenta pueda leer los registros de la tabla.",
+        "3": "Describen el entorno de ejecución y no tocan la base de datos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t60",
+      "q": "En FreeBSD instalas PostgreSQL 18 con `pkg` y quieres también extensiones como `pg_trgm`. ¿Qué paquete añades junto al servidor?",
+      "options": [
+        "`postgresql18-client`",
+        "`postgresql18-docs`",
+        "`php85-pgsql`",
+        "`postgresql18-contrib`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El paquete `contrib` reúne las extensiones oficiales opcionales de PostgreSQL. Después hay que activar cada una dentro de la base que la necesite con `CREATE EXTENSION pg_trgm;`.",
+      "whyNot": {
+        "0": "Trae las herramientas para conectarse (`psql`), pero no las extensiones.",
+        "1": "Instala la documentación, no ficheros de extensiones.",
+        "2": "Es el módulo para que PHP hable con PostgreSQL, no extensiones del servidor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t61",
+      "q": "En FreeBSD acabas de instalar PostgreSQL, has habilitado el servicio en `rc.conf` y el directorio de datos está vacío. ¿Qué ejecutas antes del primer arranque para crear el clúster?",
+      "options": [
+        "`service postgresql start`",
+        "`service postgresql initdb`",
+        "`sysrc postgresql_enable=YES`",
+        "`createdb prueba`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`initdb` crea el clúster: el directorio de datos con las bases iniciales y los ficheros de configuración (`postgresql.conf`, `pg_hba.conf`). Se hace una sola vez, antes del primer `start`.",
+      "whyNot": {
+        "0": "Intenta arrancar el servidor, pero sin clúster inicializado no hay datos que servir.",
+        "2": "Solo marca el servicio para arrancar con el sistema, y eso ya está hecho.",
+        "3": "Crea una base dentro de un servidor en marcha, que aún no existe."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t62",
+      "q": "PostgreSQL en FreeBSD ya escucha por red, pero hay que decidir qué método de autenticación (`trust`, `scram-sha-256`…) usa cada usuario según la base y la IP de origen. ¿En qué fichero del clúster se define?",
+      "options": [
+        "`pg_hba.conf`",
+        "`postgresql.conf`",
+        "`pg_ident.conf`",
+        "`/etc/rc.conf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "HBA significa «host-based authentication»: `pg_hba.conf` es una lista de reglas que se leen de arriba abajo, cada una con tipo de conexión, base, usuario, dirección y método. Se aplica la primera que encaja.",
+      "whyNot": {
+        "1": "Controla parámetros del servidor como la escucha y los registros, no quién entra ni cómo.",
+        "2": "Sirve para traducir nombres de usuario del sistema a roles de PostgreSQL.",
+        "3": "Configura el arranque de servicios de FreeBSD, no la autenticación de PostgreSQL."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t63",
+      "q": "En `pg_hba.conf`, ¿qué regla obliga a cualquier usuario a autenticarse con contraseña SCRAM cuando se conecta por TCP a `127.0.0.1`?",
+      "options": [
+        "`host all all 127.0.0.1/32 trust`",
+        "`host all all ::1/128 scram-sha-256`",
+        "`host all all 127.0.0.1/32 scram-sha-256`",
+        "`local all all scram-sha-256`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`host` selecciona conexiones TCP, los dos `all` abarcan cualquier base y usuario, `127.0.0.1/32` limita la regla a esa única dirección y `scram-sha-256` exige verificar la contraseña con ese método.",
+      "whyNot": {
+        "0": "`trust` deja entrar sin comprobar la contraseña.",
+        "1": "`::1` es el bucle local de IPv6, no la dirección `127.0.0.1` de IPv4.",
+        "3": "`local` se aplica a conexiones por socket Unix, no a TCP."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t64",
+      "q": "En el `pg_hba.conf` de un PostgreSQL de FreeBSD aparece `local all all trust`, sin campo de dirección entre el usuario y el método. ¿Por qué no lo lleva?",
+      "options": [
+        "Porque `local` equivale a `127.0.0.1/32` por TCP",
+        "Porque `local` se refiere a conexiones por socket Unix, sin IP",
+        "Porque el segundo `all` ya incluye todas las redes",
+        "Porque `trust` siempre ignora la dirección"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un socket Unix es un fichero local, no una conexión de red, así que no hay IP que comparar. Por eso las reglas `local` tienen un campo menos que las `host`.",
+      "whyNot": {
+        "0": "Las conexiones TCP al bucle local se gestionan con reglas `host`, no `local`.",
+        "2": "Ese campo es el del usuario, no el de la red.",
+        "3": "Una regla `host` con `trust` sí necesita limitar de qué direcciones se acepta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t65",
+      "q": "Ya has autorizado tu subred en `pg_hba.conf`, pero desde otra máquina no conectas porque PostgreSQL solo escucha en el bucle local. ¿Qué línea de `postgresql.conf` lo arregla?",
+      "options": [
+        "`listen_addresses = '*'`",
+        "`listen_addresses = 'localhost'`",
+        "`listen_addresses = '::1'`",
+        "`port = 5432`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`listen_addresses` indica en qué direcciones de red acepta conexiones el servidor; `'*'` significa en todas. Hace falta reiniciar PostgreSQL, y cada cliente sigue necesitando una regla en `pg_hba.conf`.",
+      "whyNot": {
+        "1": "Mantiene la escucha limitada al propio equipo.",
+        "2": "Escucha solo en la dirección de bucle local IPv6, así que sigue sin aceptar conexiones de otras máquinas.",
+        "3": "Es el puerto de escucha, no las interfaces en las que se escucha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t66",
+      "q": "Quieres que PostgreSQL anote en su registro todas las sentencias, incluidos los `SELECT` normales, además de los cambios de datos y de estructura. ¿Qué valor das a `log_statement`?",
+      "options": [
+        "`mod`",
+        "`ddl`",
+        "`none`",
+        "`all`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`log_statement` admite `none`, `ddl`, `mod` y `all`, de menos a más detalle. Con `all` se registran todas las sentencias que llegan al servidor, lecturas incluidas.",
+      "whyNot": {
+        "0": "Registra los cambios de datos (`INSERT`, `UPDATE`, `DELETE`) y de estructura, pero no los `SELECT`.",
+        "1": "Solo registra sentencias que definen estructuras, como `CREATE` o `ALTER`.",
+        "2": "Desactiva el registro de sentencias."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t67",
+      "q": "En PostgreSQL ya has fijado `log_directory` y `log_filename`, pero no se crea ningún fichero con los mensajes que salen por `stderr`. ¿Qué parámetro activas?",
+      "options": [
+        "`log_destination`",
+        "`logging_collector`",
+        "`log_min_messages`",
+        "`log_connections`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`logging_collector` arranca un proceso auxiliar que captura lo que el servidor escribe por `stderr` y lo guarda en ficheros según `log_directory` y `log_filename`. Cambiarlo exige reiniciar el servidor.",
+      "whyNot": {
+        "0": "Elige el formato o canal de salida (`stderr`, `csvlog`…), pero no activa el proceso que escribe ficheros.",
+        "2": "Filtra por nivel de gravedad qué mensajes se registran.",
+        "3": "Registra cada conexión de un cliente, pero no recoge `stderr`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t68",
+      "q": "Lanzas un script SQL con `psql` y quieres que se pare en el primer error en vez de seguir ejecutando el resto. ¿Qué variable pasas con `-v`?",
+      "options": [
+        "`-v ON_ERROR_STOP=0`",
+        "`-v ON_ERROR_ROLLBACK=on`",
+        "`-v ON_ERROR_STOP=1`",
+        "`-v AUTOCOMMIT=off`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con `ON_ERROR_STOP=1`, `psql` termina el procesamiento al primer error SQL y devuelve un código de salida distinto de cero, lo que permite detectar el fallo desde otro script.",
+      "whyNot": {
+        "0": "Es el valor por defecto: `psql` ignora el fallo y sigue con las demás sentencias.",
+        "1": "Hace que un error dentro de una transacción solo deshaga esa sentencia y el script continúe.",
+        "3": "Cambia cuándo se confirman las transacciones, no qué ocurre al fallar una sentencia."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t69",
+      "q": "Necesitas una base PostgreSQL nueva cuya codificación y `LC_COLLATE` no coinciden con los de la plantilla por defecto. ¿Qué cláusula de `CREATE DATABASE` te hace partir de una copia intacta?",
+      "options": [
+        "`TEMPLATE template1`",
+        "`OWNER template0`",
+        "`ENCODING template0`",
+        "`TEMPLATE template0`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`template0` es una copia intacta que nunca se modifica, por eso admite otra codificación o configuración regional. `template1` es la que se copia por defecto y puede traer cambios locales incompatibles.",
+      "whyNot": {
+        "0": "Es la plantilla habitual, que puede haber sido modificada y chocar con otra codificación.",
+        "1": "`OWNER` espera el nombre de un rol propietario, no una plantilla.",
+        "2": "`ENCODING` espera un nombre de codificación, como `UTF8`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t70",
+      "q": "Estás en `psql` como administrador, conectado a la base correcta, y quieres que las tablas que crees a continuación pertenezcan al rol `app_rol`, sin desconectarte. ¿Qué ejecutas antes de los `CREATE TABLE`?",
+      "options": [
+        "`SET ROLE app_rol;`",
+        "`SET search_path TO app_rol;`",
+        "`ALTER DATABASE app OWNER TO app_rol;`",
+        "`GRANT CONNECT ON DATABASE app TO app_rol;`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`SET ROLE` cambia el rol efectivo de la sesión actual: lo que crees a partir de ahí queda a nombre de `app_rol`. Con `RESET ROLE` vuelves a tu identidad original.",
+      "whyNot": {
+        "1": "Cambia en qué esquema se buscan o crean los objetos, no quién es el propietario.",
+        "2": "Cambia el dueño de la base, pero cada tabla seguiría siendo del rol que la crea.",
+        "3": "Solo le permite conectarse a la base, sin cambiar tu identidad en la sesión."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t71",
+      "q": "Tu script PHP abre `new PDO('pgsql:...')` contra PostgreSQL en FreeBSD y falla porque falta el controlador. ¿Qué módulo debe aparecer en `phpinfo()` para que funcione?",
+      "options": [
+        "`pgsql`",
+        "`pdo_mysql`",
+        "`pdo_pgsql`",
+        "`mysqli`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "PDO es una capa común de acceso a bases de datos y necesita un controlador por cada motor. Para PostgreSQL ese controlador es `pdo_pgsql`, que se instala aparte como paquete de PHP.",
+      "whyNot": {
+        "0": "Es la API propia de PostgreSQL (`pg_connect`), distinta del controlador que usa PDO.",
+        "1": "Es el controlador de PDO para MySQL y MariaDB.",
+        "3": "Es la extensión para MySQL y MariaDB, no para PostgreSQL."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t72",
+      "q": "En el DSN de PDO para PostgreSQL ya tienes `pgsql:host=127.0.0.1;port=5432;`. ¿Cómo indicas la base de datos a la que conectar?",
+      "options": [
+        "`database=tienda`",
+        "`dbname=tienda`",
+        "`schema=tienda`",
+        "`db=tienda`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El DSN es la cadena de conexión de PDO y cada controlador define sus parámetros. En PostgreSQL la base se indica con `dbname`, así que sería `pgsql:host=127.0.0.1;port=5432;dbname=tienda`.",
+      "whyNot": {
+        "0": "Es un nombre intuitivo, pero el DSN de `pdo_pgsql` no lo reconoce.",
+        "2": "Un esquema está dentro de una base, no sustituye a su nombre.",
+        "3": "Abreviatura que `pdo_pgsql` no admite en el DSN."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t73",
+      "q": "Quieres que un error al ejecutar una consulta con PDO salte como excepción y lo recoja tu bloque `catch (PDOException $e)`. ¿Qué valor pones en `PDO::ATTR_ERRMODE`?",
+      "options": [
+        "`PDO::ERRMODE_EXCEPTION`",
+        "`PDO::ERRMODE_SILENT`",
+        "`PDO::ERRMODE_WARNING`",
+        "`PDO::FETCH_ASSOC`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `ERRMODE_EXCEPTION`, PDO lanza una `PDOException` ante cualquier error SQL y puedes tratarlo en un `try/catch`. Por defecto, en versiones antiguas de PHP, el modo era silencioso.",
+      "whyNot": {
+        "1": "No avisa de nada: tendrías que comprobar los errores a mano.",
+        "2": "Muestra una advertencia de PHP en lugar de lanzar excepción.",
+        "3": "Define cómo se devuelven las filas, no cómo se tratan los errores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t74",
+      "q": "Vas a conectar PHP con IIS en Windows Server mediante FastCGI, que lanza varios procesos PHP independientes. ¿Qué compilación x64 de PHP descargas y qué ejecutable registras en el módulo FastCGI?",
+      "options": [
+        "TS y `php.exe`",
+        "TS y `php-cgi.exe`",
+        "NTS y `php-cgi.exe`",
+        "NTS y `php.exe`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NTS (Non Thread Safe) es la compilación sin los bloqueos para varios hilos, que sobran cuando cada petición va en su propio proceso, como en FastCGI. `php-cgi.exe` es el ejecutable que habla CGI/FastCGI con IIS.",
+      "whyNot": {
+        "0": "TS (Thread Safe) añade bloqueos para varios hilos que aquí no hacen falta, y `php.exe` es el ejecutable de consola, que no habla FastCGI.",
+        "1": "`php-cgi.exe` sí es el ejecutable correcto, pero TS está pensada para servidores que ejecutan PHP en varios hilos de un mismo proceso, no para FastCGI.",
+        "3": "NTS es la compilación adecuada, pero `php.exe` es la versión de consola (sirve para `php -m`, por ejemplo) y no implementa FastCGI."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t75",
+      "q": "Configuras PHP bajo IIS con FastCGI en Windows Server. En `php.ini` quieres que PHP no exija pasar por la redirección CGI y que actúe con la identidad del usuario que hace la petición. ¿Qué valores pones?",
+      "options": [
+        "`cgi.force_redirect=1` y `fastcgi.impersonate=1`",
+        "`cgi.force_redirect=0` y `fastcgi.impersonate=1`",
+        "`cgi.force_redirect=0` y `fastcgi.impersonate=0`",
+        "`cgi.force_redirect=1` y `fastcgi.impersonate=0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`cgi.force_redirect=0` apaga la comprobación de que la petición llegó por una redirección del servidor web, que IIS no hace. `fastcgi.impersonate=1` hace que PHP se ejecute con la identidad (el usuario de Windows) del cliente autenticado.",
+      "whyNot": {
+        "0": "Con `cgi.force_redirect=1` PHP sigue exigiendo la redirección CGI, algo que IIS no aporta; la suplantación está bien activada, pero el otro ajuste no.",
+        "2": "Apaga la exigencia de redirección, pero con `fastcgi.impersonate=0` PHP no adopta la identidad del cliente, que es lo que se pedía.",
+        "3": "Mantiene la comprobación de redirección activa y además deja desactivada la suplantación; falla en los dos ajustes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t76",
+      "q": "En un Windows Server ya tienes instalados los binarios de Oracle Database. Quieres crear, sin interfaz gráfica, la base de datos contenedora (CDB) con su PDB inicial. ¿Qué herramienta ejecutas?",
+      "options": [
+        "`netca.bat`",
+        "`dbca.bat`",
+        "`lsnrctl.exe`",
+        "`impdp.exe`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dbca` (Database Configuration Assistant) es el asistente que crea bases de datos Oracle. Con la opción `-silent -createDatabase` lo hace sin ventanas, indicando la CDB, sus PDB y dónde guardar los datos.",
+      "whyNot": {
+        "0": "`netca` (Net Configuration Assistant) configura la parte de red, como el Listener y los alias de conexión; no crea bases de datos.",
+        "2": "`lsnrctl` arranca, para y consulta el Listener, el proceso que recibe las conexiones; no crea la base de datos.",
+        "3": "`impdp` (Data Pump Import) carga datos exportados dentro de una base de datos que ya existe."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t77",
+      "q": "En SQL*Plus, conectado a la raíz de la CDB, has creado una PDB que está montada pero no abierta. Quieres que se abra sola en cada reinicio de la instancia. ¿Qué dos sentencias ejecutas, en orden, escribiendo delante `ALTER PLUGGABLE DATABASE <pdb>`?",
+      "options": [
+        "`DISCARD STATE` y después `OPEN`",
+        "`OPEN` y después `DISCARD STATE`",
+        "`OPEN` y después `SAVE STATE`",
+        "`SAVE STATE` y después `OPEN`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`SAVE STATE` memoriza el estado en el que está la PDB en ese momento, así que primero hay que abrirla con `OPEN`. Después, en cada arranque, la instancia la deja abierta sin que tengas que hacer nada.",
+      "whyNot": {
+        "0": "`DISCARD STATE` borra el estado guardado, justo lo contrario de lo que se pide, y abrir después solo vale para la sesión actual.",
+        "1": "Abre la PDB, pero `DISCARD STATE` elimina la persistencia del estado, así que tras reiniciar volvería a quedar montada.",
+        "3": "Si guardas el estado antes de abrir, lo que se memoriza es que la PDB está montada, no abierta; el `OPEN` posterior solo cuenta para esta ejecución."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t78",
+      "q": "Estás en SQL*Plus conectado a la raíz de la CDB y tu PDB ya está abierta. Antes de crear el usuario local de tu aplicación dentro de ella, ¿qué sentencia pasa tu sesión a esa PDB?",
+      "options": [
+        "`ALTER PLUGGABLE DATABASE <pdb> OPEN READ WRITE`",
+        "`ALTER SESSION SET CONTAINER = <pdb>`",
+        "`ALTER SESSION SET CURRENT_SCHEMA = <esquema>`",
+        "`ALTER SYSTEM SET db_create_file_dest='<ruta>'`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ALTER SESSION SET CONTAINER` cambia el contenedor en el que se ejecutan las sentencias de tu sesión: de la raíz (CDB) a la PDB indicada. A partir de ahí, `CREATE USER` crea un usuario local de esa PDB.",
+      "whyNot": {
+        "0": "`OPEN READ WRITE` abre la PDB en modo lectura y escritura, pero no cambia el contenedor en el que trabaja tu sesión.",
+        "2": "`CURRENT_SCHEMA` solo cambia el esquema por defecto dentro del contenedor en el que ya estás; no cambia de contenedor.",
+        "3": "`db_create_file_dest` fija la carpeta donde se crearán los ficheros de datos; no tiene que ver con el contenedor de la sesión."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t79",
+      "q": "Sabes que el puerto TCP 1521 de un Windows Server está en escucha, pero no si el Listener de Oracle tiene registrado el servicio de tu PDB. ¿Qué orden lo comprueba?",
+      "options": [
+        "`Get-NetTCPConnection -LocalPort 1521`",
+        "`Get-Service Oracle*`",
+        "`lsnrctl status`",
+        "`netstat -ano`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`lsnrctl status` pregunta al propio Listener (el proceso de Oracle que recibe las conexiones). Muestra en qué direcciones escucha y la lista de servicios que tiene registrados, entre ellos el de la PDB si ya se ha anunciado.",
+      "whyNot": {
+        "0": "Confirma que el puerto 1521 está en escucha, algo que ya sabes, pero no dice qué servicios de Oracle están registrados.",
+        "1": "Lista los servicios de Windows y si están iniciados, no los servicios de base de datos que el Listener tiene anunciados.",
+        "3": "Muestra los sockets abiertos y el proceso que los tiene, pero no sabe nada de los servicios registrados en el Listener."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t80",
+      "q": "En IIS, PHP no encuentra `oci.dll` aunque has activado las extensiones OCI en `php.ini`. ¿Qué carpeta de Oracle añades al `Path` del sistema y qué permiso das al grupo `IIS_IUSRS` sobre ella?",
+      "options": [
+        "`<ORACLE_HOME>\\network\\admin`, solo lectura",
+        "`<ORACLE_HOME>\\network\\admin`, lectura y ejecución",
+        "`<ORACLE_HOME>\\bin`, solo lectura",
+        "`<ORACLE_HOME>\\bin`, lectura y ejecución"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`oci.dll` es la biblioteca cliente de Oracle y vive en la carpeta `bin`; en el `Path` Windows la encuentra. Para cargar una DLL hace falta poder leerla y ejecutarla, por eso `IIS_IUSRS` necesita lectura y ejecución. Después se reinicia IIS con `iisreset`.",
+      "whyNot": {
+        "0": "`network\\admin` guarda ficheros de configuración de red (`tnsnames.ora`, `sqlnet.ora`), no la biblioteca; y solo lectura tampoco basta para cargar una DLL.",
+        "1": "El permiso es correcto, pero `network\\admin` solo contiene ficheros de configuración de red, no `oci.dll`.",
+        "2": "La carpeta es la correcta, pero con solo lectura el proceso de IIS no puede ejecutar (cargar) la DLL."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p3a-t81",
+      "q": "Con la extensión OCI8 de PHP en Windows Server quieres llamar a `oci_connect` usando la sintaxis Easy Connect para llegar al servicio de tu PDB por el puerto por defecto del Listener. ¿Qué cadena de conexión usas?",
+      "options": [
+        "`<host>:1521/<servicio_PDB>`",
+        "`<host>:1521:<servicio_PDB>`",
+        "`<host>:3306/<servicio_PDB>`",
+        "`<host>:1521/<servicio_CDB>`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Easy Connect tiene la forma `host:puerto/servicio`. El Listener de Oracle escucha por defecto en el 1521, y cada PDB publica su propio servicio, distinto del de la CDB, así que hay que poner el de la PDB.",
+      "whyNot": {
+        "1": "Easy Connect separa el servicio con una barra `/`, no con dos puntos; esa forma de `host:puerto:nombre` es la antigua con SID.",
+        "2": "El 3306 es el puerto de MariaDB y MySQL, no el del Listener de Oracle.",
+        "3": "El puerto es el correcto, pero el servicio de la CDB lleva a la base contenedora (la raíz), no a tu PDB."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t82",
+      "q": "¿Qué es MariaDB y cómo se integra con un Servidor Web?",
+      "options": [
+        "Un gestor de bases de datos relacional, derivado de MySQL, que PHP consulta para guardar y leer datos",
+        "Un módulo de Apache que guarda en caché las páginas que genera PHP para no volver a ejecutar el script",
+        "Un gestor de procesos que ejecuta los scripts PHP que Apache le entrega mediante FastCGI",
+        "Una base de datos de documentos que el navegador consulta directamente por HTTP, sin pasar por el servidor"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "MariaDB es un sistema gestor de bases de datos relacional (SQL), nacido como fork de MySQL. En una pila LAMP el servidor web no guarda los datos: el script PHP se conecta a MariaDB, lanza las consultas y convierte el resultado en HTML.",
+      "whyNot": {
+        "1": "MariaDB no es ningún módulo de Apache ni una caché de páginas; es un servidor de bases de datos independiente.",
+        "2": "Eso describe PHP-FPM, que ejecuta los scripts PHP que le pasa el servidor web. MariaDB solo guarda los datos que esos scripts consultan.",
+        "3": "MariaDB es relacional, no de documentos, y el navegador nunca habla con ella: la consulta la hace el script PHP en el servidor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t83",
+      "q": "En una arquitectura LAMP, ¿dónde se guardan los datos dinámicos de la aplicación web, como entradas, usuarios o registros de una tabla?",
+      "options": [
+        "En la memoria de los procesos PHP-FPM, que se conserva entre una petición y otra",
+        "En la base de datos, a la que el servidor web delega la persistencia mediante PHP",
+        "En ficheros HTML que PHP vuelve a generar dentro del `DocumentRoot`",
+        "En la caché de Apache, que la vuelca a disco cuando se reinicia el servicio"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En LAMP el servidor web no almacena los datos dinámicos: la persistencia la hace el motor de base de datos (MariaDB). Cada petición, el script PHP lee o escribe en la base y devuelve el resultado como HTML.",
+      "whyNot": {
+        "0": "Los procesos de PHP-FPM solo ejecutan el script de cada petición; no mantienen los datos de la aplicación, que se leen de la base cada vez.",
+        "2": "Regenerar ficheros HTML estáticos sería otra forma de trabajar; en LAMP los datos viven en la base y el HTML se construye en cada consulta.",
+        "3": "Apache sirve lo que genera PHP, pero no es un almacén de datos de la aplicación y su caché no se usa para guardarlos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t84",
+      "q": "En la pila LAMP de Rocky Linux, ¿qué responsabilidad corresponde a MariaDB cuando una aplicación web actualiza su catálogo?",
+      "options": [
+        "Elegir el sitio virtual según la cabecera `Host`",
+        "Generar la página HTML con los productos",
+        "Mantener la integridad de las transacciones",
+        "Gestionar los procesos que ejecutan PHP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "MariaDB es el gestor de la base de datos: guarda los datos con motores como InnoDB y garantiza que una actualización se aplique entera o no se aplique (integridad transaccional), aunque haya varios usuarios a la vez.",
+      "whyNot": {
+        "0": "Elegir el sitio virtual por la cabecera `Host` es trabajo de Apache, que es quien recibe la petición HTTP.",
+        "1": "El HTML lo construye el script PHP con los datos que le devuelve MariaDB; la base solo entrega filas.",
+        "3": "Los procesos que ejecutan PHP los administra PHP-FPM, otro componente de la pila."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t85",
+      "q": "En Rocky Linux, Apache recibe GET /phpdb.php. ¿Qué componente abre la conexión con MariaDB y envía el SELECT?",
+      "options": [
+        "El módulo de Apache que reenvía por FastCGI",
+        "El navegador que pidió la página",
+        "El motor de almacenamiento InnoDB",
+        "El script PHP que ejecuta PHP-FPM"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Apache solo entrega el `.php` a PHP-FPM. Es el propio script, con `mysqli` o PDO, quien se autentica ante MariaDB, lanza el `SELECT` y convierte las filas en HTML para devolvérselo al navegador.",
+      "whyNot": {
+        "0": "Ese módulo solo pasa la petición al gestor de PHP por FastCGI; no sabe hablar con MariaDB ni escribe consultas SQL.",
+        "1": "El navegador solo envía peticiones HTTP al servidor web; nunca se conecta a la base de datos.",
+        "2": "InnoDB es el motor que guarda los datos dentro de MariaDB y responde a la consulta, pero no es quien la envía."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t86",
+      "q": "El directorio `/var/lib/mysql` de MariaDB crece sin control y no tiene un volumen propio, así que puede llenar la raíz del sistema. ¿Qué fichero de ahí es el espacio de tablas del sistema de InnoDB?",
+      "options": [
+        "`mysql.sock`",
+        "`aria_log_control`",
+        "`ibdata1`",
+        "`ib_logfile0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ibdata1` es el espacio de tablas del sistema de InnoDB: un fichero grande donde InnoDB guarda sus datos internos y que solo crece. Por eso conviene poner `/var/lib/mysql` en un volumen aparte.",
+      "whyNot": {
+        "0": "`mysql.sock` es el socket Unix para conexiones locales; es un punto de comunicación, no ocupa espacio como los datos.",
+        "1": "`aria_log_control` pertenece al motor Aria, otro motor de MariaDB, y es un fichero de control pequeño.",
+        "3": "`ib_logfile0` es el registro de rehacer (redo log) de InnoDB, un fichero distinto del espacio de tablas del sistema."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t87",
+      "q": "Vas a administrar desde un Rocky Linux un MariaDB que está en otro equipo. Solo quieres tener la orden `mysql`, sin montar un segundo servidor. ¿Qué paquete instalas con `dnf`?",
+      "options": [
+        "`mariadb-server`",
+        "`mariadb`",
+        "`php-mysqlnd`",
+        "`mariadb-backup`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky Linux el paquete `mariadb` trae el cliente de consola (`mysql`), que sirve para conectar con servidores remotos. El servidor es otro paquete distinto, `mariadb-server`.",
+      "whyNot": {
+        "0": "`mariadb-server` instala el servidor de bases de datos, justo lo que aquí no se quiere.",
+        "2": "`php-mysqlnd` es el controlador que usan los scripts PHP para hablar con MariaDB; no incluye un cliente de consola.",
+        "3": "`mariadb-backup` es la herramienta para hacer copias físicas de seguridad, no el cliente interactivo `mysql`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t88",
+      "q": "En Rocky Linux has instalado con `dnf` solo el cliente `mariadb` y `systemctl start mariadb` dice que la unidad no existe. ¿Qué paquete te falta para tener el servicio que atiende las consultas SQL?",
+      "options": [
+        "`mariadb-server`",
+        "`mariadb-common`",
+        "`php-mysqlnd`",
+        "`postgresql-server`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`mariadb-server` instala el demonio `mariadbd`, que es el servicio que guarda las bases de datos y atiende las conexiones. El paquete `mariadb` solo trae el cliente para enviarle órdenes.",
+      "whyNot": {
+        "1": "`mariadb-common` aporta ficheros de configuración comunes a cliente y servidor, pero no el servicio.",
+        "2": "`php-mysqlnd` es el controlador que permite a PHP hablar con MariaDB; no instala ningún servidor.",
+        "3": "`postgresql-server` instala otro gestor de bases de datos distinto, PostgreSQL; no tiene nada que ver con MariaDB."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t89",
+      "q": "Acabas de instalar MariaDB y quieres abrir el cliente como el usuario SQL `root`. La contraseña te la pedirá el cliente después, sin escribirla en la orden. ¿Qué ejecutas?",
+      "options": [
+        "`mysql -h root`",
+        "`mysql -D root`",
+        "`mysql --socket=root`",
+        "`mysql -u root`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La opción `-u` (user) indica con qué cuenta de MariaDB entra el cliente. Con `-u root` entras como el administrador de la base de datos; ese `root` es una cuenta SQL, distinta del `root` de Linux.",
+      "whyNot": {
+        "0": "`-h` (host) indica a qué servidor conectar, así que `root` se interpretaría como un nombre de máquina.",
+        "1": "`-D` (database) selecciona la base de datos inicial, así que buscaría una base llamada `root`.",
+        "2": "`--socket` es la ruta del fichero de socket Unix para la conexión local, y `root` no sería una ruta válida."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t90",
+      "q": "Escribes un script de copias y necesitas lanzar una sola sentencia SQL con el cliente `mysql` y volver enseguida a la shell, sin quedarte en el prompt. ¿Qué opción usas?",
+      "options": [
+        "`-D`",
+        "`-p`",
+        "`-e`",
+        "`-h`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-e` (execute) ejecuta la sentencia que le des, por ejemplo `mysql -e \"SHOW DATABASES;\"`, imprime el resultado y termina. Es la forma habitual de usar `mysql` dentro de scripts.",
+      "whyNot": {
+        "0": "`-D` selecciona la base de datos con la que se empieza a trabajar, pero no ejecuta ninguna sentencia.",
+        "1": "`-p` hace que el cliente pida la contraseña de la cuenta; no ejecuta nada ni evita la sesión interactiva.",
+        "3": "`-h` indica el servidor al que se conecta, pero no lanza ninguna sentencia."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t91",
+      "q": "Tu script de instalación crea la base de datos y se puede ejecutar varias veces. ¿Qué cláusula de `CREATE DATABASE` evita el error si ya existe, sin borrar lo que contiene?",
+      "options": [
+        "`OR REPLACE`",
+        "`COLLATE`",
+        "`CHARACTER SET`",
+        "`IF NOT EXISTS`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`CREATE DATABASE IF NOT EXISTS nombre;` crea la base solo si no existe. Si ya estaba, no hace nada, no da error y sus datos se quedan como estaban.",
+      "whyNot": {
+        "0": "`OR REPLACE` también evita el error, pero porque borra la base existente y la crea de nuevo, así que pierdes todos sus datos.",
+        "1": "`COLLATE` fija las reglas de comparación y ordenación de textos; no controla qué pasa si la base ya existe.",
+        "2": "`CHARACTER SET` elige la codificación de caracteres de la base; no influye en el error por duplicado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t92",
+      "q": "Vas a crear una cuenta nueva en MariaDB con `CREATE USER`. ¿Qué cláusula usas para ponerle su contraseña?",
+      "options": [
+        "`ACCOUNT LOCK`",
+        "`IDENTIFIED BY`",
+        "`REQUIRE SSL`",
+        "`PASSWORD EXPIRE`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`IDENTIFIED BY 'clave'` define cómo se autentica la cuenta: la contraseña con la que entrará. Por ejemplo: `CREATE USER 'ana'@'localhost' IDENTIFIED BY 'clave';`.",
+      "whyNot": {
+        "0": "`ACCOUNT LOCK` bloquea la cuenta para que nadie pueda iniciar sesión con ella; no le pone contraseña.",
+        "2": "`REQUIRE SSL` obliga a que la conexión vaya cifrada con TLS, pero no establece ninguna contraseña.",
+        "3": "`PASSWORD EXPIRE` fuerza a cambiar la contraseña ya existente; no define la contraseña inicial."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t93",
+      "q": "Has modificado a mano las tablas de permisos de la base `mysql` con un `UPDATE` y los cambios no se aplican. ¿Qué sentencia obliga al servidor a volver a leerlas?",
+      "options": [
+        "`FLUSH TABLES`",
+        "`FLUSH LOGS`",
+        "`FLUSH PRIVILEGES`",
+        "`SHOW GRANTS FOR CURRENT_USER`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "MariaDB guarda en memoria una copia de los permisos. `GRANT` y `CREATE USER` la actualizan solos, pero si editas las tablas de la base `mysql` con `UPDATE` o `INSERT`, `FLUSH PRIVILEGES` hace que las lea otra vez.",
+      "whyNot": {
+        "0": "`FLUSH TABLES` cierra las tablas abiertas para que se vuelvan a abrir; no recarga las tablas de permisos.",
+        "1": "`FLUSH LOGS` cierra y reabre los ficheros de registro del servidor; no tiene que ver con los permisos.",
+        "3": "`SHOW GRANTS` solo muestra los permisos de una cuenta; consulta, no recarga nada."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p3a-l11"
+    },
+    {
+      "id": "p3a-t94",
+      "q": "MariaDB no arranca y quieres saber dónde mirar. ¿Qué parámetro de `[mysqld]` indica el fichero donde el servidor anota sus errores y mensajes de arranque?",
+      "options": [
+        "`log-error`",
+        "`general_log_file`",
+        "`pid-file`",
+        "`slow_query_log_file`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`log-error` fija la ruta del registro de errores del servidor. Ahí MariaDB escribe por qué no ha podido arrancar y los avisos importantes, así que es el primer fichero que se lee cuando falla.",
+      "whyNot": {
+        "1": "`general_log_file` es el fichero del registro general, donde se anotan todas las sentencias que llegan, no los errores de arranque.",
+        "2": "`pid-file` guarda el número de proceso del servidor mientras está en marcha; no contiene mensajes.",
+        "3": "`slow_query_log_file` recoge solo las consultas que tardan más de un umbral, no los fallos del motor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t95",
+      "q": "Quieres auditar todo lo que le llega a MariaDB, incluidas las sentencias rápidas. ¿Qué parámetro indica el fichero donde se anota ese registro general?",
+      "options": [
+        "`slow_query_log_file`",
+        "`log-error`",
+        "`log_bin`",
+        "`general_log_file`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`general_log_file` es el fichero del registro general, que anota cada sentencia que recibe el servidor, tarde lo que tarde. Ese registro hay que activarlo aparte con `general_log`.",
+      "whyNot": {
+        "0": "`slow_query_log_file` solo guarda las consultas que superan el tiempo de `long_query_time`, así que las rápidas no aparecen.",
+        "1": "`log-error` es el fichero de errores y mensajes de arranque del servidor, no de las sentencias de los clientes.",
+        "2": "`log_bin` activa el registro binario, que guarda los cambios de datos y sirve para la replicación; no es un registro legible de todas las consultas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t96",
+      "q": "Quieres revisar solo las consultas que tardan más de `long_query_time` segundos en MariaDB. ¿Qué parámetro fija el fichero donde se guardan?",
+      "options": [
+        "`general_log_file`",
+        "`slow_query_log_file`",
+        "`log-error`",
+        "`log_slow_admin_statements`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`slow_query_log_file` es el fichero del registro de consultas lentas, que se activa con `slow_query_log`. Solo entran las sentencias que superan el umbral `long_query_time`, ideal para encontrar consultas que hay que optimizar.",
+      "whyNot": {
+        "0": "`general_log_file` guarda todas las sentencias, rápidas y lentas, así que no sirve para filtrar solo las lentas.",
+        "2": "`log-error` es el fichero de errores y mensajes de arranque del servidor; no recoge consultas.",
+        "3": "`log_slow_admin_statements` solo decide si se incluyen también las sentencias administrativas lentas; no indica ningún fichero."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t97",
+      "q": "Ya tienes PostgreSQL instalado y con su directorio de datos creado en FreeBSD. ¿Qué haces para que el servicio se levante solo en cada reinicio del sistema?",
+      "options": [
+        "`service postgresql initdb`",
+        "`service postgresql onestart`",
+        "`sysrc postgresql_enable=\"YES\"`",
+        "`systemctl enable postgresql`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD los servicios que arrancan con el sistema se declaran en `/etc/rc.conf`. `sysrc postgresql_enable=\"YES\"` escribe esa variable por ti, y a partir de ahí el servicio se inicia en cada arranque.",
+      "whyNot": {
+        "0": "`initdb` crea la estructura inicial del directorio de datos de PostgreSQL, y eso ya lo has hecho; no habilita el arranque.",
+        "1": "`onestart` arranca el servicio solo esta vez, aunque no esté habilitado; en el siguiente reinicio no estará activo.",
+        "3": "`systemctl` es la herramienta de systemd en Linux; FreeBSD no usa systemd, sino `rc.conf` y `service`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t98",
+      "q": "En Windows Server, un cliente remoto no consigue conectar con Oracle XE por el puerto 1521. ¿Qué fichero del servidor registra los intentos de conexión que llegan al Listener?",
+      "options": [
+        "`tnsnames.ora`",
+        "`listener.ora`",
+        "`alert_XE.log`",
+        "`listener.log`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`listener.log` es el registro del Listener, el proceso de Oracle que escucha en el 1521. Anota cada conexión que llega, con su origen y su resultado, así que ahí ves si el cliente al menos alcanza el servidor.",
+      "whyNot": {
+        "0": "`tnsnames.ora` define alias de conexión (nombre, host, puerto, servicio) que usan los clientes; no es un registro.",
+        "1": "`listener.ora` es el fichero de configuración del Listener, donde se dice en qué puerto escucha; no guarda los intentos de conexión.",
+        "2": "`alert_XE.log` recoge los avisos y eventos de la instancia de base de datos, no las conexiones que llegan al Listener."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t99",
+      "q": "En IIS con PHP sobre Windows Server quieres conectar con Oracle usando PDO (`new PDO(...)`). ¿Qué extensión activas en `php.ini`?",
+      "options": [
+        "`pdo_oci`",
+        "`pdo_mysql`",
+        "`oci8_19`",
+        "`pdo_pgsql`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "PDO usa un controlador distinto por cada gestor. `pdo_oci` es el controlador de PDO para Oracle (OCI es la interfaz de llamadas de Oracle), y se activa en `php.ini` con `extension=pdo_oci`.",
+      "whyNot": {
+        "1": "`pdo_mysql` es el controlador de PDO para MySQL y MariaDB, no para Oracle.",
+        "2": "`oci8_19` también conecta con Oracle, pero con las funciones `oci_*`, no con PDO.",
+        "3": "`pdo_pgsql` es el controlador de PDO para PostgreSQL."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t100",
+      "q": "MariaDB nació cuando sus creadores decidieron continuar por su cuenta el código de otro gestor de bases de datos, tras su compra por Oracle. ¿Cuál era?",
+      "options": [
+        "PostgreSQL",
+        "MySQL",
+        "SQLite",
+        "Oracle Database"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "MariaDB es un fork (copia del código que sigue su propio camino) de MySQL, creado por sus desarrolladores originales. Por eso se parece tanto: usa el mismo lenguaje SQL, clientes y comandos como `mysql`.",
+      "whyNot": {
+        "0": "PostgreSQL es otro gestor relacional libre, con su propio código e historia; MariaDB no deriva de él.",
+        "2": "SQLite es una biblioteca que guarda toda la base en un fichero, sin servidor; MariaDB no parte de ella.",
+        "3": "Oracle Database es un producto comercial y no comparte código con MariaDB, aunque Oracle sea quien compró MySQL."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t101",
+      "q": "Creas una tabla en MariaDB sin indicar `ENGINE`. ¿Qué motor de almacenamiento se usa por defecto y admite transacciones?",
+      "options": [
+        "`MyISAM`",
+        "`MEMORY`",
+        "`CSV`",
+        "`InnoDB`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`InnoDB` es el motor por defecto de MariaDB. Admite transacciones (varias operaciones que se aplican juntas o no se aplican), claves ajenas y recuperación tras una caída.",
+      "whyNot": {
+        "0": "`MyISAM` es un motor antiguo sin transacciones, que bloquea la tabla entera al escribir.",
+        "1": "`MEMORY` guarda las tablas en RAM, así que los datos se pierden al reiniciar, y no admite transacciones.",
+        "2": "`CSV` guarda las tablas como texto separado por comas; sirve para intercambiar datos, pero no admite transacciones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t102",
+      "q": "Un script PHP consulta MariaDB y muestra una tabla de clientes. Cuando abres esa página en el navegador, ¿qué recibe este realmente?",
+      "options": [
+        "El código PHP del script",
+        "Las filas tal como las devuelve MariaDB",
+        "El HTML que ha generado el script",
+        "El script ya compilado por PHP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "PHP se ejecuta en el servidor: lee las filas de MariaDB y las convierte en HTML. El navegador solo recibe ese HTML ya hecho; nunca ve el código PHP ni habla con la base de datos.",
+      "whyNot": {
+        "0": "El código fuente se queda en el servidor; si el navegador lo recibiera, sería un fallo de configuración de PHP.",
+        "1": "Las filas viajan en el protocolo de MariaDB solo entre PHP y la base de datos; el navegador no lo entiende.",
+        "3": "PHP puede compilar el script internamente, pero ese resultado solo lo usa el servidor y nunca se envía al navegador."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t103",
+      "q": "Estás eligiendo cómo conectar PHP con una base de datos. ¿Qué ventaja tiene PDO frente a `mysqli`?",
+      "options": [
+        "Sirve para varios gestores, no solo MySQL y MariaDB",
+        "Es la única que admite consultas preparadas",
+        "Es la única que ofrece interfaz orientada a objetos",
+        "No necesita una cuenta de usuario en la base"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "PDO es una capa común con un controlador por gestor (MariaDB, PostgreSQL, Oracle...), así que casi no cambias el código si cambias de base de datos. `mysqli` solo funciona con MySQL y MariaDB.",
+      "whyNot": {
+        "1": "`mysqli` también admite consultas preparadas, así que no es una ventaja exclusiva de PDO.",
+        "2": "`mysqli` también tiene interfaz de objetos, con `new mysqli(...)`.",
+        "3": "Con las dos hay que autenticarse con una cuenta del gestor de base de datos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t104",
+      "q": "Tu script PHP está en el mismo servidor Linux que MariaDB y quieres que `new mysqli()` conecte por TCP, no por el socket Unix. ¿Qué pones como host?",
+      "options": [
+        "`localhost`",
+        "`NULL`",
+        "`p:localhost`",
+        "`127.0.0.1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En Linux, `mysqli` interpreta el nombre `localhost` como una orden de usar el socket Unix. Con una dirección IP como `127.0.0.1` se ve obligado a abrir una conexión TCP normal contra el puerto 3306.",
+      "whyNot": {
+        "0": "En Linux, `mysqli` trata `localhost` de forma especial y se conecta por el socket Unix, no por TCP.",
+        "1": "Sin host (`NULL`) se usa el valor por defecto, que equivale a `localhost`, y por tanto el socket Unix.",
+        "2": "El prefijo `p:` solo pide una conexión persistente; con `localhost` sigue yendo por el socket Unix."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t105",
+      "q": "Has instalado PHP y quieres una página que muestre su versión, su configuración y las extensiones cargadas, por ejemplo para ver si `mysqli` está activa. ¿Qué función llamas?",
+      "options": [
+        "`phpversion()`",
+        "`phpinfo()`",
+        "`get_loaded_extensions()`",
+        "`ini_get()`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`phpinfo()` genera una página completa con la versión de PHP, los valores de `php.ini` y todas las extensiones cargadas. Por eso se usa para comprobar que el entorno está bien montado.",
+      "whyNot": {
+        "0": "`phpversion()` devuelve solo el número de versión de PHP, sin configuración ni extensiones.",
+        "2": "`get_loaded_extensions()` devuelve solo la lista de extensiones cargadas, sin versión ni configuración.",
+        "3": "`ini_get()` devuelve el valor de una única opción de configuración que le indiques."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t106",
+      "q": "En Rocky Linux acabas de instalar MariaDB y quieres saber en qué directorio guarda por defecto los ficheros de las bases de datos, para planificar una partición propia. ¿Cuál es?",
+      "options": [
+        "`/var/lib/mysql`",
+        "`/etc/my.cnf.d`",
+        "`/var/log/mariadb`",
+        "`/run/mariadb`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "MariaDB guarda las bases, tablas e índices en `/var/lib/mysql`, que es su directorio de datos. Como puede crecer mucho, suele montarse en un volumen o una partición propia.",
+      "whyNot": {
+        "1": "`/etc/my.cnf.d` contiene los ficheros de configuración de MariaDB, no los datos.",
+        "2": "`/var/log/mariadb` contiene los registros del servidor, como el de errores, no las bases de datos.",
+        "3": "`/run/mariadb` guarda ficheros temporales de ejecución, como el PID del proceso, y se vacía al reiniciar."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t107",
+      "q": "Revisando la sección `[mysqld]` quieres localizar el parámetro que dice en qué directorio guarda MariaDB sus bases de datos. ¿Cuál es?",
+      "options": [
+        "`basedir`",
+        "`tmpdir`",
+        "`datadir`",
+        "`socket`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`datadir` fija el directorio de datos del servidor, que en Rocky Linux es `/var/lib/mysql`. Es el parámetro que habría que cambiar para que MariaDB guarde las bases en otro sitio.",
+      "whyNot": {
+        "0": "`basedir` indica dónde está instalado el programa MariaDB, no dónde están los datos.",
+        "1": "`tmpdir` indica dónde crea el servidor sus ficheros temporales.",
+        "3": "`socket` indica la ruta del fichero de socket Unix para las conexiones locales."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t108",
+      "q": "En Rocky Linux, `systemctl start mariadb` falla. ¿Qué fichero lees para ver el motivo en el registro de errores que MariaDB trae configurado?",
+      "options": [
+        "`/var/log/mysqld.log`",
+        "`/var/log/mariadb/mariadb.log`",
+        "`/var/log/httpd/error_log`",
+        "`/run/mariadb/mariadb.pid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky Linux `log-error` apunta por defecto a `/var/log/mariadb/mariadb.log`. Ahí MariaDB deja los errores y mensajes de arranque, así que es el primer sitio donde mirar si el servicio no levanta.",
+      "whyNot": {
+        "0": "`/var/log/mysqld.log` es la ruta del registro de errores de MySQL en algunas instalaciones, no la de MariaDB en Rocky Linux.",
+        "2": "`/var/log/httpd/error_log` es el registro de errores de Apache, no el de la base de datos.",
+        "3": "`mariadb.pid` solo guarda el número del proceso del servidor mientras está en marcha; no contiene mensajes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p3a-t109",
+      "q": "Una compañera de prácticas te ha pedido una cuenta en tu MariaDB. Ya la has creado, pero al entrar no ve ni toca los datos de `tienda`. ¿Qué sentencia le da acceso a esa base?",
+      "options": [
+        "`GRANT`",
+        "`REVOKE`",
+        "`FLUSH PRIVILEGES`",
+        "`SET PASSWORD`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`CREATE USER` solo crea la cuenta, sin permisos. `GRANT` le da privilegios concretos sobre una base, por ejemplo `GRANT ALL PRIVILEGES ON mibase.* TO 'ana'@'localhost';`.",
+      "whyNot": {
+        "1": "`REVOKE` hace lo contrario: retira privilegios que ya se habían concedido.",
+        "2": "`FLUSH PRIVILEGES` vuelve a leer las tablas de permisos, pero no concede ninguno.",
+        "3": "`SET PASSWORD` cambia la contraseña de una cuenta; no le da acceso a ninguna base."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p3a-l11"
+    },
+    {
+      "id": "p3a-t110",
+      "q": "Al crear una base de datos en MariaDB quieres fijar las reglas con las que se comparan y ordenan los textos, por ejemplo si `a` y `A` cuentan como iguales. ¿Qué cláusula de `CREATE DATABASE` lo hace?",
+      "options": [
+        "`CHARACTER SET`",
+        "`COMMENT`",
+        "`IF NOT EXISTS`",
+        "`COLLATE`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`COLLATE` fija la intercalación (collation): las reglas para comparar y ordenar textos. Por ejemplo, una intercalación `_ci` (case insensitive) trata `a` y `A` como iguales.",
+      "whyNot": {
+        "0": "`CHARACTER SET` decide con qué codificación se guardan los caracteres, no cómo se comparan ni se ordenan.",
+        "1": "`COMMENT` solo añade una descripción a la base de datos, sin efecto sobre las comparaciones.",
+        "2": "`IF NOT EXISTS` evita el error si la base ya existe, pero no tiene relación con la ordenación de textos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t111",
+      "q": "Quieres que MariaDB anote en un registro todas las sentencias que recibe, no solo las lentas. ¿Qué línea añades a la sección `[mysqld]`?",
+      "options": [
+        "`slow_query_log = 1`",
+        "`long_query_time = 2`",
+        "`general_log = 1`",
+        "`log-error = /var/log/mariadb/mariadb.log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`general_log = 1` activa el registro general, que apunta cada sentencia que llega al servidor. El fichero se elige aparte con `general_log_file`.",
+      "whyNot": {
+        "0": "`slow_query_log = 1` activa solo el registro de consultas lentas, así que las rápidas no se anotan.",
+        "1": "`long_query_time = 2` fija en 2 segundos el umbral a partir del cual una consulta se considera lenta; no activa ningún registro.",
+        "3": "`log-error` indica el fichero de errores y mensajes de arranque; no registra las sentencias de los clientes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t112",
+      "q": "Quieres acelerar tu web en PHP evitando que se vuelvan a compilar los mismos scripts en cada petición. ¿Qué extensión guarda en memoria los scripts ya compilados?",
+      "options": [
+        "OPcache",
+        "`mysqlnd`",
+        "`mbstring`",
+        "`intl`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "OPcache guarda en memoria compartida el código ya compilado de cada script PHP. Así, en las siguientes peticiones, PHP lo reutiliza en vez de compilarlo otra vez, y la web responde más rápido.",
+      "whyNot": {
+        "1": "`mysqlnd` es el controlador nativo que comunica PHP con MySQL y MariaDB; no guarda código compilado.",
+        "2": "`mbstring` sirve para trabajar con textos de caracteres de varios bytes, como los acentos en UTF-8.",
+        "3": "`intl` adapta fechas, números y textos a cada idioma y región; no acelera la ejecución."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p3a-t113",
+      "q": "Tu aplicación PHP debe crear miniaturas redimensionando las fotos que suben los usuarios. ¿Qué extensión de PHP incluida en el paquete `php-gd` necesitas?",
+      "options": [
+        "`zip`",
+        "`curl`",
+        "`xml`",
+        "GD"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "GD es la biblioteca de PHP para manipular imágenes: abrirlas, redimensionarlas, recortarlas o convertirlas de formato. En Rocky Linux se instala con el paquete `php-gd`.",
+      "whyNot": {
+        "0": "`zip` lee y crea ficheros comprimidos ZIP; no trabaja con imágenes.",
+        "1": "`curl` hace peticiones a otros servidores web o APIs; no procesa imágenes.",
+        "2": "`xml` procesa documentos XML y no sabe de imágenes."
+      },
+      "src": "banco",
+      "level": 1
     }
   ]
 }

@@ -2169,6 +2169,3130 @@
       "src": "propia",
       "level": 3,
       "lesson": "cap06-l12"
+    },
+    {
+      "id": "cap06-t33",
+      "q": "Un compañero sin permisos de administrador entra en un Rocky Linux donde `sshd` está activo y ejecuta `ss -tunlp | grep :22`. ¿Qué ve?",
+      "options": [
+        "Los sockets del puerto 22 en `LISTEN`, sin el proceso asociado",
+        "Solo el socket IPv4, pero con el PID de `sshd`",
+        "Un error `Permission denied` y ninguna línea",
+        "Lo mismo que vería `root`, con el proceso y su PID"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cualquier usuario puede listar los sockets en escucha, pero la columna `users:(...)` (la que añade `-p`, el proceso dueño del socket) solo muestra procesos que te pertenecen. `sshd` lo arranca `root`, así que sin `sudo` esa columna sale vacía.",
+      "whyNot": {
+        "1": "El filtro y los permisos afectan igual a IPv4 e IPv6; lo que se oculta es el proceso, no la familia de direcciones.",
+        "2": "`ss` no necesita privilegios para leer la tabla de sockets; lo que oculta a un usuario normal son los procesos ajenos, no el comando entero.",
+        "3": "Con `sudo` sí saldría `sshd` y su PID; un usuario normal no puede ver los procesos de otro usuario."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t34",
+      "q": "En FreeBSD quieres ver qué valor tienen en `/etc/rc.conf` las variables `ifconfig_em0` e `ifconfig_em1` sin abrir el fichero en un editor. ¿Qué ejecutas?",
+      "options": [
+        "`ifconfig em0; ifconfig em1`",
+        "`sysrc -x ifconfig_em0 ifconfig_em1`",
+        "`service netif restart`",
+        "`sysrc ifconfig_em0 ifconfig_em1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`sysrc` lee y modifica las variables de `/etc/rc.conf` desde la línea de órdenes. Si le das solo el nombre de la variable, la imprime como `variable: valor` y no cambia nada.",
+      "whyNot": {
+        "0": "`ifconfig` enseña el estado actual de la tarjeta, que puede no coincidir con lo guardado para el próximo arranque.",
+        "1": "`sysrc -x` **elimina** esas variables del fichero; es justo lo contrario de consultarlas.",
+        "2": "`service netif restart` reinicia la red aplicando la configuración, pero no muestra lo que hay escrito."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t35",
+      "q": "Acabas de arrancar `sshd` en Rocky Linux y `ss -tunlp` muestra una línea `LISTEN` con `0.0.0.0:22` y `users:((\"sshd\",pid=1240,fd=3))`. ¿Qué te confirma?",
+      "options": [
+        "Que hay 128 clientes SSH conectados ahora mismo",
+        "Que `sshd` solo acepta conexiones desde el propio equipo",
+        "Que el puerto 22 de UDP está bloqueado por el proceso 1240",
+        "Que `sshd` escucha en el puerto TCP 22 en todas las IPv4"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Esa línea es un socket TCP en estado `LISTEN` (esperando clientes). `0.0.0.0` significa «todas las direcciones IPv4 del equipo» y `users:` dice qué proceso lo abrió: `sshd` con PID 1240.",
+      "whyNot": {
+        "0": "El 128 es la cola máxima de conexiones pendientes (backlog) del socket, no el número de clientes.",
+        "1": "Escuchar solo en local sería `127.0.0.1:22`; `0.0.0.0` abarca todas las interfaces.",
+        "2": "La línea es de TCP (`tcp`) y `users:` indica quién tiene el socket abierto, no que bloquee nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t36",
+      "q": "Instalas un servidor Linux reciente y descubres que `netstat` no existe. ¿Qué orden de la suite moderna `iproute2` usas en su lugar para ver puertos y sockets?",
+      "options": [
+        "`ip route`",
+        "`ip addr`",
+        "`nmcli`",
+        "`ss`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ss` viene en `iproute2`, el paquete que sustituye a las antiguas `net-tools` (`netstat`, `ifconfig`, `route`). Lista sockets y puertos con opciones parecidas, por ejemplo `ss -tunlp`.",
+      "whyNot": {
+        "0": "`ip route` muestra la tabla de rutas, no los puertos abiertos.",
+        "1": "`ip addr` enseña las direcciones IP de las interfaces, no sockets.",
+        "2": "`nmcli` gestiona las conexiones de NetworkManager, no lista sockets."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t37",
+      "q": "Quieres comprobar con qué dirección MAC está asociada la IP de otro equipo de tu red local usando solo órdenes de `iproute2`. ¿Cuál usas?",
+      "options": [
+        "`ip neigh`",
+        "`ip route`",
+        "`ip addr`",
+        "`ss -tunlp`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ip neigh` (abreviado `ip n`) enseña la caché de vecinos: la IP de cada equipo de tu LAN con el que has hablado y su MAC, que es lo que antes mostraba `arp`.",
+      "whyNot": {
+        "1": "`ip route` lista las rutas, no las MAC de los vecinos.",
+        "2": "`ip addr` muestra las direcciones de tus propias interfaces, no las de otros equipos.",
+        "3": "`ss -tunlp` lista sockets y puertos en escucha, nada de MAC."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t38",
+      "q": "Has ejecutado `hostnamectl set-hostname srv1` en una distribución Linux con systemd. ¿Qué fichero guarda el nombre para los próximos arranques?",
+      "options": [
+        "`/etc/hostname`",
+        "`/etc/hosts`",
+        "`/etc/resolv.conf`",
+        "`/etc/sysconfig/network`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`hostnamectl` cambia el nombre al instante y lo escribe en `/etc/hostname`, el fichero del que el sistema lo lee en cada arranque.",
+      "whyNot": {
+        "1": "`/etc/hosts` es una tabla manual de nombres e IP de otros equipos, no el nombre del propio.",
+        "2": "`/etc/resolv.conf` apunta a los servidores DNS que usa el equipo.",
+        "3": "`/etc/sysconfig/network` es donde las Red Hat antiguas guardaban el hostname; con `hostnamectl` ya se usa `/etc/hostname`."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l07"
+    },
+    {
+      "id": "cap06-t39",
+      "q": "Un cliente abre una sesión Telnet con un servidor sin haber cambiado el puerto estándar. ¿A qué puerto TCP se conecta?",
+      "options": [
+        "22",
+        "21",
+        "25",
+        "23"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Telnet es un protocolo de terminal remota que escucha por defecto en el TCP 23 y viaja sin cifrar, contraseña incluida. Por eso SSH, que va cifrado, lo ha sustituido.",
+      "whyNot": {
+        "0": "El 22 es el de SSH, el sustituto cifrado de Telnet.",
+        "1": "El 21 es el puerto de control de FTP, transferencia de ficheros.",
+        "2": "El 25 es el de SMTP, el envío de correo entre servidores."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t40",
+      "q": "Quieres crear en NetworkManager un perfil Ethernet llamado `enp0s8` para la interfaz `enp0s8`, que se active solo al arrancar, y después levantarlo. ¿Qué dos órdenes usas?",
+      "options": [
+        "`nmcli con add type ethernet ifname enp0s8 con-name enp0s8 autoconnect yes` y `nmcli con up enp0s8`",
+        "`nmcli con modify enp0s8 autoconnect yes` y `nmcli device status`",
+        "`nmcli device add type ethernet ifname enp0s8` y `nmcli con show enp0s8`",
+        "`nmcli con show type ethernet ifname enp0s8` y `nmcli con reload`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`nmcli con add` crea el perfil (`type` tipo de conexión, `ifname` interfaz, `con-name` nombre, `autoconnect yes` activarlo al arrancar) y `nmcli con up` lo activa.",
+      "whyNot": {
+        "1": "`con modify` cambia un perfil que ya existe, y aún no hay ninguno; `device status` solo lista dispositivos.",
+        "2": "Los perfiles se crean con `nmcli con add`; `nmcli device` trabaja con dispositivos ya presentes y `con show` solo muestra.",
+        "3": "`con show` consulta y `con reload` relee los ficheros de perfiles; ninguna de las dos crea nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t41",
+      "q": "Estás configurando una IP fija con NetworkManager y ya has rellenado `ipv4.addresses`. Para que el perfil use solo esa dirección y nunca pregunte a un servidor DHCP, ¿qué valor das a `ipv4.method`?",
+      "options": [
+        "`manual`",
+        "`link-local`",
+        "`auto`",
+        "`shared`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `manual` NetworkManager aplica exactamente lo que hay en `ipv4.addresses` y no lanza el cliente DHCP. Es el valor para IP estática.",
+      "whyNot": {
+        "1": "`link-local` asigna una dirección automática 169.254.x.x sin que tú elijas nada.",
+        "2": "`auto` significa que la dirección se pide por DHCP.",
+        "3": "`shared` comparte la conexión con otros equipos y levanta un DHCP interno; no es IP estática normal."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t42",
+      "q": "Quieres usar solo `ip` para ver las direcciones con su máscara y la tabla de rutas del equipo. ¿Qué dos órdenes lanzas?",
+      "options": [
+        "`ip show addr` e `ip show route`",
+        "`ip link show` e `ip neigh show`",
+        "`ip addr show` e `ip maddr show`",
+        "`ip addr show` e `ip route show`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ip` se escribe con el objeto primero y la acción después: `ip addr show` enseña direcciones con máscara e `ip route show` la tabla de rutas. Así sustituye a `ifconfig` y `route`.",
+      "whyNot": {
+        "0": "El orden está al revés: `ip` no tiene la acción `show` antes del objeto.",
+        "1": "`ip link` muestra el estado y la MAC de las interfaces e `ip neigh` los vecinos; ninguna muestra rutas.",
+        "2": "`ip maddr` lista direcciones multicast, no la tabla de rutas."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t43",
+      "q": "Has editado el bloque de `enp0s8` en `/etc/network/interfaces` de un Debian y quieres aplicar el cambio solo a esa tarjeta, sin tocar el resto de la red. ¿Qué haces?",
+      "options": [
+        "`ifdown enp0s8 && ifup enp0s8`, que releen `/etc/network/interfaces`",
+        "`systemctl restart networking`, que reinicia todas las interfaces",
+        "`nmcli con up enp0s8`, que lee ese fichero de ifupdown",
+        "`ip addr show enp0s8`, que aplica lo escrito en el fichero"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ifdown` apaga y `ifup` enciende una interfaz concreta, leyendo su bloque `iface` en `/etc/network/interfaces`. Así reinicias solo esa tarjeta.",
+      "whyNot": {
+        "1": "Reinicia el servicio `networking` entero, y con él todas las interfaces.",
+        "2": "`nmcli` habla con NetworkManager, que no lee el fichero de ifupdown.",
+        "3": "`ip addr show` solo muestra información; no aplica configuración."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t44",
+      "q": "En un Linux, `ip r` muestra `default via 145.66.11.254 dev eth1`, `145.66.8.0/22 dev eth1 proto kernel scope link` y `192.168.11.0/24 dev eth0 proto kernel scope link`. Envías un paquete a 145.66.10.20. ¿Cómo sale?",
+      "options": [
+        "Directo por `eth1`, sin pasar por 145.66.11.254",
+        "Por `eth0`, porque es la interfaz de la red privada",
+        "Por `eth1`, entregado al router 145.66.11.254",
+        "No sale: ninguna ruta incluye esa dirección"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La red `145.66.8.0/22` abarca de 145.66.8.0 a 145.66.11.255, así que 145.66.10.20 está dentro. `scope link` significa «red directamente conectada»: se entrega sin router. La ruta `default` solo se usa cuando no hay otra más específica.",
+      "whyNot": {
+        "1": "`eth0` solo conecta con 192.168.11.0/24, que no incluye ese destino.",
+        "2": "El router por defecto solo se usa para destinos que no están en ninguna red directa; este sí está en una.",
+        "3": "Sí hay ruta: la de `145.66.8.0/22` cubre esa dirección, y además existe la ruta por defecto."
+      },
+      "src": "banco",
+      "level": 3,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t45",
+      "q": "Un servidor Linux responde al hacer `ping 8.8.8.8`, pero con `ping www.ejemplo.com` el sistema dice «nombre desconocido». ¿Qué ajuste de red revisas?",
+      "options": [
+        "El servidor DNS en `/etc/resolv.conf`",
+        "La puerta de enlace por defecto",
+        "La máscara de red de la tarjeta",
+        "El cable o la tarjeta de red"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Si llegas a una IP de Internet, la red y la puerta de enlace funcionan. Lo que falla es traducir el nombre a IP, trabajo del servidor DNS, que se apunta en `/etc/resolv.conf`.",
+      "whyNot": {
+        "1": "Si la puerta de enlace fallase, tampoco contestaría `8.8.8.8`.",
+        "2": "Con una máscara errónea tampoco llegarías a Internet; aquí la salida funciona.",
+        "3": "Tarjeta y cable evidentemente funcionan, porque el ping a la IP responde."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l04"
+    },
+    {
+      "id": "cap06-t46",
+      "q": "Tu servidor Linux no llega a 8.8.8.8 y quieres saber hasta qué router llegan los paquetes antes de perderse. ¿Qué ejecutas?",
+      "options": [
+        "`traceroute 8.8.8.8`",
+        "`ip route`",
+        "`ss -tunlp`",
+        "`ip neigh`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`traceroute` envía paquetes y lista cada router del camino (cada salto) con su tiempo. El último que contesta te dice dónde se corta el recorrido.",
+      "whyNot": {
+        "1": "`ip route` enseña las rutas locales del equipo, no recorre la red.",
+        "2": "`ss -tunlp` lista sockets y puertos del propio equipo.",
+        "3": "`ip neigh` muestra las MAC de los vecinos de tu red local, no el camino hacia Internet."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t47",
+      "q": "Estás depurando un problema de nombres y quieres lanzar una consulta DNS a mano para `www.ejemplo.com`, viendo el registro devuelto con su TTL. ¿Qué orden usas?",
+      "options": [
+        "`dig www.ejemplo.com`",
+        "`ip route get www.ejemplo.com`",
+        "`ping -c 1 www.ejemplo.com`",
+        "`hostnamectl`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`dig` hace una consulta DNS y enseña la respuesta completa: el registro, su TTL (cuánto tiempo puede guardarse) y el servidor que contestó. Sirve para diagnosticar DNS.",
+      "whyNot": {
+        "1": "`ip route get` espera una IP y calcula por qué ruta saldría, no consulta DNS.",
+        "2": "`ping` resuelve el nombre por debajo, pero solo enseña las respuestas ICMP y su TTL de paquete, no el registro DNS.",
+        "3": "`hostnamectl` muestra o cambia el nombre de tu propio equipo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t48",
+      "q": "`ss -tunl` te enseña que algo escucha en el puerto 8080 pero no qué programa es. ¿Qué opción añades?",
+      "options": [
+        "`-p`",
+        "`-s`",
+        "`-a`",
+        "`-4`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-p` añade el proceso (nombre y PID) dueño de cada socket. Para ver también los de otros usuarios hay que ejecutarlo con `sudo`.",
+      "whyNot": {
+        "1": "`-s` da un resumen con totales de sockets, no detalle por puerto.",
+        "2": "`-a` muestra todos los sockets, también los que no escuchan, pero sin proceso.",
+        "3": "`-4` limita la lista a IPv4; no dice qué programa es."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t49",
+      "q": "Ves en `ss -tunlp` que el servicio de correo del servidor solo aparece en `127.0.0.1:25`. ¿Quién puede abrir una conexión con él?",
+      "options": [
+        "Solo desde el propio equipo",
+        "Desde cualquier equipo de la misma red local",
+        "Desde cualquier equipo de Internet",
+        "Solo desde el router por defecto"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`127.0.0.1` es la dirección de loopback, una interfaz virtual que nunca sale del equipo. Un servicio ahí solo atiende a programas de la propia máquina.",
+      "whyNot": {
+        "1": "Para atender a la red local tendría que escuchar en una IP de la LAN o en `0.0.0.0`.",
+        "2": "Para recibir conexiones de Internet tendría que escuchar en `0.0.0.0` o en una IP pública.",
+        "3": "El router no tiene ningún privilegio especial: el loopback no sale de la máquina."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t50",
+      "q": "Vas a cablear en cobre una nave con mucha interferencia electromagnética para enlaces de 10 Gbps hasta 100 m, y unir en un CPD switches a 25/40 Gbps en menos de 30 m. ¿Qué cable eliges en cada caso?",
+      "options": [
+        "Nave: UTP Cat 6; CPD: Cat 5e",
+        "Nave: UTP Cat 6; CPD: Cat 8",
+        "Nave: STP Cat 6a; CPD: Cat 5e",
+        "Nave: STP Cat 6a; CPD: Cat 8"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El STP lleva malla o lámina metálica que protege los pares de las interferencias. La Cat 6a aguanta 10 Gbps hasta 100 m y la Cat 8 llega a 25/40 Gbps en tramos de hasta 30 m, justo lo de los switches de un CPD.",
+      "whyNot": {
+        "0": "El UTP no tiene pantalla y la Cat 6 sola solo da 10 Gbps en tramos cortos (unos 55 m); la Cat 5e se queda en 1 Gbps.",
+        "1": "El UTP no apantalla frente a interferencias, y la Cat 6 no cubre 10 Gbps a 100 m.",
+        "2": "La Cat 5e solo llega a 1 Gbps, insuficiente para 25/40 Gbps."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t51",
+      "q": "Dos edificios de un campus están a 15 km y quieres unirlos con fibra óptica sin repetidores. ¿Qué fibra y qué emisor de luz eliges?",
+      "options": [
+        "Monomodo de 9 µm con diodo láser",
+        "Monomodo de 9 µm con LED",
+        "Multimodo de 50 µm con LED",
+        "Multimodo de 50 µm con diodo láser"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La fibra monomodo tiene un núcleo de 9 µm por el que viaja un solo haz, sin dispersión entre modos, y el diodo láser da la potencia y la luz fina que necesita para recorrer decenas de km.",
+      "whyNot": {
+        "1": "Un LED no ofrece luz tan fina ni potente como para aprovechar un núcleo de 9 µm a esa distancia.",
+        "2": "La multimodo se usa en tramos cortos y el LED emite poca luz y dispersa.",
+        "3": "En multimodo los distintos modos de luz llegan en tiempos distintos y limitan mucho la distancia, aunque el emisor sea láser."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t52",
+      "q": "Vas a comprar un punto de acceso que use varios enlaces de radio a la vez (Multi-Link Operation) y canales de hasta 320 MHz. ¿Qué estándar IEEE 802.11 necesita soportar?",
+      "options": [
+        "`802.11ac` (Wi-Fi 5)",
+        "`802.11be` (Wi-Fi 7)",
+        "`802.11ax` (Wi-Fi 6/6E)",
+        "`802.11n` (Wi-Fi 4)"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Wi-Fi 7 (`802.11be`) introdujo los canales de 320 MHz y MLO, que permite usar a la vez varias bandas (2,4, 5 y 6 GHz).",
+      "whyNot": {
+        "0": "Wi-Fi 5 solo trabaja en 5 GHz con canales de hasta 160 MHz y sin MLO.",
+        "2": "Wi-Fi 6/6E llega a 160 MHz y no tiene MLO.",
+        "3": "Wi-Fi 4 es mucho más antiguo: canales de 40 MHz como máximo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t53",
+      "q": "Conectas una VM de VirtualBox en modo puente a una red con 802.1X que solo autoriza la MAC del equipo anfitrión en cada puerto. ¿Qué ocurre con la VM?",
+      "options": [
+        "VirtualBox bloquea en la VM los protocolos SSH y HTTP",
+        "La red ve una MAC distinta de la autorizada y descarta su tráfico",
+        "La VM nunca recibe una IP privada de tipo RFC 1918",
+        "La VM pierde su tarjeta emulada y hay que cambiar de modelo"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En modo puente la VM sale a la red con su propia MAC, además de la del anfitrión. Si la red solo autoriza la MAC autenticada por puerto (802.1X), las tramas de la VM se descartan.",
+      "whyNot": {
+        "0": "VirtualBox no filtra protocolos; es la red la que corta el tráfico.",
+        "2": "El rango de la IP lo decide el servidor DHCP de la red, no el modo puente.",
+        "3": "El modelo de tarjeta emulada no cambia al elegir puente."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t54",
+      "q": "Cada VM debe descargar paquetes de Internet y tú debes poder entrar por SSH desde el anfitrión, sin usar el modo puente. ¿Cómo configuras sus dos adaptadores de VirtualBox?",
+      "options": [
+        "Adaptador 1 en Red NAT para salir a Internet y Adaptador 2 en Solo anfitrión para entrar por SSH",
+        "Adaptador 1 en Solo anfitrión para salir a Internet y Adaptador 2 en Red NAT para el SSH",
+        "Los dos adaptadores en Red NAT, uno para descargas y otro para el SSH",
+        "Adaptador 1 en Red interna y Adaptador 2 en Solo anfitrión, sin NAT"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La Red NAT da salida a Internet a las VM, pero el anfitrión no puede iniciar conexiones hacia ellas. El Solo anfitrión crea una red privada entre el anfitrión y las VM, sin Internet, ideal para el SSH.",
+      "whyNot": {
+        "1": "El Solo anfitrión no da salida a Internet y la Red NAT no deja entrar al anfitrión: estarían los papeles cambiados.",
+        "2": "Dos Red NAT dan dos salidas a Internet, pero ninguna permite al anfitrión conectar con la VM.",
+        "3": "Una Red interna comunica solo VM entre sí, no con el anfitrión, y sin NAT no hay Internet."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t55",
+      "q": "Vas a crear una red privada para tus máquinas virtuales y quieres un rango reservado para uso privado (RFC 1918), que no se enruta por Internet. ¿Cuál eliges?",
+      "options": [
+        "`172.32.0.0/16`",
+        "`192.169.0.0/16`",
+        "`172.20.0.0/16`",
+        "`127.0.2.0/24`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los bloques privados RFC 1918 son `10.0.0.0/8`, `172.16.0.0/12` (de 172.16 a 172.31) y `192.168.0.0/16`. `172.20.0.0/16` cae dentro del segundo.",
+      "whyNot": {
+        "0": "172.32 queda fuera de 172.16.0.0/12, que termina en 172.31.255.255; es un rango público.",
+        "1": "192.169 no es 192.168: queda fuera del bloque privado y es público.",
+        "3": "127.0.0.0/8 es el loopback, que no sale del equipo; no es un rango privado para una red."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t56",
+      "q": "Un host Linux aplica la máscara a su IP y a la IP destino y concluye que el destino está en otra red. ¿Qué MAC pide por ARP y qué dirección pone como destino en la trama?",
+      "options": [
+        "La del servidor remoto, usando esa MAC como destino de la trama",
+        "Ninguna: usa `FF:FF:FF:FF:FF:FF` como destino y no pregunta por ARP",
+        "La del router por defecto, que va de destino; la IP destino no cambia",
+        "La del router por defecto, y sustituye también la IP destino por la suya"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un equipo solo puede entregar tramas directamente dentro de su red. Para un destino remoto pregunta por ARP la MAC del router por defecto y se la pone a la trama, mientras que la IP destino sigue siendo la del servidor final.",
+      "whyNot": {
+        "0": "Esa MAC pertenece a otra red y el host no puede resolverla por ARP, que no cruza routers.",
+        "1": "El broadcast `FF:FF:FF:FF:FF:FF` se usa en la petición ARP, pero el tráfico de datos va dirigido a una MAC concreta.",
+        "3": "La IP destino no se cambia: el router la usa para decidir el siguiente salto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t57",
+      "q": "Un router con PAT (NAT con puertos) da salida a Internet a toda una LAN. Dos PCs abren a la vez una conexión TCP desde el mismo puerto local, el 51234. ¿Cómo sabe el router a quién devolver cada respuesta?",
+      "options": [
+        "Descarta la segunda conexión hasta que el PC use otro puerto",
+        "Da a cada conexión un puerto público distinto y lo deshace al volver",
+        "Deja los puertos como están y los separa por dirección MAC",
+        "Traduce solo las IP y envía la respuesta por broadcast a la LAN"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El router guarda en su tabla NAT cada conexión con su IP y puerto internos y le asigna un puerto público distinto. Al llegar la respuesta consulta la tabla y restituye la IP y el puerto originales.",
+      "whyNot": {
+        "0": "El PAT no descarta conexiones: cambia el puerto de salida para evitar la colisión.",
+        "2": "Las MAC solo valen dentro de la LAN y no viajan a Internet; el router tampoco las usa para distinguir flujos.",
+        "3": "Sin mirar los puertos no sabría a qué PC entregar cada respuesta, y no hace broadcast."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t58",
+      "q": "Una VM tiene dos adaptadores: uno en Red NAT, por el que sale a Internet, y otro en Solo anfitrión, una red privada con tu equipo. ¿En cuál configuras la puerta de enlace por defecto?",
+      "options": [
+        "En los dos, para que el sistema reparta el tráfico solo",
+        "En ninguno: VirtualBox enruta sin puerta de enlace",
+        "Solo en el adaptador NAT; el Solo anfitrión va sin puerta de enlace",
+        "Solo en el Solo anfitrión, para que el anfitrión la vea"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La puerta de enlace por defecto debe estar en la interfaz que da salida a Internet, aquí la NAT. La red Solo anfitrión es privada y local: le basta con IP y máscara.",
+      "whyNot": {
+        "0": "Dos rutas por defecto compiten entre sí y el sistema elige por métrica, no reparte; las respuestas pueden salir por la interfaz equivocada.",
+        "1": "Sin ruta por defecto la VM solo alcanza redes directamente conectadas y no llega a Internet.",
+        "3": "El Solo anfitrión no tiene salida a Internet; poner ahí la puerta de enlace dejaría a la VM sin conexión externa."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t59",
+      "q": "En VirtualBox añades a una VM la tarjeta emulada Intel PRO/1000 en el bus PCI 0, ranura 3. ¿Qué nombre tendrá la interfaz en Rocky Linux y en FreeBSD?",
+      "options": [
+        "Rocky `eth0`; FreeBSD `em0`",
+        "Rocky `enp0s3`; FreeBSD `em0`",
+        "Rocky `em0`; FreeBSD `enp0s3`",
+        "Rocky `enp0s3`; FreeBSD `enp0s3`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Rocky usa nombres predecibles según la ubicación del hardware: `en` (Ethernet), `p0` (bus PCI 0) y `s3` (ranura 3). FreeBSD nombra la interfaz por su controlador: `em` para Intel PRO/1000, numerada desde 0.",
+      "whyNot": {
+        "0": "`eth0` era el nombre antiguo por orden de detección; Rocky ya usa los predecibles.",
+        "2": "Están cambiados: `em0` es de FreeBSD y `enp0s3` de Linux.",
+        "3": "FreeBSD no usa nombres por bus y ranura; sus interfaces llevan el nombre del controlador."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t60",
+      "q": "Tienes un Rocky Linux con el perfil `enp0s8` y necesitas que use la IP fija `192.168.26.10/24` desde ya, sin esperar a reiniciar. ¿Qué dos órdenes de `nmcli` ejecutas?",
+      "options": [
+        "`nmcli con modify enp0s8 ipv4.addresses 192.168.26.10/24` y `nmcli device status`",
+        "`nmcli con modify enp0s8 ipv4.addresses 192.168.26.10/24 ipv4.method auto` y `nmcli con up enp0s8`",
+        "`nmcli con show enp0s8 ipv4.addresses 192.168.26.10/24` y `nmcli con up enp0s8`",
+        "`nmcli con modify enp0s8 ipv4.addresses 192.168.26.10/24 ipv4.method manual` y `nmcli con up enp0s8`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`modify` guarda en el perfil la dirección y `ipv4.method manual` indica que es fija. El cambio no actúa hasta reactivar el perfil con `nmcli con up`.",
+      "whyNot": {
+        "0": "Sin `ipv4.method manual` el perfil sigue pidiendo IP por DHCP, y `device status` solo lista; no aplica nada.",
+        "1": "Con `ipv4.method auto` la conexión usa DHCP en vez de la dirección fija.",
+        "2": "`con show` solo consulta; no cambia ningún valor del perfil."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t61",
+      "q": "En un Debian con el servicio `networking` quieres dejar `enp0s8` con la IP fija 192.168.26.10, máscara 255.255.255.0 y sin puerta de enlace. ¿Qué escribes en `/etc/network/interfaces` y cómo lo aplicas?",
+      "options": [
+        "`iface enp0s8 inet dhcp`, y `systemctl restart networking`",
+        "`iface enp0s8 inet static` con `address` y `netmask`, y `systemctl restart networking`",
+        "`iface enp0s8 inet static` con `address` y `netmask`, y `service netif restart`",
+        "`IPADDR=192.168.26.10` y `NETMASK=255.255.255.0`, y `systemctl restart networking`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Debian cada interfaz es un bloque `iface`: `inet static` indica IPv4 con dirección fija y las líneas `address` y `netmask` dan los valores. El servicio `networking` relee el fichero al reiniciarlo.",
+      "whyNot": {
+        "0": "`inet dhcp` pide la dirección a un servidor DHCP, no la fija tú.",
+        "2": "`service netif restart` es la orden de FreeBSD; en Debian no existe.",
+        "3": "El formato `variable=valor` es el de los ficheros `ifcfg-*` de Red Hat; Debian no lo lee."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l06"
+    },
+    {
+      "id": "cap06-t62",
+      "q": "Quieres gestionar las tarjetas de un Debian con NetworkManager y que el servicio `networking` deje de tocarlas. ¿Qué dejas en `/etc/network/interfaces`?",
+      "options": [
+        "Las tarjetas con `iface ... inet dhcp`, para que ambos servicios las compartan",
+        "Comentas `lo` para que NetworkManager gestione también el loopback",
+        "Solo la interfaz `lo`; las tarjetas pasan a perfiles creados con `nmcli`",
+        "Las tarjetas como están, y reinicias `networking` tras crear los perfiles"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NetworkManager en Debian ignora las interfaces que aparecen definidas en `/etc/network/interfaces`, porque las considera de `networking`. Si ahí solo queda `lo`, las tarjetas quedan libres para sus perfiles `nmcli`.",
+      "whyNot": {
+        "0": "Una interfaz declarada ahí sigue en manos de `networking`; compartirla provoca conflictos.",
+        "1": "`lo` debe seguir en ese fichero: es el loopback, necesario para el sistema.",
+        "3": "Si las tarjetas siguen declaradas, `networking` las vuelve a configurar y NetworkManager no las gestiona."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t63",
+      "q": "Necesitas que `em1` de un FreeBSD tenga siempre la IP 192.168.26.11/24 y aplicarla en caliente, sin reiniciar la máquina. ¿Qué configuras y qué orden lanzas?",
+      "options": [
+        "`ifconfig_em1` en `/etc/rc.conf` y `systemctl restart netif`",
+        "`ifconfig_em1` en `/etc/network/interfaces` y `ifup em1`",
+        "`ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\"` en `/etc/rc.conf` y `service netif restart em1`",
+        "`ifconfig_em1=\"DHCP\"` en `/etc/rc.conf` y `service netif restart em1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD la red se configura con variables `ifconfig_<interfaz>` en `/etc/rc.conf`. Para aplicarla sin reiniciar se usa `service netif restart em1`, que reinicia solo esa interfaz.",
+      "whyNot": {
+        "0": "`systemctl` es de Linux con systemd; FreeBSD gestiona servicios con `service`.",
+        "1": "`/etc/network/interfaces` y `ifup` son de Debian, no de FreeBSD.",
+        "3": "`DHCP` pide la dirección a un servidor, en vez de fijarla."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t64",
+      "q": "En un Windows Server tienes un adaptador con NAT, que da la salida a Internet, y otro Solo anfitrión al que quieres poner IP fija 192.168.26.12/24. ¿Qué rellenas en las propiedades TCP/IPv4 del segundo?",
+      "options": [
+        "Solo IP y máscara; puerta de enlace y DNS en blanco",
+        "IP, máscara y una puerta de enlace propia, `192.168.26.1`",
+        "IP, máscara y la misma puerta de enlace del adaptador NAT",
+        "Nada: dejas marcado obtener la dirección automáticamente"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En la red Solo anfitrión basta con IP y máscara. La puerta de enlace y el DNS van en el adaptador NAT, que es el que sale a Internet; poner otra en el segundo daría rutas por defecto que compiten.",
+      "whyNot": {
+        "1": "Una segunda puerta de enlace por defecto compite con la del NAT y puede cortar o desviar la salida a Internet.",
+        "2": "Repetir la puerta de enlace del NAT en otra interfaz es incorrecto: esa dirección no es alcanzable desde la red Solo anfitrión.",
+        "3": "Si marcas la obtención automática no obtienes la IP fija que querías."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t65",
+      "q": "En un Windows Server, el adaptador `Ethernet` tiene IP fija y quieres pasarlo a DHCP y obtener ya una concesión nueva. ¿Qué haces? Además, ¿qué indica `NextHop 0.0.0.0` en una ruta de `Get-NetRoute`?",
+      "options": [
+        "`Set-NetIPInterface -Dhcp Disabled` y `ipconfig /renew`; `0.0.0.0` es la puerta de enlace por defecto",
+        "`Set-NetIPInterface -Dhcp Enabled` y `ipconfig /flushdns`; `0.0.0.0` es un enlace caído",
+        "`Set-NetIPInterface -Dhcp Enabled` y `ipconfig /renew`; `0.0.0.0` es una red conectada directamente",
+        "`ipconfig /release` solamente; `0.0.0.0` es la puerta de enlace hacia Internet"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Set-NetIPInterface -Dhcp Enabled` activa DHCP e `ipconfig /renew` pide la concesión de nuevo. En `Get-NetRoute`, `NextHop 0.0.0.0` significa que no hay router: la red está directamente conectada.",
+      "whyNot": {
+        "0": "`-Dhcp Disabled` desactiva DHCP; y `0.0.0.0` no marca la puerta de enlace, sino que no hay siguiente salto.",
+        "1": "`ipconfig /flushdns` borra la caché de nombres y no renueva la concesión; `0.0.0.0` no es un enlace caído.",
+        "3": "`ipconfig /release` solo libera la dirección; no activa DHCP. La puerta de enlace sí tiene una IP de router como `NextHop`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t66",
+      "q": "Necesitas fijar el nombre del equipo en Rocky Linux, FreeBSD y Windows Server, y apuntar nombres a mano en el `hosts` de Windows. ¿Qué combinación es correcta (en ese orden: Rocky, FreeBSD, Windows y ruta del `hosts`)?",
+      "options": [
+        "`nmcli hostname`; `hostnamectl`; `Set-Hostname`; `C:\\Windows\\hosts`",
+        "`/etc/hostname`; `/etc/hostname`; `Rename-Computer`; `C:\\Windows\\System32\\hosts`",
+        "`hostnamectl set-hostname`; `sysctl kern.hostname`; `netsh set hostname`; `C:\\Windows\\System32\\drivers\\etc\\hosts`",
+        "`hostnamectl set-hostname`; `hostname=` en `/etc/rc.conf`; `Rename-Computer`; `C:\\Windows\\System32\\drivers\\etc\\hosts`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Rocky usa `hostnamectl set-hostname` (guarda en `/etc/hostname`), FreeBSD guarda la variable `hostname` en `/etc/rc.conf` y Windows cambia el nombre con `Rename-Computer`. Su fichero `hosts` está en `C:\\Windows\\System32\\drivers\\etc\\hosts`.",
+      "whyNot": {
+        "0": "`nmcli hostname` no es la orden de Linux, `hostnamectl` no existe en FreeBSD y `Set-Hostname` ni es un cmdlet de Windows.",
+        "1": "FreeBSD no usa `/etc/hostname` (su nombre va en `rc.conf`), y el `hosts` de Windows no está en `System32` a secas.",
+        "2": "`sysctl kern.hostname` cambia el nombre solo hasta reiniciar, y `netsh set hostname` no existe."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t67",
+      "q": "Quieres sustituir las órdenes antiguas de `net-tools` por sus equivalentes de `iproute2`. ¿Qué equivalencia es correcta?",
+      "options": [
+        "`ifconfig` equivale a `ip r`",
+        "`arp -n` equivale a `ip a`",
+        "`route -n` equivale a `ip r`",
+        "`netstat -tunlp` equivale a `ip n`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`route -n` enseña la tabla de rutas y su equivalente es `ip r` (`ip route`). Las demás: `ifconfig` → `ip a`, `arp -n` → `ip n` y `netstat` → `ss`.",
+      "whyNot": {
+        "0": "`ifconfig` muestra direcciones de interfaz, que en `iproute2` enseña `ip a`; `ip r` es la tabla de rutas.",
+        "1": "`arp -n` muestra los vecinos y su MAC, trabajo de `ip n`; `ip a` enseña las direcciones propias.",
+        "3": "`netstat -tunlp` lista sockets y se sustituye por `ss -tunlp`; `ip n` muestra vecinos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t68",
+      "q": "Quieres pasar la salida de `ip` por `grep` y `awk` y necesitas que cada interfaz ocupe una sola línea. ¿Qué opción añades?",
+      "options": [
+        "`ip -c a`",
+        "`ip -o a`",
+        "`ip -j a`",
+        "`ip -s a`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-o` (de «oneline») imprime cada registro en una única línea, cómodo para filtrar con `grep`, `awk` o `sed`.",
+      "whyNot": {
+        "0": "`-c` solo añade colores a la salida.",
+        "2": "`-j` saca la salida en formato JSON, que se procesa con herramientas como `jq`, no por líneas.",
+        "3": "`-s` añade estadísticas de paquetes y errores, no cambia el formato."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t69",
+      "q": "`ip n` muestra `192.168.26.1 dev enp0s8 lladdr 08:00:27:11:22:33 REACHABLE`. ¿Qué te dice esa línea?",
+      "options": [
+        "Que la IP 192.168.26.1 está duplicada en la red",
+        "Que el equipo conoce la MAC de esa IP y habló con ella hace poco por `enp0s8`",
+        "Que esa dirección es una ruta por defecto hacia Internet",
+        "Que la caché está corrupta por tener una MAC desconocida"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ip n` es la caché de vecinos: asocia IP con MAC (`lladdr`) de equipos de la red local. `REACHABLE` indica que esa asociación se ha confirmado hace poco, así que el vecino responde.",
+      "whyNot": {
+        "0": "Una IP duplicada se vería con dos MAC distintas para la misma IP, no con una sola.",
+        "2": "Las rutas (incluida la `default`) se ven con `ip r`; `ip n` solo muestra vecinos.",
+        "3": "`lladdr` es precisamente la MAC aprendida; la entrada es normal y válida."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t70",
+      "q": "En Rocky Linux necesitas listar solo lo que está en escucha, tanto TCP como UDP, con puertos en números y el proceso de cada socket. ¿Qué orden usas?",
+      "options": [
+        "`ss -tnlp`",
+        "`ss -tunp`",
+        "`ss -tunlp`",
+        "`ss -tulp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-t` TCP, `-u` UDP, `-n` números sin resolver nombres, `-l` solo escucha y `-p` proceso con su PID. Todas juntas dan `ss -tunlp`.",
+      "whyNot": {
+        "0": "Sin `-u` no aparecen los sockets UDP.",
+        "1": "Sin `-l` muestra conexiones ya establecidas en vez de los sockets que escuchan.",
+        "3": "Sin `-n` los puertos salen como nombres de servicio (por ejemplo `ssh`) en vez de números."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t71",
+      "q": "Quieres que una interfaz vuelva a obtener su IP del servidor DHCP en Rocky Linux, en FreeBSD y en Windows Server. ¿Qué orden usas en cada sistema, respectivamente?",
+      "options": [
+        "`dhclient <iface>`; `nmcli con up <iface>`; `ipconfig /renew`",
+        "`nmcli con up <iface>`; `dhclient <iface>`; `ipconfig /renew`",
+        "`nmcli con up <iface>`; `dhclient <iface>`; `ipconfig /flushdns`",
+        "`systemctl restart dhcpd`; `service dhcpd restart`; `ipconfig /release`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky, NetworkManager vuelve a pedir la IP al reactivar la conexión con `nmcli con up`; FreeBSD usa el cliente `dhclient`; y Windows renueva con `ipconfig /renew`.",
+      "whyNot": {
+        "0": "Están cambiados Rocky y FreeBSD: `dhclient` es la herramienta de FreeBSD y `nmcli` la de Rocky.",
+        "2": "`ipconfig /flushdns` vacía la caché de nombres, no renueva la concesión DHCP.",
+        "3": "`dhcpd` es el servidor DHCP, no el cliente, y `ipconfig /release` solo libera la dirección."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t72",
+      "q": "En un Windows Server quieres ver tus direcciones IP, la tabla de rutas y los routers por los que pasa el tráfico hacia un destino. ¿Qué tres órdenes usas, en ese orden?",
+      "options": [
+        "`ifconfig -a`, `route -n` y `traceroute <IP>`",
+        "`ipconfig /displaydns`, `arp -a` y `tracert <IP>`",
+        "`ipconfig /all`, luego `route print` y después `tracert <IP>`",
+        "`ipconfig /renew`, `route print` y `ping -t <IP>`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ipconfig /all` muestra la configuración IP completa de cada adaptador, `route print` la tabla de rutas y `tracert` los saltos hasta el destino.",
+      "whyNot": {
+        "0": "Son órdenes de Linux; Windows usa `ipconfig`, `route print` y `tracert`.",
+        "1": "`ipconfig /displaydns` enseña la caché DNS y `arp -a` las MAC de vecinos, no las IP del equipo ni las rutas.",
+        "3": "`ipconfig /renew` renueva DHCP sin mostrar nada útil, y `ping -t` repite pings sin enseñar saltos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t73",
+      "q": "En Rocky Linux quieres saber qué perfiles de conexión tiene NetworkManager y a qué dispositivo de red está asociado cada uno. ¿Qué órdenes te lo muestran?",
+      "options": [
+        "`nmcli general status` o `nmcli radio all`",
+        "`nmcli connection reload` o `nmcli device reapply`",
+        "`ip neigh show` o `ss -tunlp`",
+        "`nmcli connection show`, o bien `nmcli device status`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`nmcli connection show` lista los perfiles de conexión y el dispositivo al que están ligados, y `nmcli device status` hace la vista inversa: cada dispositivo con la conexión que usa.",
+      "whyNot": {
+        "0": "`general status` da el estado global de NetworkManager y `radio all` el de las radios Wi-Fi y móvil, no los perfiles.",
+        "1": "`reload` relee los ficheros de perfiles y `reapply` reaplica la configuración de un dispositivo; ambas cambian cosas, no listan.",
+        "2": "`ip neigh` muestra vecinos con su MAC y `ss` sockets; ninguna habla de perfiles de NetworkManager."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t74",
+      "q": "Un equipo con la caché ARP vacía quiere hablar con otro de su misma red Ethernet. ¿Qué dirección MAC de destino lleva la trama de la petición ARP inicial?",
+      "options": [
+        "La MAC del equipo destino, que ya conoce por su IP",
+        "`FF:FF:FF:FF:FF:FF`",
+        "La MAC del router por defecto",
+        "`00:00:00:00:00:00`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Como aún no conoce la MAC del destino, el equipo envía la petición a la dirección de difusión (broadcast) `FF:FF:FF:FF:FF:FF`. La reciben todos los equipos del enlace y solo contesta el que tiene esa IP.",
+      "whyNot": {
+        "0": "Si ya conociera esa MAC no haría falta ARP; justo es lo que intenta averiguar.",
+        "2": "El router por defecto solo interviene si el destino está en otra red; aquí es la misma.",
+        "3": "`00:00:00:00:00:00` aparece en el campo «MAC buscada» del mensaje ARP, que está vacío; no es el destino de la trama Ethernet."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t75",
+      "q": "Un equipo IPv6 conoce la dirección de su vecino en la red Ethernet pero no su MAC. ¿Qué protocolo se la averigua?",
+      "options": [
+        "`DHCPv6`",
+        "`NDP`",
+        "`ARP`",
+        "`DNS`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "NDP (Neighbor Discovery Protocol) usa mensajes ICMPv6 para descubrir vecinos y resolver sus MAC. Hace en IPv6 el trabajo que ARP hace en IPv4.",
+      "whyNot": {
+        "0": "DHCPv6 reparte direcciones y parámetros de red, no resuelve MAC.",
+        "2": "ARP solo existe en IPv4; IPv6 lo reemplaza con NDP.",
+        "3": "DNS traduce nombres a direcciones IP, no IP a MAC."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t76",
+      "q": "Un router Linux reenvía hacia otro router un paquete que le ha llegado por `eth0`, y lo saca por `eth1`. En la trama Ethernet nueva, ¿qué MAC aparece como origen?",
+      "options": [
+        "La MAC de `eth0`, por la que entró",
+        "La MAC del equipo que generó el paquete",
+        "La MAC de `eth1`, por la que sale",
+        "La MAC del router del siguiente salto"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En cada salto el router crea una trama nueva: pone como MAC de origen la de la interfaz por la que sale (`eth1`) y como destino la del siguiente router. La IP no cambia.",
+      "whyNot": {
+        "0": "`eth0` es la interfaz de entrada; la trama que sale usa la de salida.",
+        "1": "Esa MAC solo viaja en la LAN de origen: cada router rehace la trama con la suya.",
+        "3": "La MAC del siguiente salto va como destino, no como origen."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t77",
+      "q": "Un router tiene un grupo de varias IPv4 públicas. Cuando un PC interno abre una conexión, le presta una libre del grupo, y no siempre la misma. ¿Qué tipo de NAT es?",
+      "options": [
+        "NAT estático",
+        "PAT con una sola IP",
+        "Redirección de puertos",
+        "NAT dinámico"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En el NAT dinámico el router asigna a cada equipo interno una IP pública libre de un grupo (pool), mientras dura su comunicación, y la devuelve después.",
+      "whyNot": {
+        "0": "El NAT estático liga cada IP interna a una pública fija, siempre la misma.",
+        "1": "El PAT comparte una única IP pública entre muchos equipos distinguiéndolos por puerto.",
+        "2": "La redirección de puertos expone un servicio interno en un puerto público fijo; no reparte IP por orden de llegada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t78",
+      "q": "En Rocky Linux ves una interfaz llamada `enp0s8`. ¿Qué indican `p0` y `s8` en ese nombre?",
+      "options": [
+        "Bus PCI 8, ranura 0",
+        "Puerto 0 de la tarjeta 8",
+        "Bus USB 0, puerto 8",
+        "Bus PCI 0, ranura 8"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Es un nombre predecible que udev forma con la ubicación del hardware: `en` Ethernet, `p0` el bus PCI 0 y `s8` la ranura 8.",
+      "whyNot": {
+        "0": "Está al revés: `p` lleva el número de bus y `s` el de la ranura.",
+        "1": "`p` no es «puerto»: indica bus PCI, y `s` la ranura.",
+        "2": "`p` es PCI, no USB; la tarjeta Ethernet virtual de una VM suele ir en el bus PCI."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t79",
+      "q": "Configuras un FreeBSD y quieres que su tarjeta `em1` pida la IPv4 a un servidor DHCP cada vez que arranque. ¿Qué línea añades a `/etc/rc.conf`?",
+      "options": [
+        "`ifconfig_em1=\"up\"`",
+        "`dhcpd_enable=\"YES\"`",
+        "`ifconfig_em1=\"DHCP\"`",
+        "`dhcpd_ifaces=\"em1\"`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD la variable `ifconfig_<tarjeta>` de `/etc/rc.conf` dice cómo se configura esa interfaz al arrancar. Con el valor `DHCP` la tarjeta actúa como cliente y pide su dirección al servidor.",
+      "whyNot": {
+        "0": "`up` solo enciende la interfaz; no le dice que pida una dirección, así que quedaría activa pero sin IP.",
+        "1": "`dhcpd_enable` arranca un servidor DHCP (el que reparte direcciones), justo lo contrario de lo que necesitas: un cliente.",
+        "3": "`dhcpd_ifaces` indica por qué tarjetas escucha un servidor DHCP; no hace que `em1` pida nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t80",
+      "q": "En un FreeBSD quieres ver qué IPv4 tiene `em1` ahora mismo, sin tocar la interfaz ni lanzar una nueva petición DHCP. ¿Qué ejecutas?",
+      "options": [
+        "`dhclient em1`",
+        "`netstat -rn`",
+        "`sysrc ifconfig_em1`",
+        "`ifconfig em1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ifconfig` seguido del nombre de la tarjeta enseña su estado y las direcciones que tiene en este momento. Solo consulta: no cambia nada.",
+      "whyNot": {
+        "0": "`dhclient` es el cliente DHCP: lanza una petición nueva al servidor, así que no se limita a mirar.",
+        "1": "`netstat -rn` muestra la tabla de rutas (por dónde sale cada destino), no la dirección de la tarjeta.",
+        "2": "`sysrc ifconfig_em1` lee lo guardado en `/etc/rc.conf`, que puede decir solo `DHCP` en vez de la IP real."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t81",
+      "q": "Tu Rocky Linux ya tiene puerta de enlace y quieres comprobar que llega a Internet sin que un posible fallo de DNS te confunda. ¿Qué prueba haces?",
+      "options": [
+        "`dig google.com`",
+        "`ping -c 4 8.8.8.8`",
+        "`ip route show`",
+        "`ss -tulpn`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ping` a una IP pública envía paquetes ICMP directamente a esa dirección. Si contestan, hay salida a Internet; como no usas ningún nombre, el DNS (el servicio que traduce nombres a IP) no interviene.",
+      "whyNot": {
+        "0": "`dig` pregunta a un servidor DNS por un nombre: prueba la resolución de nombres, justo lo que quieres dejar fuera.",
+        "2": "`ip route show` enseña por dónde saldrían los paquetes, pero no demuestra que alguien conteste al otro lado.",
+        "3": "`ss -tulpn` lista los servicios que escuchan en tu propio equipo; no sale a la red."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t82",
+      "q": "En un cliente Windows has cambiado la IP de un nombre en el DNS, pero el equipo sigue yendo a la dirección vieja por lo que recuerda en su caché. ¿Qué orden vacía esa caché de resolución?",
+      "options": [
+        "`ipconfig /renew`",
+        "`ipconfig /displaydns`",
+        "`ipconfig /flushdns`",
+        "`ipconfig /registerdns`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ipconfig /flushdns` borra las respuestas DNS que Windows guarda en su caché local para no repetir consultas. Así la próxima vez que uses el nombre preguntará de nuevo al servidor.",
+      "whyNot": {
+        "0": "`/renew` pide otra vez la concesión DHCP (la IP prestada por el servidor); no toca la caché DNS.",
+        "1": "`/displaydns` solo enseña lo que hay en la caché, no la vacía.",
+        "3": "`/registerdns` registra el nombre y la IP de tu equipo en el DNS; no limpia lo que recuerdas de otros."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t83",
+      "q": "Con `tracert` en Windows tarda mucho en cada salto porque intenta averiguar el nombre de cada router. ¿Qué opción lo evita y enseña solo IPs?",
+      "options": [
+        "`-h`",
+        "`-w`",
+        "`-d`",
+        "`-4`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`tracert -d` indica que no se resuelvan las direcciones a nombres, así que solo se muestran las IP y el recorrido sale mucho más rápido.",
+      "whyNot": {
+        "0": "`-h` fija el número máximo de saltos que se probarán; no cambia cómo se muestran los routers.",
+        "1": "`-w` marca los milisegundos que se espera cada respuesta; no desactiva la resolución de nombres.",
+        "3": "`-4` obliga a usar IPv4; no influye en los nombres."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t84",
+      "q": "En un Windows Server has registrado tráfico con `pktmon` y quieres abrir esa captura en Wireshark. ¿Qué subcomando convierte el registro a un fichero de captura de paquetes?",
+      "options": [
+        "`pktmon format`",
+        "`pktmon etl2pcap`",
+        "`pktmon filter add`",
+        "`pktmon start`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pktmon etl2pcap` transforma el registro de `pktmon` (un fichero `.etl`) en formato pcapng, que Wireshark abre directamente conservando los paquetes tal cual.",
+      "whyNot": {
+        "0": "`pktmon format` convierte el registro a texto legible, pero Wireshark necesita el formato binario de captura.",
+        "2": "`pktmon filter add` define qué tráfico se captura (por ejemplo, solo UDP); no convierte nada.",
+        "3": "`pktmon start` arranca una captura nueva; no transforma una ya hecha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t85",
+      "q": "Un compañero no consigue entrar por escritorio remoto a un servidor. Desde tu PowerShell quieres comprobar si su puerto TCP 3389 está abierto. ¿Qué cmdlet usas?",
+      "options": [
+        "`Get-NetTCPConnection`",
+        "`Test-NetConnection`",
+        "`Get-NetFirewallRule`",
+        "`Get-NetIPAddress`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Test-NetConnection -ComputerName servidor -Port 3389` intenta abrir de verdad una conexión TCP contra ese puerto y muestra `TcpTestSucceeded : True` si el servidor responde.",
+      "whyNot": {
+        "0": "`Get-NetTCPConnection` lista las conexiones y puertos de tu propio equipo, no prueba un servidor remoto.",
+        "2": "`Get-NetFirewallRule` muestra las reglas del cortafuegos local; no comprueba si algo contesta en el otro extremo.",
+        "3": "`Get-NetIPAddress` devuelve las direcciones IP de tus interfaces."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t86",
+      "q": "En un `traceroute`, los routers te contestan con mensajes ICMP de «tiempo excedido» porque el TTL del paquete llegó a 0. ¿Qué número de tipo ICMP es ese mensaje?",
+      "options": [
+        "`3`",
+        "`8`",
+        "`11`",
+        "`12`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El tipo 11 es «Time Exceeded». El TTL es un contador que cada router resta en 1; cuando llega a 0, el router descarta el paquete y avisa con este mensaje. `traceroute` se aprovecha de eso para descubrir el camino.",
+      "whyNot": {
+        "0": "El tipo 3 es «Destination Unreachable»: el destino o el puerto no se puede alcanzar, no que se haya agotado el TTL.",
+        "1": "El tipo 8 es «Echo Request», la petición de eco que envía `ping`.",
+        "3": "El tipo 12 es «Parameter Problem»: indica un error en la cabecera del paquete."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t87",
+      "q": "En la tabla de rutas de un Linux hay entradas para `10.0.0.0/16`, `10.0.0.0/24`, `10.0.0.0/28` y `0.0.0.0/0`. Envías un paquete a 10.0.0.5, que encaja en las cuatro. ¿Cuál se aplica?",
+      "options": [
+        "`10.0.0.0/24`",
+        "`10.0.0.0/28`",
+        "`10.0.0.0/16`",
+        "`0.0.0.0/0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Linux elige la ruta más específica, es decir, la de prefijo más largo. `/28` fija más bits de red y describe un grupo más pequeño de equipos, así que gana a las demás.",
+      "whyNot": {
+        "0": "`/24` también encaja, pero cubre un bloque más grande que `/28`, así que es menos específica.",
+        "2": "`/16` exige que coincidan solo los 16 primeros bits; es una de las más generales.",
+        "3": "`0.0.0.0/0` es la ruta por defecto: encaja con todo y solo se usa cuando no hay otra más concreta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t88",
+      "q": "Quieres que un servidor interno salga siempre a Internet con la misma IP pública y que ninguna otra máquina use esa dirección. ¿Qué tipo de NAT configuras?",
+      "options": [
+        "NAT dinámico",
+        "PAT (sobrecarga)",
+        "Redirección de puertos",
+        "NAT estático"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El NAT estático empareja una IP privada con una IP pública fija, uno a uno. Esa pública queda reservada para esa máquina de forma permanente.",
+      "whyNot": {
+        "0": "El NAT dinámico toma una IP libre de un conjunto de públicas; hoy puede ser una y mañana otra.",
+        "1": "PAT hace que muchas IP privadas compartan una sola pública, distinguiéndolas por el puerto.",
+        "2": "La redirección de puertos manda el tráfico que llega a un puerto concreto hacia una máquina interna; no reserva una IP pública entera."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t89",
+      "q": "En un Windows Server quieres saber por qué puerta de enlace sale el tráfico por defecto, es decir, la ruta `0.0.0.0/0`. ¿Qué cmdlet consultas?",
+      "options": [
+        "`Get-NetNeighbor`",
+        "`Get-NetRoute`",
+        "`Get-NetIPInterface`",
+        "`Get-NetIPAddress`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Get-NetRoute` muestra la tabla de rutas con el destino (`DestinationPrefix`) y el siguiente salto (`NextHop`). En la fila `0.0.0.0/0`, el `NextHop` es la puerta de enlace.",
+      "whyNot": {
+        "0": "`Get-NetNeighbor` enseña la caché de vecinos, es decir, las parejas IP y MAC.",
+        "2": "`Get-NetIPInterface` da ajustes de cada interfaz, como si usa DHCP o su métrica, pero no las rutas.",
+        "3": "`Get-NetIPAddress` solo devuelve las direcciones asignadas a tus interfaces."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t90",
+      "q": "Ejecutas `Get-NetRoute` y te salen también rutas IPv6 que no te interesan. ¿Qué parámetro usas para quedarte solo con las de IPv4?",
+      "options": [
+        "`-NextHop`",
+        "`-AddressFamily`",
+        "`-InterfaceAlias`",
+        "`-DestinationPrefix`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-AddressFamily` selecciona la familia de direcciones; con `IPv4` solo salen las rutas de ese protocolo (por ejemplo, `Get-NetRoute -AddressFamily IPv4`).",
+      "whyNot": {
+        "0": "`-NextHop` filtra por la IP del siguiente salto, no por la versión de IP.",
+        "2": "`-InterfaceAlias` filtra por el nombre del adaptador de red.",
+        "3": "`-DestinationPrefix` filtra por una red de destino concreta, como `10.0.0.0/24`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t91",
+      "q": "En la salida de `Get-NetRoute`, una ruta IPv4 de tu subred local muestra `NextHop 0.0.0.0`. ¿Qué significa?",
+      "options": [
+        "Es la ruta por defecto hacia Internet",
+        "Esa interfaz no tiene dirección IPv4",
+        "Se llega directo, sin pasar por un router",
+        "La métrica se calcula automáticamente"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`NextHop` es el router al que se entrega el paquete. Un `0.0.0.0` en una ruta de subred significa que el destino está en tu propia red y se entrega directamente por la interfaz.",
+      "whyNot": {
+        "0": "La ruta por defecto se reconoce porque su `DestinationPrefix` es `0.0.0.0/0`, no por el siguiente salto.",
+        "1": "Si una interfaz tiene IPv4 se comprueba con `Get-NetIPAddress`; el `NextHop` no habla de eso.",
+        "3": "La métrica es una columna aparte de la ruta y no se expresa con el siguiente salto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t92",
+      "q": "En un Linux con VirtualBox acabas de crear la primera red solo anfitrión. ¿Qué interfaz nueva aparece en el equipo anfitrión?",
+      "options": [
+        "`vboxnet0`",
+        "`enp0s3`",
+        "`virbr0`",
+        "`virbr0-nic`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "VirtualBox crea en el anfitrión interfaces llamadas `vboxnetN` para las redes solo anfitrión (un adaptador privado entre el anfitrión y las máquinas virtuales). La primera es `vboxnet0`.",
+      "whyNot": {
+        "1": "`enp0s3` es un nombre típico de Ethernet según su posición en el bus PCI, no un adaptador creado por VirtualBox.",
+        "2": "`virbr0` es el puente virtual de libvirt (KVM), otro sistema de virtualización distinto.",
+        "3": "`virbr0-nic` es una interfaz auxiliar del puente de libvirt."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t93",
+      "q": "Has instalado FreeBSD en VirtualBox con la tarjeta Intel PRO/1000 emulada. ¿Cómo se llamará su primera interfaz de red?",
+      "options": [
+        "`em0`",
+        "`re0`",
+        "`vtnet0`",
+        "`bge0`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "FreeBSD nombra las interfaces con el nombre de su controlador más un número. El controlador `em` maneja las tarjetas Intel PRO/1000, así que la primera es `em0`.",
+      "whyNot": {
+        "1": "`re` es el controlador de las tarjetas Realtek.",
+        "2": "`vtnet` es el controlador de la red paravirtualizada VirtIO, otro tipo de tarjeta virtual.",
+        "3": "`bge` es el controlador de los adaptadores Broadcom."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t94",
+      "q": "Estás en un Rocky Linux sin entorno gráfico y quieres editar una conexión con menús en la terminal, sin recordar todos los parámetros de `nmcli`. ¿Qué abres?",
+      "options": [
+        "`nm-connection-editor`",
+        "`nmcli`",
+        "`nm-applet`",
+        "`nmtui`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`nmtui` es la interfaz de texto de NetworkManager: menús interactivos en la propia terminal para crear, editar y activar conexiones.",
+      "whyNot": {
+        "0": "`nm-connection-editor` es un editor gráfico y necesita un escritorio.",
+        "1": "`nmcli` funciona con órdenes y parámetros escritos a mano, sin menús.",
+        "2": "`nm-applet` es el icono de red de la bandeja del escritorio, también gráfico."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t95",
+      "q": "En un Debian con `ifupdown` quieres que `eth1` se levante sola al arrancar, cuando se ejecuta `ifup -a`. ¿Qué palabra pones al principio de su línea en `/etc/network/interfaces`?",
+      "options": [
+        "`iface`",
+        "`source`",
+        "`mapping`",
+        "`auto`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Una línea `auto eth1` mete la interfaz en el conjunto que `ifup -a` activa automáticamente durante el arranque.",
+      "whyNot": {
+        "0": "`iface` define cómo se configura una interfaz (estática, DHCP...), pero no la incluye por sí sola en el arranque.",
+        "1": "`source` incorpora el contenido de otros ficheros de configuración.",
+        "2": "`mapping` sirve para asociar nombres lógicos a interfaces según condiciones; no las activa."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t96",
+      "q": "En el `/etc/network/interfaces` de un Debian quieres declarar la interfaz `lo` como bucle local de IPv4. ¿Qué línea escribes?",
+      "options": [
+        "`iface lo inet6 loopback`",
+        "`iface lo inet manual`",
+        "`iface lo inet loopback`",
+        "`iface lo inet6 static`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La forma es `iface <nombre> inet <método>`: `inet` es IPv4 y el método `loopback` configura la interfaz de bucle local (la dirección 127.0.0.1 que usa el equipo para hablar consigo mismo).",
+      "whyNot": {
+        "0": "`inet6` es la familia IPv6; esa línea configuraría el bucle local de IPv6, no el de IPv4.",
+        "1": "El método `manual` no asigna ninguna dirección; deja la configuración a otros mecanismos.",
+        "3": "`inet6 static` declara una dirección IPv6 fija, que no es el bucle local de IPv4."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t97",
+      "q": "Has editado `/etc/network/interfaces` en un Debian que usa `ifupdown` y quieres aplicar todos los cambios reiniciando el servicio de red. ¿Qué ejecutas?",
+      "options": [
+        "`systemctl restart systemd-networkd`",
+        "`systemctl daemon-reload`",
+        "`systemctl restart NetworkManager`",
+        "`systemctl restart networking`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En Debian, el servicio `networking` es el que lee `/etc/network/interfaces` y configura las interfaces con `ifupdown`; al reiniciarlo se vuelve a aplicar todo.",
+      "whyNot": {
+        "0": "`systemd-networkd` es otro gestor de red que lee ficheros `.network`, no este fichero.",
+        "1": "`daemon-reload` solo vuelve a leer las definiciones de servicios de systemd; no toca la red.",
+        "2": "`NetworkManager` gestiona sus propios perfiles y no lee `/etc/network/interfaces` de forma normal."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t98",
+      "q": "En un Debian de escritorio con `ifupdown` y NetworkManager instalados quieres que NetworkManager gestione las dos Ethernet. ¿Qué interfaz dejas declarada en `/etc/network/interfaces`?",
+      "options": [
+        "Las dos Ethernet",
+        "Solo la Ethernet de salida",
+        "Solo `lo`",
+        "`lo` y una Ethernet"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con la configuración por defecto de Debian, NetworkManager no toca las interfaces que aparecen en ese fichero. Si solo dejas `lo` (el bucle local), las dos Ethernet quedan libres para NetworkManager.",
+      "whyNot": {
+        "0": "Si siguen declaradas ahí, `ifupdown` las controla y NetworkManager no las gestiona.",
+        "1": "La Ethernet que dejes declarada seguiría bajo `ifupdown`.",
+        "3": "`lo` no molesta, pero la Ethernet que acompañe seguiría gestionada por `ifupdown`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t99",
+      "q": "En Debian con NetworkManager tienes un perfil guardado llamado «Cable» que ya no quieres que exista. ¿Qué ejecutas?",
+      "options": [
+        "`nmcli con down Cable`",
+        "`nmcli con delete Cable`",
+        "`nmcli con modify Cable autoconnect no`",
+        "`nmcli con show Cable`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`nmcli con delete` elimina la definición guardada del perfil, de modo que deja de estar disponible aunque reinicies.",
+      "whyNot": {
+        "0": "`down` solo desactiva la conexión ahora; el perfil sigue guardado.",
+        "2": "Con `autoconnect no` el perfil no se activa solo, pero sigue existiendo.",
+        "3": "`show` muestra las propiedades del perfil; no cambia nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t100",
+      "q": "Quieres crear desde la consola un perfil nuevo de NetworkManager indicando su tipo, su nombre y sus propiedades. ¿Qué subcomando de `nmcli connection` usas?",
+      "options": [
+        "`add`",
+        "`modify`",
+        "`up`",
+        "`reload`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`nmcli connection add` crea un perfil a partir de los parámetros que le das (tipo, nombre, interfaz, método IPv4...).",
+      "whyNot": {
+        "1": "`modify` cambia las propiedades de un perfil que ya existe.",
+        "2": "`up` activa un perfil ya guardado; no lo crea.",
+        "3": "`reload` vuelve a leer del disco los ficheros de perfiles, pero no inventa uno nuevo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t101",
+      "q": "En un Windows Server quieres listar las interfaces y ver, en una columna `Dhcp`, si el cliente DHCP está habilitado en cada una. ¿Qué cmdlet usas?",
+      "options": [
+        "`Get-NetIPInterface`",
+        "`Get-NetAdapter`",
+        "`Get-NetRoute`",
+        "`Get-NetIPAddress`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Get-NetIPInterface` devuelve los ajustes IP de cada interfaz, entre ellos si el cliente DHCP está habilitado (`Enabled`) o no.",
+      "whyNot": {
+        "1": "`Get-NetAdapter` informa del adaptador físico: MAC, velocidad, estado del enlace.",
+        "2": "`Get-NetRoute` solo lista las rutas de la tabla de enrutamiento.",
+        "3": "`Get-NetIPAddress` devuelve las direcciones asignadas, no los ajustes de DHCP de cada interfaz."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t102",
+      "q": "Con `Set-NetIPInterface` en un Windows Server vas a hacer que la tarjeta pida su IPv4 por DHCP. ¿Qué parámetro dejas en `Enabled`?",
+      "options": [
+        "`-Forwarding`",
+        "`-AutomaticMetric`",
+        "`-Dhcp`",
+        "`-RouterDiscovery`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-Dhcp Enabled` activa el cliente DHCP de la interfaz, que pasa a obtener su configuración IPv4 de un servidor en vez de tenerla fija.",
+      "whyNot": {
+        "0": "`-Forwarding` permite reenviar paquetes entre interfaces, es decir, que el equipo actúe como router.",
+        "1": "`-AutomaticMetric` hace que Windows calcule solo la métrica (la prioridad) de la interfaz.",
+        "3": "`-RouterDiscovery` controla si se descubren routers por la red; no pide direcciones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t103",
+      "q": "Un Windows Server usa DHCP y han cambiado el servidor que reparte direcciones. Quieres que todos sus adaptadores pidan de nuevo su IPv4. ¿Qué ejecutas en CMD?",
+      "options": [
+        "`ipconfig /renew`",
+        "`ipconfig /renew6`",
+        "`ipconfig /release`",
+        "`ipconfig /registerdns`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ipconfig /renew` pide al servidor DHCP que renueve la concesión IPv4 (la dirección que te presta por un tiempo) de todos los adaptadores.",
+      "whyNot": {
+        "1": "`/renew6` hace lo mismo, pero para DHCPv6, es decir, para IPv6.",
+        "2": "`/release` suelta la IPv4 actual sin pedir otra, así que te quedas sin dirección.",
+        "3": "`/registerdns` registra el nombre y la IP del equipo en el DNS; no renueva la concesión."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t104",
+      "q": "En un FreeBSD acabas de conectar `em0` a la red y quieres que pida ahora mismo una IPv4 al servidor DHCP, sin editar ficheros. ¿Qué ejecutas?",
+      "options": [
+        "`netstat -in`",
+        "`sysrc ifconfig_em0`",
+        "`dhclient em0`",
+        "`ifconfig em0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dhclient` es el cliente DHCP: al lanzarlo sobre una interfaz, envía la petición y configura la dirección que le conceda el servidor.",
+      "whyNot": {
+        "0": "`netstat -in` muestra estadísticas de las interfaces, sin pedir nada.",
+        "1": "`sysrc ifconfig_em0` solo lee el valor guardado en `/etc/rc.conf`.",
+        "3": "`ifconfig em0` enseña el estado de la tarjeta, pero no inicia ninguna petición DHCP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t105",
+      "q": "En un Rocky Linux quieres que el nombre `equipo.ejemplo.com` se conserve tras reiniciar y se gestione con systemd. ¿Qué ejecutas?",
+      "options": [
+        "`hostname equipo.ejemplo.com`",
+        "`hostnamectl set-hostname equipo.ejemplo.com`",
+        "`hostnamectl set-location equipo.ejemplo.com`",
+        "`hostnamectl set-deployment equipo.ejemplo.com`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`hostnamectl set-hostname` guarda el nombre del equipo de forma persistente a través de `systemd-hostnamed`, el servicio de systemd que gestiona ese dato.",
+      "whyNot": {
+        "0": "`hostname nombre` cambia el nombre solo mientras el sistema está encendido; al reiniciar se pierde.",
+        "2": "`set-location` rellena el campo descriptivo de ubicación física, no el nombre.",
+        "3": "`set-deployment` indica el entorno de despliegue (producción, pruebas...), no el nombre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t106",
+      "q": "Acabas de instalar FreeBSD y quieres darle un nombre fijo al equipo con la línea `hostname=\"equipo.ejemplo.com\"`. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/hosts`",
+        "`/etc/hostname`",
+        "`/boot/loader.conf`",
+        "`/etc/rc.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/etc/rc.conf` reúne los ajustes que FreeBSD aplica al arrancar (red, servicios y nombre del equipo), así que la variable `hostname` va ahí.",
+      "whyNot": {
+        "0": "`/etc/hosts` solo asocia nombres con direcciones IP; no fija el nombre de tu equipo.",
+        "1": "`/etc/hostname` es el fichero que usan las distribuciones Linux con systemd, no FreeBSD.",
+        "2": "`/boot/loader.conf` guarda opciones del cargador y del kernel, no el nombre del sistema."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t107",
+      "q": "Tienes un Windows Server recién instalado con un nombre aleatorio y quieres que pase a llamarse SRV1. ¿Qué cmdlet usas?",
+      "options": [
+        "`Rename-NetAdapter -NewName SRV1`",
+        "`Rename-Computer -NewName SRV1`",
+        "`Add-Computer -WorkGroupName SRV1`",
+        "`Set-NetConnectionProfile -Name SRV1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Rename-Computer` cambia el nombre del equipo (su hostname). El cambio se hace efectivo al reiniciar.",
+      "whyNot": {
+        "0": "`Rename-NetAdapter` renombra una tarjeta de red, no el equipo.",
+        "2": "`Add-Computer -WorkGroupName` mete el equipo en un grupo de trabajo llamado así; el nombre de la máquina no cambia.",
+        "3": "`Set-NetConnectionProfile -Name` cambia el nombre del perfil de la red a la que estás conectado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t108",
+      "q": "En Linux usabas `ip a` para ver la IPv4 y el prefijo de cada interfaz. ¿Qué cmdlet de PowerShell en un Windows Server hace algo equivalente?",
+      "options": [
+        "`Get-NetAdapter`",
+        "`Get-NetIPAddress`",
+        "`Get-NetNeighbor`",
+        "`Get-NetIPInterface`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Get-NetIPAddress` devuelve cada dirección IP con su longitud de prefijo y la interfaz a la que pertenece, igual que `ip a`.",
+      "whyNot": {
+        "0": "`Get-NetAdapter` da datos del adaptador (MAC, velocidad, estado del enlace), no de sus direcciones IP.",
+        "2": "`Get-NetNeighbor` equivale a `ip neigh`: la caché de vecinos con parejas IP y MAC.",
+        "3": "`Get-NetIPInterface` muestra ajustes como DHCP y métrica, pero no las direcciones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t109",
+      "q": "En un Windows Server necesitas ver, para cada adaptador, la IP, la máscara, la puerta de enlace y qué servidor DHCP concedió la dirección. ¿Qué ejecutas en CMD?",
+      "options": [
+        "`ipconfig /all`",
+        "`ipconfig`",
+        "`route print`",
+        "`ipconfig /displaydns`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ipconfig /all` amplía el informe normal con todos los detalles de cada adaptador: MAC, DNS y, si usa DHCP, el servidor que concedió la dirección.",
+      "whyNot": {
+        "1": "`ipconfig` sin opciones da solo un resumen (IP, máscara y puerta de enlace), sin los datos de DHCP.",
+        "2": "`route print` enseña la tabla de rutas, no los datos de cada adaptador.",
+        "3": "`ipconfig /displaydns` muestra la caché de resolución de nombres."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t110",
+      "q": "Quieres ver desde CMD la tabla de rutas de un Windows Server, con su máscara, puerta de enlace y métrica. ¿Qué orden usas?",
+      "options": [
+        "`route print`",
+        "`netstat -s`",
+        "`arp -a`",
+        "`ipconfig /all`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`route print` imprime la tabla de enrutamiento: cada red de destino con su máscara, la puerta de enlace por la que se sale y la métrica (la prioridad de la ruta).",
+      "whyNot": {
+        "1": "`netstat -s` muestra estadísticas por protocolo (TCP, UDP, IP...), no las rutas.",
+        "2": "`arp -a` enseña la caché de direcciones MAC asociadas a IP vecinas.",
+        "3": "`ipconfig /all` da la configuración IP de cada adaptador, no la tabla de rutas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t111",
+      "q": "Un usuario de Windows no llega a una web y quieres ver por qué routers pasa su tráfico, salto a salto. ¿Qué utilidad de CMD usas?",
+      "options": [
+        "`nslookup`",
+        "`netstat`",
+        "`tracert`",
+        "`ping`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`tracert` envía paquetes con un TTL que va subiendo (1, 2, 3...). Cada router que descarta uno responde, y así se ve la lista de routers del camino.",
+      "whyNot": {
+        "0": "`nslookup` consulta al DNS para traducir nombres a IP; no enseña el camino.",
+        "1": "`netstat` muestra las conexiones y estadísticas de tu propio equipo.",
+        "3": "`ping` solo dice si el destino contesta; no muestra los routers intermedios."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t112",
+      "q": "En un FreeBSD quieres ver la tabla de rutas con direcciones numéricas, sin que intente convertirlas en nombres. ¿Qué ejecutas?",
+      "options": [
+        "`netstat -in`",
+        "`netstat -sn`",
+        "`netstat -rn`",
+        "`netstat -an`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-r` pide la tabla de rutas y `-n` evita resolver nombres, así que `netstat -rn` enseña las rutas con IP puras.",
+      "whyNot": {
+        "0": "`netstat -in` muestra estadísticas de las interfaces, no las rutas.",
+        "1": "`netstat -sn` presenta estadísticas por protocolo.",
+        "3": "`netstat -an` lista sockets (conexiones y puertos en escucha), no rutas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t113",
+      "q": "En un FreeBSD quieres ver todos los sockets, incluidos los que esperan conexiones, con direcciones y puertos en número. ¿Qué orden usas?",
+      "options": [
+        "`netstat -m`",
+        "`netstat -an`",
+        "`netstat -rn`",
+        "`netstat -in`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-a` incluye también los sockets que solo esperan conexiones (los de servidor) y `-n` deja direcciones y puertos en número, sin traducir.",
+      "whyNot": {
+        "0": "`netstat -m` informa del uso de memoria de los buffers de red.",
+        "2": "`netstat -rn` enseña la tabla de rutas, no los sockets.",
+        "3": "`netstat -in` muestra estadísticas de cada interfaz de red."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap06-l12"
+    },
+    {
+      "id": "cap06-t114",
+      "q": "En Linux tu `ping` no termina hasta que pulsas Ctrl+C. Quieres enviar solo cuatro paquetes de eco y que pare solo. ¿Qué opción usas?",
+      "options": [
+        "`-t`",
+        "`-s`",
+        "`-i`",
+        "`-c`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ping -c 4` envía exactamente cuatro solicitudes de eco y termina mostrando el resumen. La `c` viene de «count» (contar).",
+      "whyNot": {
+        "0": "`-t` fija el TTL de los paquetes, es decir, cuántos routers pueden atravesar.",
+        "1": "`-s` cambia el tamaño de los datos de cada paquete.",
+        "2": "`-i` cambia el intervalo entre un paquete y el siguiente."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t115",
+      "q": "Creas con `nmcli con add` un perfil Ethernet y quieres atarlo a la tarjeta `enp0s8`. ¿Qué parámetro indica el nombre del dispositivo?",
+      "options": [
+        "`ifname`",
+        "`type`",
+        "`con-name`",
+        "`ipv4.method`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ifname` indica el nombre de la interfaz a la que se aplica el perfil, por ejemplo `ifname enp0s8`.",
+      "whyNot": {
+        "1": "`type` elige la tecnología de la conexión, por ejemplo `ethernet`.",
+        "2": "`con-name` pone nombre al perfil, no dice a qué tarjeta se aplica.",
+        "3": "`ipv4.method` decide cómo se obtiene la IPv4 (manual, automática por DHCP...)."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t116",
+      "q": "Al crear un perfil con `nmcli con add`, quieres llamarlo «interna» para activarlo después con `nmcli con up interna`. ¿Qué parámetro fija ese nombre?",
+      "options": [
+        "`con-name`",
+        "`ifname`",
+        "`autoconnect`",
+        "`ipv4.method`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`con-name` es el nombre legible del perfil de conexión: el que escribes después en `nmcli con up`, `down` o `delete`.",
+      "whyNot": {
+        "1": "`ifname` indica la tarjeta a la que se aplica el perfil, no cómo se llama el perfil.",
+        "2": "`autoconnect` decide si el perfil se activa solo; no lo nombra.",
+        "3": "`ipv4.method` define cómo se consigue la IPv4, no el nombre del perfil."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t117",
+      "q": "Quieres que un perfil de NetworkManager se active por sí solo al arrancar el equipo. ¿Qué parámetro de `nmcli con add` pones a `yes`?",
+      "options": [
+        "`save`",
+        "`autoconnect`",
+        "`con-name`",
+        "`ifname`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con `autoconnect yes`, NetworkManager activa el perfil automáticamente cuando el dispositivo esté disponible, por ejemplo al arrancar.",
+      "whyNot": {
+        "0": "`save` decide si el perfil se guarda en disco o solo en memoria; no lo activa.",
+        "2": "`con-name` solo le da nombre al perfil.",
+        "3": "`ifname` lo asocia a una tarjeta, pero no controla cuándo se activa."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t118",
+      "q": "Quieres que `Get-NetIPInterface` enseñe todos los adaptadores cuyo nombre empieza por `Ethernet`, usando un comodín. ¿Qué parámetro empleas?",
+      "options": [
+        "`-InterfaceAlias`",
+        "`-AddressFamily`",
+        "`-ConnectionState`",
+        "`-InterfaceIndex`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-InterfaceAlias` es el nombre del adaptador y admite comodines, así que `-InterfaceAlias \"Ethernet*\"` selecciona todos los que empiezan así.",
+      "whyNot": {
+        "1": "`-AddressFamily` filtra por IPv4 o IPv6.",
+        "2": "`-ConnectionState` filtra por si está conectada o desconectada.",
+        "3": "`-InterfaceIndex` selecciona por el número de índice de la interfaz, no por su nombre."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t119",
+      "q": "Analizas un paquete IPv6 que da vueltas por un bucle de rutas. ¿Qué campo de su cabecera baja una unidad en cada router hasta que el paquete se descarta?",
+      "options": [
+        "Traffic Class",
+        "Next Header",
+        "Hop Limit",
+        "Flow Label"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El Hop Limit es el equivalente IPv6 del TTL de IPv4: cada router le resta 1 y, cuando llega a 0, descarta el paquete. Así un bucle no dura para siempre.",
+      "whyNot": {
+        "0": "Traffic Class sirve para clasificar el tráfico por prioridad.",
+        "1": "Next Header indica qué viene a continuación (TCP, UDP u otra cabecera).",
+        "3": "Flow Label identifica los paquetes que pertenecen a un mismo flujo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t120",
+      "q": "Comparado con IPv4, ¿qué trabajo se ahorra un router al reenviar un paquete IPv6, porque su cabecera básica ya no lo incluye?",
+      "options": [
+        "Decrementar el límite de saltos",
+        "Consultar la tabla de rutas",
+        "Recalcular el checksum de cabecera",
+        "Distinguir la versión de IP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "IPv4 lleva una suma de control (checksum) de la cabecera que cada router debe recalcular porque el TTL cambia. IPv6 la eliminó para que el reenvío sea más rápido.",
+      "whyNot": {
+        "0": "En IPv6 el router sigue decrementando el Hop Limit en cada salto.",
+        "1": "Para decidir por dónde reenviar, el router sigue buscando el prefijo de destino en su tabla.",
+        "3": "El router sigue necesitando saber si el paquete es IPv4 o IPv6 para procesarlo bien."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t121",
+      "q": "En FreeBSD has cambiado la línea `ifconfig_em0` de `/etc/rc.conf` y quieres que la red tome el cambio sin reiniciar el equipo. ¿Qué ejecutas?",
+      "options": [
+        "`service netif restart`",
+        "`service routing restart`",
+        "`sysrc ifconfig_em0`",
+        "`service sshd restart`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`service netif restart` vuelve a configurar las interfaces de red con lo que dice `/etc/rc.conf`, así que aplica el cambio sin reiniciar el sistema.",
+      "whyNot": {
+        "1": "`service routing restart` recarga las rutas estáticas, pero no reconfigura las interfaces.",
+        "2": "`sysrc ifconfig_em0` solo muestra el valor guardado; no lo aplica.",
+        "3": "`service sshd restart` reinicia el servidor SSH, que no tiene que ver con la configuración de la tarjeta."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t122",
+      "q": "En un Rocky Linux quieres ver el estado de todas las tarjetas de red según NetworkManager, incluso las que no tienen ningún perfil asociado. ¿Qué ejecutas?",
+      "options": [
+        "`nmcli connection show`",
+        "`nmcli general status`",
+        "`nmcli radio`",
+        "`nmcli device status`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`nmcli device status` lista los dispositivos (las tarjetas) con su tipo, su estado y la conexión que usan, tengan perfil o no.",
+      "whyNot": {
+        "0": "`nmcli connection show` enumera los perfiles guardados, no las tarjetas; una sin perfil no aparecería.",
+        "1": "`nmcli general status` resume el estado global de NetworkManager, no el de cada tarjeta.",
+        "2": "`nmcli radio` solo informa de si el Wi-Fi y otras radios están habilitados."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t123",
+      "q": "En Debian has guardado en NetworkManager el perfil `enp0s8` y quieres activarlo ya, sin esperar al próximo arranque. ¿Qué ejecutas?",
+      "options": [
+        "`nmcli con reload`",
+        "`nmcli con show enp0s8`",
+        "`nmcli con up enp0s8`",
+        "`nmcli con modify enp0s8 autoconnect yes`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`nmcli con up` activa el perfil indicado y aplica su configuración en la interfaz en ese mismo momento.",
+      "whyNot": {
+        "0": "`reload` vuelve a leer los ficheros de perfiles del disco, pero no activa ninguno.",
+        "1": "`show` solo muestra las propiedades del perfil.",
+        "3": "`modify` cambia una propiedad (aquí, la activación automática en el futuro), sin activar el perfil ahora."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t124",
+      "q": "En Linux quieres que `ss` muestre solo los sockets que esperan conexiones, y no los ya establecidos. ¿Qué opción usas?",
+      "options": [
+        "`-l`",
+        "`-a`",
+        "`-p`",
+        "`-n`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ss -l` filtra y deja únicamente los sockets en escucha (`listening`), es decir, los que esperan que alguien se conecte.",
+      "whyNot": {
+        "1": "`-a` muestra todos: los que escuchan y también los ya conectados.",
+        "2": "`-p` añade el proceso que usa cada socket, pero no filtra.",
+        "3": "`-n` enseña los puertos en número en vez de nombre, pero no filtra."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t125",
+      "q": "Estás en un Linux moderno y la costumbre te lleva a escribir `route -n`. ¿Qué orden de `ip` te da la tabla de rutas y la puerta de enlace?",
+      "options": [
+        "`ip a`",
+        "`ip n`",
+        "`ip r`",
+        "`ss -tunlp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ip r` es la forma corta de `ip route`: muestra la tabla de rutas, y la línea que empieza por `default via` es la puerta de enlace por defecto.",
+      "whyNot": {
+        "0": "`ip a` (`ip address`) lista las interfaces y sus direcciones, no las rutas.",
+        "1": "`ip n` (`ip neigh`) muestra las MAC de los vecinos de la red local.",
+        "3": "`ss -tunlp` lista los puertos en escucha de tu equipo."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t126",
+      "q": "Tu Linux ya no trae `ifconfig`. ¿Qué orden de `ip` muestra las interfaces con su estado y sus direcciones?",
+      "options": [
+        "`ip r`",
+        "`ip a`",
+        "`ip n`",
+        "`ss -tunlp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ip a` es la forma corta de `ip address`: enseña cada interfaz con su estado (UP o DOWN) y sus direcciones IPv4 e IPv6.",
+      "whyNot": {
+        "0": "`ip r` (`ip route`) muestra la tabla de rutas.",
+        "2": "`ip n` (`ip neigh`) enseña las direcciones MAC de los vecinos de tu red.",
+        "3": "`ss -tunlp` lista los sockets TCP y UDP en escucha con su proceso."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t127",
+      "q": "Ejecutas `ip -c a` en lugar de `ip a`. ¿Qué diferencia notas en la salida?",
+      "options": [
+        "Sale todo en formato JSON",
+        "Cada interfaz ocupa una sola línea",
+        "Solo se listan las interfaces activas",
+        "El estado y las direcciones salen en color"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-c` viene de «color»: resalta con colores el estado del enlace y las direcciones IPv4 e IPv6, lo que hace la salida más fácil de leer. No cambia qué datos se muestran.",
+      "whyNot": {
+        "0": "El formato JSON se pide con `-j`, no con `-c`.",
+        "1": "Una interfaz por línea es lo que hace `-o`.",
+        "2": "Para ver solo las interfaces activas se usa `ip a show up`; `-c` no filtra nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t128",
+      "q": "Vas a hacer un script de Linux que lea con un parser de JSON las direcciones de red del equipo. ¿Qué opción de `ip` le añades a `ip a`?",
+      "options": [
+        "`-j`",
+        "`-o`",
+        "`-c`",
+        "`-4`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ip -j a` produce la salida en JSON, un formato pensado para que lo lean programas. Con `-j -p` además sale sangrada y más legible para una persona.",
+      "whyNot": {
+        "1": "`-o` pone cada interfaz en una sola línea de texto, cómodo para `grep` o `awk`, pero no es JSON.",
+        "2": "`-c` solo añade colores.",
+        "3": "`-4` limita la salida a las direcciones IPv4."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t129",
+      "q": "Al lanzar `ss -tul` el puerto 22 aparece escrito como `ssh`. ¿Qué opción añades para que salga el número?",
+      "options": [
+        "`-p`",
+        "`-a`",
+        "`-4`",
+        "`-n`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-n` muestra direcciones y puertos en número y evita traducirlos a nombres (`22` en vez de `ssh`), lo que además es más rápido.",
+      "whyNot": {
+        "0": "`-p` añade el proceso y su PID, pero los puertos seguirían saliendo con nombre.",
+        "1": "`-a` incluye también los sockets que no están en escucha; no cambia cómo se escriben los puertos.",
+        "2": "`-4` limita la salida a IPv4."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t130",
+      "q": "Un servicio escucha en UDP 69, pero al ejecutar `ss -tnlp` no lo ves. ¿Qué letra añades para que aparezcan también los sockets UDP?",
+      "options": [
+        "`-s`",
+        "`-a`",
+        "`-u`",
+        "`-4`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-t` solo muestra sockets TCP. Con `-u` salen también los UDP, como en `ss -tunlp`.",
+      "whyNot": {
+        "0": "`-s` muestra un resumen con estadísticas, no sockets concretos.",
+        "1": "`-a` añade sockets que no están en escucha, pero seguirían siendo solo TCP.",
+        "3": "`-4` limita la salida a IPv4; no incorpora UDP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t131",
+      "q": "Un compañero te pide que cambies la dirección IPv4 del perfil `enp0s8`, que ya existe en NetworkManager. ¿Qué subcomando de `nmcli connection` edita ese perfil?",
+      "options": [
+        "`add`",
+        "`show`",
+        "`up`",
+        "`modify`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`nmcli connection modify` cambia los ajustes guardados de un perfil, por ejemplo `ipv4.addresses`. Un perfil es el conjunto de datos de red de una interfaz. Luego se aplica con `nmcli connection up`.",
+      "whyNot": {
+        "0": "`add` crea un perfil nuevo desde cero; aquí el perfil ya existe y solo quieres tocar uno de sus valores.",
+        "1": "`show` solo muestra los perfiles o los datos de uno; no cambia nada.",
+        "2": "`up` activa un perfil para que se use; sirve para aplicar el cambio después, pero no lo escribe."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t132",
+      "q": "Has editado a mano el fichero de un perfil de NetworkManager. Al ejecutar `nmcli connection reload`, ¿qué consigues?",
+      "options": [
+        "Que el servicio se pare y arranque de nuevo",
+        "Que se relean del disco los perfiles guardados",
+        "Que las interfaces activas se desconecten",
+        "Que la interfaz pida otra IP al DHCP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`reload` hace que NetworkManager vuelva a leer los ficheros de perfiles que hay en disco, por eso detecta tu edición. Para que una interfaz use el cambio hay que activarla con `nmcli connection up`.",
+      "whyNot": {
+        "0": "Reiniciar el servicio es otra cosa: se hace con `systemctl restart NetworkManager`.",
+        "2": "`reload` no toca las conexiones que ya están en marcha.",
+        "3": "No contacta con ningún servidor DHCP; para eso se activa de nuevo el perfil con `nmcli connection up`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t133",
+      "q": "En un Debian vas a escribir tú mismo la IP de `enp0s8` en `/etc/network/interfaces`. ¿Qué método completa la línea `iface enp0s8 inet …`?",
+      "options": [
+        "`static`",
+        "`dhcp`",
+        "`auto`",
+        "`loopback`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `static` la dirección la fijas tú y debajo de esa línea se añaden `address` y `netmask`. En Rocky Linux, con NetworkManager, el equivalente es `ipv4.method manual`.",
+      "whyNot": {
+        "1": "Con `dhcp` la interfaz pediría su dirección a un servidor DHCP, justo lo contrario de ponerla a mano.",
+        "2": "`auto` no va en esa línea: se escribe en otra (`auto enp0s8`) para que la interfaz se levante al arrancar.",
+        "3": "`loopback` se usa para la interfaz virtual `lo`, no para una tarjeta de red real."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap06-l06"
+    },
+    {
+      "id": "cap06-t134",
+      "q": "Ejecutas `ip neigh` y un vecino de tu red aparece marcado como `REACHABLE`. ¿Qué significa?",
+      "options": [
+        "Que hace poco se confirmó su MAC para esa IP",
+        "Que tiene un puerto TCP abierto",
+        "Que es la puerta de enlace del equipo",
+        "Que su IP se la dio un servidor DHCP"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ip neigh` muestra la tabla de vecinos (IP y MAC). `REACHABLE` indica que la correspondencia se ha comprobado hace poco y sigue siendo válida.",
+      "whyNot": {
+        "1": "Esta tabla no habla de puertos; los puertos locales en escucha se ven con `ss`.",
+        "2": "La puerta de enlace se consulta con `ip route`, no con la tabla de vecinos.",
+        "3": "`ip neigh` no dice cómo obtuvo su dirección cada vecino."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t135",
+      "q": "Acabas de poner otra puerta de enlace con `defaultrouter` en el `/etc/rc.conf` de un servidor FreeBSD en producción y no puedes reiniciarlo. ¿Qué orden hace que use la ruta nueva?",
+      "options": [
+        "`service netif restart`",
+        "`netstat -rn`",
+        "`service routing restart`",
+        "`sysrc defaultrouter`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El servicio `routing` es el que lee en `/etc/rc.conf` las rutas y la puerta de enlace por defecto; reiniciarlo las aplica al momento. Es lo mismo que `/etc/rc.d/routing restart`.",
+      "whyNot": {
+        "0": "Reinicia las interfaces de red, pero no relee las rutas; se necesitaría además `service routing restart`.",
+        "1": "Solo muestra la tabla de rutas actual; no aplica nada de `/etc/rc.conf`.",
+        "3": "Consulta el valor guardado en `/etc/rc.conf`, pero no lo pone en marcha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t136",
+      "q": "Vas a cablear un tramo de 100 metros con cobre y necesitas 10 Gbps. ¿Qué categoría mínima de cable eliges?",
+      "options": [
+        "Cat 6",
+        "Cat 6a",
+        "Cat 5e",
+        "Cat 8"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cat 6a trabaja a 500 MHz y mantiene 10 Gbps en los 100 metros completos de un enlace de cobre.",
+      "whyNot": {
+        "0": "Cat 6 solo da 10 Gbps en tramos de menos de unos 55 m; a 100 m se queda en 1 Gbps.",
+        "2": "Cat 5e llega a 1 Gbps (1000BASE-T), no a 10 Gbps.",
+        "3": "Cat 8 da 25 o 40 Gbps, pero solo hasta 30 m, así que no es lo que se usa para 100 m."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t137",
+      "q": "El edificio de tu cliente tiene cableado Cat 5e en tramos de 100 m. ¿Qué velocidad máxima puedes esperar por ese cable?",
+      "options": [
+        "1 Gbps",
+        "100 Mbps",
+        "10 Gbps",
+        "40 Gbps"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cat 5e (100 MHz) admite 1000BASE-T, es decir, Gigabit Ethernet, hasta los 100 m de longitud.",
+      "whyNot": {
+        "1": "Eso es Fast Ethernet; Cat 5e permite más.",
+        "2": "A 100 m eso exige Cat 6a, una categoría superior.",
+        "3": "Es velocidad de Cat 8 y solo en tramos muy cortos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t138",
+      "q": "En un CPD quieres unir dos equipos con cable Cat 8 a 40 Gbps. ¿Cuál es la longitud máxima que mantiene esa velocidad?",
+      "options": [
+        "100 metros",
+        "55 metros",
+        "30 metros",
+        "300 metros"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cat 8 ofrece 25 o 40 Gbps, pero solo en tramos de 30 m. Por eso se usa para conectar equipos dentro del CPD (centro de datos).",
+      "whyNot": {
+        "0": "Es el máximo típico de Cat 5e, Cat 6 y Cat 6a a sus velocidades, no de Cat 8 a 40 Gbps.",
+        "1": "Es el límite de Cat 6 para llegar a 10 Gbps.",
+        "3": "Es una distancia propia de la fibra multimodo, no del cobre."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t139",
+      "q": "En una fábrica con mucho ruido eléctrico sustituyes cable UTP por STP o FTP. ¿Qué lleva el cable nuevo que el UTP no tiene?",
+      "options": [
+        "Una pantalla metálica",
+        "Un núcleo de vidrio",
+        "Ocho pares trenzados",
+        "Un conector diferente en cada punta"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "STP y FTP envuelven los pares (o el conjunto) con una malla o lámina metálica que frena las interferencias externas. UTP es el mismo cobre, pero sin esa pantalla.",
+      "whyNot": {
+        "1": "El vidrio es propio de la fibra óptica; STP y FTP siguen siendo de cobre.",
+        "2": "Todos llevan cuatro pares trenzados; no cambia el número.",
+        "3": "El tipo de pantalla no obliga a conectores distintos en los extremos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t140",
+      "q": "Un técnico dice que la fibra multimodo no sirve para unir dos ciudades porque sus haces de luz llegan desfasados al otro extremo. ¿Cómo se llama ese fenómeno?",
+      "options": [
+        "Diafonía entre pares",
+        "Dispersión modal",
+        "Interferencia electromagnética",
+        "Colisiones en el medio"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En una fibra multimodo viajan varios haces por caminos distintos y llegan en momentos distintos, lo que mezcla la señal. Por eso solo sirve en distancias cortas, unos 300 a 550 m a 10 Gbps.",
+      "whyNot": {
+        "0": "La diafonía es la interferencia entre pares de un cable de cobre; en fibra no hay pares.",
+        "2": "La fibra transmite luz y no la sufre.",
+        "3": "Las colisiones ocurren en medios compartidos, no son un efecto del haz de luz."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t141",
+      "q": "El router nuevo de la oficina anuncia «Wi-Fi 6». ¿Qué estándar IEEE 802.11 implementa?",
+      "options": [
+        "802.11ax",
+        "802.11ac",
+        "802.11n",
+        "802.11be"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "802.11ax es el estándar que se comercializa como Wi-Fi 6, y como Wi-Fi 6E si usa además la banda de 6 GHz.",
+      "whyNot": {
+        "1": "Es Wi-Fi 5.",
+        "2": "Es Wi-Fi 4.",
+        "3": "Es Wi-Fi 7, la generación posterior."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t142",
+      "q": "Un punto de acceso Wi-Fi 6E ofrece una banda de frecuencia que el Wi-Fi 6 normal no usa. ¿Cuál es?",
+      "options": [
+        "2,4 GHz",
+        "5 GHz",
+        "6 GHz",
+        "60 GHz"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Wi-Fi 6E es 802.11ax ampliado a la banda de 6 GHz, que está libre de la interferencia de los equipos antiguos.",
+      "whyNot": {
+        "0": "Wi-Fi 6 ya trabajaba en 2,4 GHz.",
+        "1": "Wi-Fi 6 ya trabajaba también en 5 GHz.",
+        "3": "Es una banda de otro estándar de muy corto alcance, no de Wi-Fi 6E."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t143",
+      "q": "Dos portátiles de tu LAN abren conexiones con el mismo puerto de origen y salen a Internet por un router con una sola IP pública (PAT). ¿Con qué asocia el router cada respuesta a su portátil?",
+      "options": [
+        "Con el puerto público asignado a cada conexión",
+        "Con la MAC de cada portátil",
+        "Con el TTL del paquete de vuelta",
+        "Con el nombre de cada equipo"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "PAT cambia el puerto de origen por uno libre y anota la pareja en su tabla NAT (traducción de direcciones). Cuando llega la respuesta a ese puerto, sabe a qué portátil devolverla.",
+      "whyNot": {
+        "1": "La MAC solo vale dentro de la red local; no viaja hasta el servidor remoto ni vuelve en la respuesta.",
+        "2": "El TTL baja en cada salto y no identifica a ningún equipo.",
+        "3": "El nombre del equipo no va en las cabeceras IP ni TCP del paquete."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t144",
+      "q": "Quieres que una máquina virtual de VirtualBox aparezca en tu red local con una IP del mismo rango que tu PC, como un equipo físico más. ¿Qué modo de red eliges?",
+      "options": [
+        "Red NAT",
+        "Solo anfitrión",
+        "Red interna",
+        "Adaptador puente"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En modo puente la VM se conecta directamente a la LAN física a través de la tarjeta del anfitrión y recibe una IP de esa misma red.",
+      "whyNot": {
+        "0": "La VM queda en una red privada que crea VirtualBox, con otro rango de IP.",
+        "1": "Usa una red virtual cerrada, separada de la LAN física.",
+        "2": "Solo comunica máquinas virtuales entre sí, sin llegar a la LAN."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t145",
+      "q": "Montas un laboratorio en VirtualBox donde las VM y tu PC anfitrión se vean entre sí, pero sin acceso a Internet. ¿Qué modo de red configuras?",
+      "options": [
+        "Red NAT",
+        "Solo anfitrión",
+        "Adaptador puente",
+        "Red interna"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con «Solo anfitrión» las VM y el anfitrión se unen a un conmutador virtual cerrado: se ven entre ellos, pero no tienen salida a Internet.",
+      "whyNot": {
+        "0": "Da a las VM salida a Internet, justo lo que no quieres.",
+        "2": "Conecta la VM a la LAN física, con la salida que esa red tenga.",
+        "3": "Comunica las VM entre sí, pero deja fuera al anfitrión."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t146",
+      "q": "Abres un cable de red de cobre y ves que sus hilos van enrollados de dos en dos. ¿Qué se consigue con ese trenzado?",
+      "options": [
+        "Reducir interferencias y diafonía",
+        "Alimentar los equipos por el cable",
+        "Tener más conductores disponibles",
+        "Poder enviar pulsos de luz"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Al trenzar el par, las interferencias externas y las que un par provoca en el vecino (diafonía) se cancelan en gran parte.",
+      "whyNot": {
+        "1": "La alimentación por Ethernet es otra función y no es el motivo del trenzado.",
+        "2": "El trenzado no cambia el número de hilos del cable.",
+        "3": "La luz se transmite por fibra óptica, no por cobre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t147",
+      "q": "Tienes cable Cat 6 y quieres usarlo a 10 Gbps. ¿Hasta qué longitud aproximada puedes llegar?",
+      "options": [
+        "15 metros",
+        "30 metros",
+        "55 metros",
+        "100 metros"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cat 6 solo alcanza 10 Gbps en tramos cortos, de menos de unos 55 m. Para 100 m a esa velocidad hace falta Cat 6a.",
+      "whyNot": {
+        "0": "Cat 6 llega bastante más lejos con esa velocidad.",
+        "1": "Es el límite de Cat 8 a 25 o 40 Gbps.",
+        "3": "A 100 m Cat 6 da solo 1 Gbps."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t148",
+      "q": "En una nave con motores enormes que generan mucho ruido electromagnético, ¿qué medio de transmisión no se ve afectado por ese ruido?",
+      "options": [
+        "La fibra óptica",
+        "El cable UTP",
+        "El cable STP",
+        "La red Wi-Fi"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La fibra transporta luz por un núcleo de vidrio, no corriente eléctrica, así que los campos electromagnéticos no la alteran.",
+      "whyNot": {
+        "1": "Es cobre sin pantalla y puede sufrir interferencias.",
+        "2": "Su pantalla reduce las interferencias, pero no lo hace inmune.",
+        "3": "Transmite por radio y las interferencias la afectan."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t149",
+      "q": "Comparas fibras: la multimodo tiene un núcleo mucho más ancho que la monomodo. ¿Qué diámetro de núcleo tiene la multimodo?",
+      "options": [
+        "9 µm",
+        "50 o 62,5 µm",
+        "125 µm",
+        "250 µm"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Su núcleo es ancho y deja viajar varios haces de luz a la vez. La monomodo, en cambio, usa unos 9 µm.",
+      "whyNot": {
+        "0": "Es el núcleo estrecho de la fibra monomodo.",
+        "2": "Es el diámetro habitual del revestimiento, la capa que rodea al núcleo.",
+        "3": "Es el diámetro habitual del recubrimiento exterior de protección."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t150",
+      "q": "Vas a conectar un enlace de fibra multimodo dentro de un edificio. ¿Qué tipo de emisor de luz llevan sus transceptores?",
+      "options": [
+        "LED o VCSEL",
+        "Láser de largo alcance",
+        "Lámpara halógena",
+        "Emisor de microondas"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La fibra multimodo se alimenta con diodos baratos de corto alcance: LED o láseres VCSEL.",
+      "whyNot": {
+        "1": "Ese tipo de láser es propio de la fibra monomodo.",
+        "2": "No se usa para transmitir datos por fibra.",
+        "3": "Las microondas son ondas de radio, no luz."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t151",
+      "q": "Un enlace de 40 km por fibra monomodo llega sin que los pulsos de luz se desfasen entre sí. ¿Por qué no sufre dispersión modal?",
+      "options": [
+        "Porque solo viaja un haz de luz",
+        "Porque su núcleo es más ancho",
+        "Porque lleva una malla metálica",
+        "Porque usa cuatro pares trenzados"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con un único haz por el núcleo no hay caminos distintos, así que todos los pulsos llegan a la vez. En multimodo, varios haces recorren trayectos diferentes y se desfasan.",
+      "whyNot": {
+        "1": "Es al revés: el núcleo monomodo es más estrecho, de unos 9 µm.",
+        "2": "La pantalla metálica es propia de cables de cobre como STP.",
+        "3": "Los pares trenzados son de cobre, no de fibra."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t152",
+      "q": "Un portátil antiguo dice que soporta «Wi-Fi 4». ¿A qué estándar IEEE 802.11 corresponde?",
+      "options": [
+        "802.11ac",
+        "802.11ax",
+        "802.11n",
+        "802.11be"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Wi-Fi 4 es el nombre comercial de 802.11n, el estándar que introdujo MIMO.",
+      "whyNot": {
+        "0": "Es Wi-Fi 5.",
+        "1": "Es Wi-Fi 6 y Wi-Fi 6E.",
+        "3": "Es Wi-Fi 7."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t153",
+      "q": "Un punto de acceso lleva en la caja la etiqueta «Wi-Fi 5». ¿Qué estándar IEEE 802.11 es?",
+      "options": [
+        "802.11n",
+        "802.11ac",
+        "802.11ax",
+        "802.11be"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Wi-Fi 5 es la denominación comercial de 802.11ac.",
+      "whyNot": {
+        "0": "Es Wi-Fi 4.",
+        "2": "Es Wi-Fi 6 y Wi-Fi 6E.",
+        "3": "Es Wi-Fi 7."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t154",
+      "q": "Consultas lo que define el estándar 802.11ac (Wi-Fi 5). ¿En qué banda de frecuencia se transmite?",
+      "options": [
+        "Solo en 2,4 GHz",
+        "En 2,4 y 5 GHz a la vez",
+        "Solo en 6 GHz",
+        "Solo en 5 GHz"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "802.11ac funciona únicamente en 5 GHz. Los equipos que además emiten en 2,4 GHz lo hacen con el estándar anterior, 802.11n.",
+      "whyNot": {
+        "0": "802.11ac no usa esa banda.",
+        "1": "Esas dos son las bandas de Wi-Fi 4 y de Wi-Fi 6.",
+        "2": "Esa banda llegó con Wi-Fi 6E."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t155",
+      "q": "Un fabricante presume de que su punto de acceso transmite con varias antenas a la vez (MIMO). ¿Con qué generación de Wi-Fi apareció esa técnica?",
+      "options": [
+        "Wi-Fi 4",
+        "Wi-Fi 5",
+        "Wi-Fi 6",
+        "Wi-Fi 7"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "MIMO (varias antenas para enviar y recibir a la vez) llegó con 802.11n, que es Wi-Fi 4.",
+      "whyNot": {
+        "1": "Añadió MU-MIMO de bajada, para atender a varios clientes a la vez, pero MIMO ya existía.",
+        "2": "Añadió OFDMA, un reparto del canal entre clientes.",
+        "3": "Añadió MLO y canales de 320 MHz."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t156",
+      "q": "En un estadio con cientos de móviles conectados a la vez, ¿qué técnica de Wi-Fi 6 reparte un mismo canal entre varios clientes?",
+      "options": [
+        "OFDMA",
+        "MLO",
+        "MIMO",
+        "WPA2"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "OFDMA divide el canal en trozos más pequeños y asigna cada trozo a un cliente distinto, lo que ayuda mucho en redes densas.",
+      "whyNot": {
+        "1": "Usa varios enlaces a la vez y llegó con Wi-Fi 7.",
+        "2": "Usa varias antenas y llegó con Wi-Fi 4.",
+        "3": "Es un sistema de seguridad, no un reparto del canal."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t157",
+      "q": "En una red IPv6, un equipo quiere descubrir a sus vecinos con NDP. ¿Sobre qué protocolo viajan los mensajes de NDP?",
+      "options": [
+        "TCP",
+        "UDP",
+        "ICMPv6",
+        "ARP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NDP (descubrimiento de vecinos) usa mensajes ICMPv6 para averiguar qué MAC tiene cada IP vecina, el trabajo que en IPv4 hacía ARP.",
+      "whyNot": {
+        "0": "NDP no abre conexiones TCP.",
+        "1": "NDP no envía datagramas UDP con puertos.",
+        "3": "Es el protocolo de IPv4 al que NDP sustituye."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t158",
+      "q": "Te piden el rango completo del bloque privado `172.16.0.0/12`. ¿Cuál es su última dirección?",
+      "options": [
+        "`172.16.255.255`",
+        "`172.24.255.255`",
+        "`172.255.255.255`",
+        "`172.31.255.255`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un /12 fija 12 bits de red, así que el bloque llega hasta la 172.31 y termina en `172.31.255.255`.",
+      "whyNot": {
+        "0": "Sería el final de un bloque /16, mucho más pequeño.",
+        "1": "Cae dentro del bloque, pero no es la última dirección.",
+        "2": "Queda fuera del bloque: sería el final de 172.0.0.0/8."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t159",
+      "q": "Para saber a qué red pertenece una IP, el equipo combina bit a bit la IP con la máscara. ¿Qué operación aplica?",
+      "options": [
+        "OR",
+        "AND",
+        "XOR",
+        "NOT"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "AND conserva los bits de red y pone a 0 los de host, y el resultado es la dirección de red.",
+      "whyNot": {
+        "0": "Pondría a 1 los bits de red en vez de conservarlos.",
+        "2": "Invertiría los bits de red en lugar de mantenerlos.",
+        "3": "Actúa sobre un solo valor; no combina la IP con la máscara."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t160",
+      "q": "Desde `192.168.1.50/24` abres una conexión con la impresora `192.168.1.100`; tu router es `192.168.1.1`. Antes de enviar el primer paquete, ¿de qué IP necesita tu equipo averiguar la MAC con ARP?",
+      "options": [
+        "`192.168.1.1`",
+        "`192.168.1.0`",
+        "`192.168.1.100`",
+        "`192.168.1.255`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El destino está en la misma red, así que el equipo no necesita al router: pregunta con ARP la MAC del propio destino y le entrega los datos directamente.",
+      "whyNot": {
+        "0": "Es la puerta de enlace, que solo se usa para destinos de otra red.",
+        "1": "Es la dirección de la red, no la de un equipo.",
+        "3": "Es la dirección de difusión de la red, no la de un destinatario."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t161",
+      "q": "Tu portátil quiere hablar con un servidor de otra red. Si capturas la trama que sale de su tarjeta, ¿a qué MAC va dirigida?",
+      "options": [
+        "La de su puerta de enlace",
+        "La del servidor remoto",
+        "La de difusión",
+        "La de su propia tarjeta"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La trama solo viaja por la red local, así que va dirigida al router, que es quien reenviará el paquete hacia el servidor.",
+      "whyNot": {
+        "1": "No se puede conocer: ARP no atraviesa los routers.",
+        "2": "La difusión se usa en la pregunta ARP, no en la trama con los datos.",
+        "3": "Esa es la MAC de origen de la trama, no la de destino."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t162",
+      "q": "Capturas el paquete IP que sale de tu portátil hacia un servidor situado en otra red, pasando por tu router. ¿Qué dirección aparece como IP de destino?",
+      "options": [
+        "La de la puerta de enlace",
+        "La de difusión de la red local",
+        "La del servidor final",
+        "La del siguiente router"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La IP de destino del paquete no cambia durante el viaje: sigue siendo la del servidor. Lo que cambia en cada salto son las MAC de la trama.",
+      "whyNot": {
+        "0": "Del router solo se usa la MAC en la trama, no su IP en el paquete.",
+        "1": "El paquete va a un único equipo, no a toda la red.",
+        "3": "Cada salto cambia las MAC, pero no sustituye la IP de destino."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t163",
+      "q": "Un router intermedio ya ha decidido que el paquete debe seguir hacia otro router. Al meterlo en una trama nueva, ¿qué MAC pone como destino?",
+      "options": [
+        "La del equipo que creó el paquete",
+        "La del siguiente router",
+        "La del servidor final",
+        "La de su propia interfaz de salida"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada trama va dirigida al siguiente salto, cuya MAC el router busca en su tabla ARP (o NDP en IPv6).",
+      "whyNot": {
+        "0": "Ese equipo es el origen del paquete, no el siguiente salto.",
+        "2": "El servidor está en otra red y su MAC no se conoce desde aquí.",
+        "3": "Esa es la MAC de origen de la nueva trama."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t164",
+      "q": "Tu empresa solo tiene una IP pública y quiere que todos los equipos salgan a Internet a la vez con ella. ¿Qué modalidad de NAT necesitas?",
+      "options": [
+        "PAT",
+        "NAT estático",
+        "NAT dinámico sin puertos",
+        "Encaminamiento sin NAT"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "PAT (también llamado NAPT o enmascaramiento) distingue cada conexión por el puerto público asignado, así que miles de equipos comparten una sola IP.",
+      "whyNot": {
+        "1": "Reserva una IP pública fija para cada IP privada.",
+        "2": "Necesita una IP pública libre por cada equipo que esté saliendo.",
+        "3": "Las IP privadas no se encaminan por Internet."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t165",
+      "q": "Miras el tráfico a ambos lados de un router con PAT. Un paquete de un portátil de la LAN cruza hacia Internet: ¿qué IP ha sustituido el router?",
+      "options": [
+        "La IP de destino",
+        "Las dos direcciones IP",
+        "La IP de origen",
+        "Ninguna de las dos"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Sustituye la IP privada del portátil por la IP pública del router; el destino sigue siendo el servidor remoto.",
+      "whyNot": {
+        "0": "Se modifica en la respuesta, cuando el paquete vuelve a la LAN.",
+        "1": "Al salir, el destino sigue siendo el servidor remoto.",
+        "3": "Sin cambiar el origen, la respuesta no podría volver a una IP privada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t166",
+      "q": "Al reescribir la IP y el puerto de origen de un segmento TCP, un router con PAT tiene que rehacer ciertos campos de control o el servidor descartaría el paquete. ¿Cuáles?",
+      "options": [
+        "Las sumas de comprobación de IP y TCP",
+        "La máscara de red",
+        "El puerto de destino",
+        "La dirección MAC del servidor"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La suma de comprobación detecta errores en el paquete. Como la IP y el puerto cambiados entran en ese cálculo, las sumas viejas ya no valdrían y el servidor lo rechazaría.",
+      "whyNot": {
+        "1": "La máscara no viaja dentro del paquete.",
+        "2": "El puerto de destino no cambia al salir.",
+        "3": "El router no necesita conocer la MAC del servidor remoto."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t167",
+      "q": "Vas a configurar la ruta por defecto de un equipo con IPv6. ¿Cómo se escribe ese prefijo?",
+      "options": [
+        "`::1/128`",
+        "`fe80::/10`",
+        "`ff00::/8`",
+        "`::/0`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El prefijo `/0` coincide con cualquier destino, igual que `0.0.0.0/0` en IPv4.",
+      "whyNot": {
+        "0": "Es la dirección de loopback del propio equipo.",
+        "1": "Es el bloque de direcciones link local.",
+        "2": "Es el bloque de multidifusión (multicast)."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t168",
+      "q": "Dos salidas a Internet conviven en la tabla de rutas de tu Linux: `default … metric 100` y `default … metric 200`. ¿Qué ruta aplica el kernel?",
+      "options": [
+        "La de métrica 200",
+        "La de métrica 100",
+        "Las dos, alternando",
+        "La última que se añadió"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Entre rutas con el mismo prefijo, el kernel elige la de métrica más baja, que es la más preferida.",
+      "whyNot": {
+        "0": "Una métrica mayor significa menos preferencia.",
+        "2": "Con métricas distintas no se reparte el tráfico.",
+        "3": "Decide la métrica, no el orden en que se añadieron."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t169",
+      "q": "En un Linux moderno tu tarjeta de red se llama `enp0s3` en lugar de `eth0`. ¿Qué componente le asigna ese nombre predictivo?",
+      "options": [
+        "`udev`",
+        "`dhclient`",
+        "`iproute2`",
+        "NetworkManager"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`systemd-udevd` construye el nombre a partir de la posición de la tarjeta en el hardware, para que no cambie entre reinicios.",
+      "whyNot": {
+        "1": "Pide una IP por DHCP para una interfaz que ya existe.",
+        "2": "Es el conjunto de órdenes como `ip` y `ss`, que consultan y configuran la red.",
+        "3": "Configura las interfaces, pero no es quien les pone el nombre."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t170",
+      "q": "Ves una interfaz llamada `enp0s3` y otra `wlp2s0`. ¿Qué indican las dos primeras letras, `en`, de la primera?",
+      "options": [
+        "Que tiene IP asignada",
+        "Que es una tarjeta Wi-Fi",
+        "Que es una tarjeta Ethernet",
+        "Que está activada"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En los nombres predictivos, `en` es Ethernet (cable) y `wl` es una tarjeta inalámbrica (WLAN).",
+      "whyNot": {
+        "0": "El nombre no depende de la configuración IP.",
+        "1": "Las inalámbricas empiezan por `wl`.",
+        "3": "El nombre no cambia con el estado; eso se ve con `ip a`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t171",
+      "q": "Al mirar `/etc/hosts` en un Debian ves una línea que asocia `127.0.1.1` con el nombre de tu equipo. ¿Para qué sirve?",
+      "options": [
+        "Para indicar el servidor DNS",
+        "Para resolver el nombre del propio equipo",
+        "Para indicar la puerta de enlace",
+        "Para resolver el nombre `localhost`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Debian la añade cuando el equipo no tiene una IP fija que asociar a su nombre, de modo que ese nombre se resuelve en local sin preguntar al DNS.",
+      "whyNot": {
+        "0": "Los servidores DNS se escriben en `/etc/resolv.conf`, no aquí.",
+        "2": "La puerta de enlace está en la tabla de rutas, no en `/etc/hosts`.",
+        "3": "`localhost` se asocia a `127.0.0.1`, no a `127.0.1.1`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t172",
+      "q": "Has renombrado un servidor Windows desde PowerShell con `Rename-Computer`, pero `hostname` sigue mostrando el nombre viejo. ¿Qué falta?",
+      "options": [
+        "Reiniciar el equipo",
+        "Vaciar la caché DNS",
+        "Cerrar la sesión del usuario",
+        "Renovar la concesión DHCP"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Windows usa el nombre nuevo al arrancar de nuevo. Con el parámetro `-Restart`, la propia orden reinicia al terminar.",
+      "whyNot": {
+        "1": "`ipconfig /flushdns` borra nombres ya resueltos; no cambia el nombre del equipo.",
+        "2": "No basta: el nombre se aplica al arrancar el sistema, no al iniciar sesión.",
+        "3": "`ipconfig /renew` pide una dirección IP; no aplica ningún nombre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t173",
+      "q": "Nadie ha configurado rutas a mano, pero `ip route` ya lista `10.0.2.0/24 dev enp0s3 proto kernel scope link`. ¿De dónde sale, según `proto kernel`?",
+      "options": [
+        "Que el kernel la creó al asignar la IP",
+        "Que solo sirve para tráfico del kernel",
+        "Que la añadió un servidor DHCP",
+        "Que la escribió un administrador"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cuando asignas una dirección a una interfaz, el kernel añade solo la ruta de esa red y la marca con `proto kernel`.",
+      "whyNot": {
+        "1": "Cualquier programa que envíe datos a esa red la usa.",
+        "2": "Eso se vería como `proto dhcp`.",
+        "3": "Se vería como `proto static`, o `proto boot` si se añadió con `ip route add`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap06-t174",
+      "q": "Una línea de `ip route` dice `default via 10.0.2.1 dev enp0s3 src 10.0.2.15`. Respecto a la IP que aparece tras `src`, ¿qué es?",
+      "options": [
+        "La IP de la puerta de enlace",
+        "La IP del servidor DHCP",
+        "La IP propia con la que salen los paquetes",
+        "La IP del servidor DNS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El campo `src` indica qué dirección del propio equipo se pone como origen cuando el tráfico sale por esa ruta.",
+      "whyNot": {
+        "0": "Esa es la que sigue a `via`: `10.0.2.1`.",
+        "1": "Esa línea no dice cuál es el servidor DHCP.",
+        "3": "Los servidores DNS no aparecen en la tabla de rutas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t175",
+      "q": "Instalas un servidor web en Windows Server y desde PowerShell quieres ver si hay un proceso a la escucha en el puerto 80. ¿Qué cmdlet te lo enseña?",
+      "options": [
+        "`Get-NetRoute`",
+        "`Get-NetTCPConnection`",
+        "`Get-NetAdapter`",
+        "`Get-NetIPAddress`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Muestra los sockets TCP con su puerto y su estado; los que esperan clientes aparecen como `Listen`. Es el equivalente de `ss` en Linux.",
+      "whyNot": {
+        "0": "Muestra la tabla de rutas.",
+        "2": "Muestra las tarjetas de red y su estado.",
+        "3": "Muestra las direcciones IP de las interfaces."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t176",
+      "q": "Quieres que tu equipo resuelva `web.local` como `10.0.0.5` sin usar DNS. ¿Qué línea escribes en el fichero `hosts`?",
+      "options": [
+        "`10.0.0.5 web.local`",
+        "`web.local 10.0.0.5`",
+        "`web.local IN A 10.0.0.5`",
+        "`10.0.0.5=web.local`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El formato del fichero es primero la IP y luego, separados por espacios, uno o varios nombres.",
+      "whyNot": {
+        "1": "Tiene el orden invertido: la IP va primero.",
+        "2": "Es la sintaxis de un registro dentro de una zona DNS, no del fichero `hosts`.",
+        "3": "El fichero separa los campos con espacios, no con `=`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t177",
+      "q": "Un compañero te pregunta en qué capa del modelo OSI trabaja un router. ¿Qué le respondes?",
+      "options": [
+        "En la capa 3, de red",
+        "En la capa 2, de enlace",
+        "En la capa 4, de transporte",
+        "En la capa 7, de aplicación"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El router decide por dónde enviar cada paquete mirando su IP de destino, y las IP pertenecen a la capa de red.",
+      "whyNot": {
+        "1": "Es la capa de los switches, que usan direcciones MAC.",
+        "2": "Es la de TCP y UDP, con sus puertos.",
+        "3": "Es la de protocolos como HTTP o LDAP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap06-t178",
+      "q": "Un paquete IP llega a un router con varias interfaces. ¿Qué consulta para decidir por cuál lo reenvía?",
+      "options": [
+        "La tabla de direcciones MAC",
+        "La tabla ARP",
+        "La tabla de conntrack",
+        "La tabla de enrutamiento"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Esa tabla relaciona cada red de destino con una interfaz de salida o con el siguiente salto.",
+      "whyNot": {
+        "0": "La usa un switch para elegir el puerto de salida.",
+        "1": "Relaciona una IP vecina con su MAC, pero una vez elegida la ruta.",
+        "2": "Guarda las conexiones en curso para el cortafuegos y el NAT, no las rutas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t179",
+      "q": "Una empresa usa direcciones `192.168.x.x` en toda su red. ¿Por qué esos equipos necesitan NAT para salir a Internet?",
+      "options": [
+        "Porque esas IP no se enrutan en Internet",
+        "Porque cambian en cada arranque",
+        "Porque no admiten conexiones TCP",
+        "Porque no pueden consultar un DNS"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los rangos privados (RFC 1918) solo valen dentro de cada red, así que sin traducirlos a una IP pública las respuestas no sabrían volver.",
+      "whyNot": {
+        "1": "Eso depende de DHCP; una IP privada también puede ser fija.",
+        "2": "Las IP privadas admiten TCP, UDP e ICMP.",
+        "3": "Pueden usar cualquier DNS que alcancen."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap06-t180",
+      "q": "Capturas con `tcpdump` el primer paquete de una conexión TCP nueva. ¿Qué bandera lleva activa el cliente en ese paquete?",
+      "options": [
+        "FIN",
+        "SYN",
+        "RST",
+        "PSH"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`SYN` es el primer paso del saludo de tres vías con el que un cliente pide abrir una conexión. Un cortafuegos con estado lo ve como conexión nueva.",
+      "whyNot": {
+        "0": "Pide cerrar la conexión de forma ordenada.",
+        "2": "Corta la conexión de golpe o la rechaza.",
+        "3": "Pide entregar cuanto antes los datos a la aplicación."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

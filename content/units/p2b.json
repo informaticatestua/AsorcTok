@@ -2534,6 +2534,2984 @@
       "src": "practica",
       "level": 2,
       "lesson": "p2b-l14"
+    },
+    {
+      "id": "p2b-t35",
+      "q": "Montas el arranque por red de un aula con PXELINUX. ¿Qué cargador sirve TFTP y cómo se nombra el fichero de menú propio de cada equipo?",
+      "options": [
+        "`pxelinux.0`; los ficheros de `pxelinux.cfg/` se nombran por hostname",
+        "`pxelinux.0`; los ficheros de `pxelinux.cfg/` se nombran por MAC",
+        "`isolinux.bin`; los ficheros de `isolinux.cfg/` se nombran por MAC",
+        "`pxelinux.efi`; los ficheros de `pxelinux.d/` se nombran por serie"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El cliente descarga por TFTP el cargador `pxelinux.0` (en Rocky, desde `/var/lib/tftpboot/`) y este busca en la carpeta `pxelinux.cfg/` un fichero llamado como su MAC; si no está, prueba con su IP en hexadecimal y al final con `default`.",
+      "whyNot": {
+        "0": "PXELINUX no conoce el nombre del equipo: cuando arranca solo tiene su MAC y su IP, así que busca ficheros con esos datos.",
+        "2": "`isolinux.bin` es el cargador para arrancar desde CD o DVD, no desde la red.",
+        "3": "Ese cargador y esa carpeta no existen en el arranque PXE clásico, y PXELINUX nunca usa el número de serie."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t36",
+      "q": "Quieres que un cliente PXE arranque con el mismo kernel que ya usa tu servidor Rocky Linux. Has copiado `/boot/vmlinuz-$(uname -r)` a la raíz de TFTP como `vmlinuz`. ¿Qué copias como `initrd.img`?",
+      "options": [
+        "`/boot/initramfs-$(uname -m).img`",
+        "`/boot/System.map-$(uname -r)`",
+        "`/boot/initramfs-$(uname -r).img`",
+        "`/boot/config-$(uname -r)`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El `initramfs` es un pequeño sistema de ficheros en RAM con los módulos que el kernel necesita al arrancar. Debe ser el de la misma versión que el kernel, y `uname -r` da esa versión.",
+      "whyNot": {
+        "0": "`uname -m` devuelve la arquitectura (`x86_64`), no la versión del kernel, así que ese fichero no existe.",
+        "1": "`System.map` es la tabla de símbolos del kernel, útil para depurar; no es un disco RAM inicial.",
+        "3": "Es la configuración con la que se compiló el kernel, un fichero de texto que no se puede arrancar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t37",
+      "q": "Un cliente PXE recibe su IP, pero no sabe a qué máquina pedir el cargador de arranque. ¿Qué sentencia de `dhcpd.conf` le da la IP del servidor TFTP?",
+      "options": [
+        "`filename \"pxelinux.0\";`",
+        "`option routers 192.168.26.1;`",
+        "`option domain-name-servers 192.168.26.10;`",
+        "`next-server 192.168.26.10;`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`next-server` es la sentencia de dhcpd que rellena la IP del servidor de arranque (equivale a la opción DHCP 66). Con ella y con `filename`, el cliente sabe de dónde y qué descargar.",
+      "whyNot": {
+        "0": "`filename` indica el nombre del fichero a descargar, no la máquina de la que se descarga.",
+        "1": "`option routers` da la puerta de enlace para salir de la red, no el servidor de arranque.",
+        "2": "Esa opción reparte los servidores DNS que resolverán nombres, nada que ver con TFTP."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t38",
+      "q": "En FreeBSD, el DHCP ya anuncia al cliente PXE el servidor TFTP y el cargador `pxeboot`. ¿Qué opción DHCP le dice dónde está la raíz NFS que va a montar?",
+      "options": [
+        "`option root-path`",
+        "`next-server`",
+        "`filename`",
+        "`option host-name`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`root-path` (opción 17 de DHCP) lleva el servidor y la carpeta que el cliente debe montar por NFS como raíz, con un formato como `192.168.26.10:/srv/nfs/rootfs`.",
+      "whyNot": {
+        "1": "Solo da la IP del servidor TFTP donde está el cargador; no habla de NFS.",
+        "2": "Es el nombre del cargador de arranque, no la ubicación de la raíz.",
+        "3": "Asigna el nombre de host al cliente; no indica ningún recurso de red."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t39",
+      "q": "Enciendes un cliente PXE y la ROM de su tarjeta se queda esperando: nadie le contesta a su petición de dirección. ¿Qué servicio del servidor Rocky Linux revisas primero con `systemctl status`?",
+      "options": [
+        "`tftp`",
+        "`nfs-server`",
+        "`dhcpd`",
+        "`httpd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Lo primero que hace un cliente PXE es pedir una IP por difusión, y quien responde es el servidor DHCP (`dhcpd`). Si no contesta, el arranque se queda parado antes de usar TFTP o NFS.",
+      "whyNot": {
+        "0": "TFTP entrega ficheros de arranque, pero solo después de que el cliente tenga IP.",
+        "1": "NFS sirve la raíz al final del proceso; el cliente aún no ha llegado hasta ahí.",
+        "3": "Apache sirve páginas web (aquí, el `ks.cfg` de Kickstart) y no interviene en dar una IP."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t40",
+      "q": "En un aula con equipos sin disco que funcionan como clientes ligeros (estilo LTSP), ¿cómo se reparte el trabajo?",
+      "options": [
+        "El SO está en el disco del puesto y las aplicaciones corren en el servidor",
+        "El SO llega por red a la RAM del puesto y las aplicaciones corren en el puesto",
+        "El SO llega por red a la RAM del puesto y las aplicaciones corren en el servidor",
+        "El SO está en el disco del puesto y las aplicaciones corren en el puesto"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un cliente ligero descarga por red solo lo imprescindible para arrancar y lo carga en su memoria RAM. Los programas que el usuario abre se ejecutan en el servidor, y el puesto solo muestra la pantalla.",
+      "whyNot": {
+        "0": "Estos puestos no tienen disco, así que no pueden guardar ahí el sistema.",
+        "1": "Si las aplicaciones corrieran en el puesto sería un cliente pesado; en un cliente ligero la carga recae en el servidor.",
+        "3": "Es un ordenador normal, no un cliente ligero sin disco."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t41",
+      "q": "Un puesto sin disco se enciende y acaba trabajando con su raíz alojada en el servidor. ¿Qué servicios del servidor intervienen y en qué orden?",
+      "options": [
+        "TFTP, después DHCP y por último NFS",
+        "DHCP, después TFTP y por último NFS",
+        "DHCP, después NFS y por último TFTP",
+        "NFS, después TFTP y por último DHCP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Primero DHCP da la IP y dice dónde está el cargador. Luego TFTP descarga cargador, kernel e initrd. Por último, el kernel ya arrancado monta su raíz con NFS.",
+      "whyNot": {
+        "0": "Sin IP el cliente no puede hablar con el servidor TFTP, así que DHCP tiene que ir antes.",
+        "2": "El kernel y el cargador se bajan por TFTP antes de que exista un sistema que pueda montar nada por NFS.",
+        "3": "NFS monta la raíz al final; el cliente aún no tiene ni IP ni kernel al empezar."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t42",
+      "q": "Con ISC dhcpd configurado con `next-server` y `filename \"pxelinux.0\"`, inspeccionas la respuesta DHCP a bajo nivel. ¿En qué campo de la cabecera BOOTP viaja la IP del servidor TFTP?",
+      "options": [
+        "`yiaddr`",
+        "`file`",
+        "`siaddr`",
+        "`sname`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "DHCP hereda la cabecera de BOOTP. `siaddr` (\"server IP address\") es el campo donde dhcpd escribe la IP que le pones a `next-server`; `file` lleva el cargador y `yiaddr` la IP del cliente.",
+      "whyNot": {
+        "0": "Es la IP que se ofrece al propio cliente (\"your IP address\"), no la del servidor de arranque.",
+        "1": "Contiene el nombre del fichero de arranque, que sale de `filename`.",
+        "3": "Guarda el nombre del servidor como texto; la IP del servidor TFTP va en otro campo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t43",
+      "q": "Preparas la raíz de TFTP en Rocky Linux y necesitas los ficheros `pxelinux.0`, `menu.c32` y `ldlinux.c32`. ¿Qué paquete los trae?",
+      "options": [
+        "`tftp-server`",
+        "`dhcp-server`",
+        "`nfs-utils`",
+        "`syslinux`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`syslinux` es el paquete que contiene PXELINUX y sus módulos de menú; quedan en `/usr/share/syslinux/` y tú los copias a la raíz de TFTP para que los clientes puedan descargarlos.",
+      "whyNot": {
+        "0": "Instala el servidor que reparte ficheros, pero no incluye los cargadores de arranque.",
+        "1": "Trae el servicio `dhcpd` que reparte IP; los cargadores no vienen en él.",
+        "2": "Contiene las herramientas de NFS (`exportfs`, `showmount`), no cargadores."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t44",
+      "q": "Un menú PXELINUX arranca con `DEFAULT menu.c32` y añades la línea `PROMPT 0`. ¿Qué cambia al arrancar el cliente?",
+      "options": [
+        "No aparece la línea de comandos `boot:`",
+        "El menú desaparece y arranca la opción por defecto",
+        "Se salta la espera y arranca sin preguntar",
+        "El cliente arranca desde su disco local"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`PROMPT` decide si PXELINUX enseña el indicador `boot:` donde se teclean órdenes. Con `PROMPT 0` ese indicador no se muestra y el usuario solo ve el menú.",
+      "whyNot": {
+        "1": "El menú sigue visible: `DEFAULT menu.c32` es justo lo que lo muestra.",
+        "2": "La espera depende de `TIMEOUT`, no de `PROMPT`.",
+        "3": "Para eso existe `LOCALBOOT`; `PROMPT` solo controla si sale `boot:`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t45",
+      "q": "Un menú PXELINUX contiene `TIMEOUT 300` y `ONTIMEOUT LinuxLive`. El cliente llega al menú y nadie toca el teclado. ¿Qué pasa?",
+      "options": [
+        "Arranca la entrada LinuxLive a los 300 segundos",
+        "El cliente vuelve al firmware a los 30 segundos",
+        "El cliente vuelve al firmware a los 300 segundos",
+        "Arranca la entrada LinuxLive a los 30 segundos"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`TIMEOUT` se mide en décimas de segundo: 300 equivale a 30 s. Pasado ese tiempo sin pulsar nada, PXELINUX ejecuta la etiqueta que indica `ONTIMEOUT`.",
+      "whyNot": {
+        "0": "`TIMEOUT` no cuenta en segundos, sino en décimas de segundo, por eso 300 son 30 segundos.",
+        "1": "`ONTIMEOUT` indica qué entrada se arranca al agotarse la espera; no sale del menú.",
+        "2": "Se equivocan la unidad (son décimas) y la acción, porque lo que hace es arrancar la entrada indicada."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t46",
+      "q": "Quieres que una entrada del menú PXE enseñe otro texto al usuario, pero que `ONTIMEOUT` siga apuntando a ella sin tocar nada más. ¿Qué línea modificas?",
+      "options": [
+        "`LABEL`",
+        "`MENU TITLE`",
+        "`MENU LABEL`",
+        "`DEFAULT`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`LABEL` da a cada entrada un nombre interno y `MENU LABEL` el texto que lee el usuario. Si cambias solo `MENU LABEL`, la entrada se ve distinta pero sigue respondiendo al mismo identificador.",
+      "whyNot": {
+        "0": "Es el identificador interno que usan `ONTIMEOUT` y `DEFAULT`; cambiarlo rompería esa referencia.",
+        "1": "Es el título general de todo el menú, no el texto de una entrada.",
+        "3": "Dice qué entrada o módulo se ejecuta por defecto; no cambia el texto que se ve."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t47",
+      "q": "Quieres una entrada en el menú PXE que haga que el equipo siga con el sistema que ya tiene instalado en su disco. ¿Qué línea pones en ella?",
+      "options": [
+        "`TIMEOUT 0`",
+        "`LOCALBOOT 0`",
+        "`PROMPT 0`",
+        "`DEFAULT menu.c32`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`LOCALBOOT 0` le pide a PXELINUX que abandone el arranque por red y pase el control al arranque normal del disco local del equipo.",
+      "whyNot": {
+        "0": "Pone a cero la espera del menú (la desactiva), pero no arranca el disco local.",
+        "2": "Solo oculta el indicador `boot:`; no cambia de dónde arranca el equipo.",
+        "3": "Carga el módulo que dibuja el menú, que es lo contrario de salir de él."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t48",
+      "q": "Escribes la entrada del menú PXE para un kernel cuya raíz es una carpeta que el servidor exporta por NFS, con escritura, y con la red por DHCP. ¿Qué línea necesitas?",
+      "options": [
+        "`APPEND root=tftp:192.168.26.10:/srv/nfs/rootfs rw ip=dhcp`",
+        "`MENU LABEL root=nfs:192.168.26.10:/srv/nfs/rootfs rw ip=dhcp`",
+        "`KERNEL root=nfs:192.168.26.10:/srv/nfs/rootfs rw ip=dhcp`",
+        "`APPEND root=nfs:192.168.26.10:/srv/nfs/rootfs rw ip=dhcp`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`APPEND` envía parámetros al kernel. Con `root=nfs:servidor:/ruta` le dices que su raíz está en un recurso NFS, con `rw` que sea de lectura y escritura y con `ip=dhcp` que configure la red por DHCP.",
+      "whyNot": {
+        "0": "El kernel no sabe montar su raíz con `tftp`; los tipos válidos aquí son `nfs`, un dispositivo, etc.",
+        "1": "`MENU LABEL` solo es el texto del menú; esos parámetros no llegarían al kernel.",
+        "2": "`KERNEL` solo lleva el nombre del fichero del kernel; los parámetros van en `APPEND`."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t49",
+      "q": "Los clientes NFS necesitan averiguar en qué puerto atiende cada programa RPC del servidor (como `mountd`). ¿Qué servicio se lo dice y en qué puerto escucha?",
+      "options": [
+        "`rpcbind`, puerto 2049",
+        "`rpcbind`, puerto 111",
+        "`mountd`, puerto 111",
+        "`nfs-server`, puerto 2049"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`rpcbind` (el portmapper) escucha en el puerto 111 y responde a qué puerto usa cada programa RPC. Sin él, un cliente NFSv3 no encuentra `mountd` para montar la exportación.",
+      "whyNot": {
+        "0": "Es correcto el servicio, pero 2049 es el puerto de `nfsd`, el servidor NFS propiamente dicho.",
+        "2": "`mountd` atiende las peticiones de montaje; quien las registra es `rpcbind`.",
+        "3": "`nfs-server` es el servicio que atiende los datos por 2049, pero no hace de directorio de programas RPC."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t50",
+      "q": "En el servidor Rocky Linux tienes abiertos `tftp`, `dhcp` y `nfs` en firewalld. El cliente PXE baja el kernel, pero no logra montar su raíz: no llega ni al portmapper ni al demonio de montaje. ¿Qué servicios faltan?",
+      "options": [
+        "`rpc-bind` y `mountd`",
+        "`rpc-bind` y `http`",
+        "`dns` y `mountd`",
+        "`dns` y `http`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Para montar por NFSv3, el cliente consulta primero al portmapper (servicio `rpc-bind`, puerto 111) y luego pide el montaje a `mountd`. Hay que abrir ambos en firewalld y recargar.",
+      "whyNot": {
+        "1": "`rpc-bind` sí hace falta, pero `http` abre el puerto 80 de las páginas web y no ayuda a montar.",
+        "2": "`mountd` sí hace falta, pero `dns` abre el puerto 53 de consultas de nombres, que no tiene que ver.",
+        "3": "Ninguno de los dos abre el portmapper (111) ni el demonio de montaje."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t51",
+      "q": "Tras conseguir IP, un cliente PXE no obtiene ni el menú ni el kernel. En el servidor Rocky quieres comprobar en el diario de systemd si TFTP llegó a entregarle algo. ¿Qué orden lanzas?",
+      "options": [
+        "`journalctl -u dhcpd -n 30`",
+        "`journalctl -u tftp -n 30`",
+        "`journalctl -u nfs-server -n 30`",
+        "`journalctl -u rpcbind -n 30`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`journalctl -u tftp` enseña los mensajes de la unidad `tftp` de systemd, donde se anota cada fichero que el servidor entrega (`pxelinux.0`, el menú, el kernel...). `-n 30` limita a las últimas 30 líneas.",
+      "whyNot": {
+        "0": "Mostraría las concesiones de IP, que el cliente ya consiguió.",
+        "2": "Registra lo que pasa con NFS, que interviene mucho después.",
+        "3": "`rpcbind` solo registra el portmapper de RPC, que no participa en esta descarga."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t52",
+      "q": "En una instalación desatendida de Rocky Linux por red, ¿qué programa lee las respuestas de `ks.cfg` y se encarga de preparar los discos del cliente?",
+      "options": [
+        "Anaconda",
+        "GRUB",
+        "PXELINUX",
+        "Apache (`httpd`)"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Anaconda es el instalador de Rocky Linux: descarga `ks.cfg` y responde con él a todas las preguntas, además de particionar, instalar paquetes y ejecutar los scripts finales.",
+      "whyNot": {
+        "1": "Es el gestor de arranque que se instala en el disco; no ejecuta la instalación.",
+        "2": "Carga el kernel y el menú por red, pero la instalación la hace otro programa.",
+        "3": "Solo sirve el fichero `ks.cfg` por HTTP; no lo interpreta."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t53",
+      "q": "Un cliente Rocky Linux arranca por PXE y se instala con Kickstart hasta su primer reinicio. ¿En qué orden va todo?",
+      "options": [
+        "`ks.cfg`, kernel e initrd, paquetes, discos y `%post`",
+        "Kernel e initrd, discos, `ks.cfg`, `%post` y paquetes",
+        "Kernel e initrd, `ks.cfg`, discos, paquetes y `%post`",
+        "`ks.cfg`, kernel e initrd, discos, `%post` y paquetes"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Primero se carga el kernel con su initrd; arranca Anaconda y descarga `ks.cfg`; con sus respuestas particiona y formatea; instala los paquetes y, ya con el sistema en el disco, ejecuta `%post`.",
+      "whyNot": {
+        "0": "Sin kernel el cliente no puede ni pedir el `ks.cfg`, y los paquetes se instalan sobre discos ya preparados.",
+        "1": "Anaconda necesita el `ks.cfg` antes de tocar los discos, y `%post` se ejecuta al final.",
+        "3": "El `ks.cfg` lo pide Anaconda, que ya forma parte del sistema arrancado por kernel e initrd."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t54",
+      "q": "Tu servidor Rocky debe publicar `ks.cfg` por HTTP y enviar el Magic Packet a los clientes apagados. ¿Qué paquetes instalas?",
+      "options": [
+        "`tftp-server` y `wol`",
+        "`httpd` y `ethtool`",
+        "`tftp-server` y `ethtool`",
+        "`httpd` y `wol`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`httpd` es el servidor Apache, que entregará `ks.cfg` por HTTP. `wol` es el programa que construye el Magic Packet y lo envía por la red para encender equipos.",
+      "whyNot": {
+        "0": "`wol` sirve, pero `tftp-server` reparte por TFTP, no por HTTP.",
+        "1": "`httpd` sí, pero `ethtool` configura tarjetas de red; no envía el Magic Packet.",
+        "2": "Ninguno cumple: ni publica por HTTP ni envía paquetes de encendido."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t55",
+      "q": "Tu `ks.cfg` debe instalar el sistema sin pantalla gráfica y dejarlo sin servidor X configurado. ¿Qué directivas incluyes?",
+      "options": [
+        "`graphical` y `skipx`",
+        "`text` y `skipx`",
+        "`text` y `reboot`",
+        "`graphical` y `reboot`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`text` hace que Anaconda use la interfaz de texto y `skipx` le dice que no configure el servidor gráfico X en el sistema instalado, algo normal en servidores.",
+      "whyNot": {
+        "0": "`skipx` sí evita configurar X, pero `graphical` lanza el instalador en modo gráfico.",
+        "2": "`text` sí, pero `reboot` solo reinicia al terminar y no influye en el entorno gráfico.",
+        "3": "Ni activan el modo texto ni evitan configurar X."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t56",
+      "q": "En `ks.cfg` quieres usar la primera interfaz que tenga cable conectado, pedir la IP por DHCP durante la instalación y que quede activa en cada arranque. ¿Qué línea escribes?",
+      "options": [
+        "`network --device=link --bootproto=static --onboot=yes --activate`",
+        "`network --device=link --bootproto=dhcp --onboot=no --activate`",
+        "`network --device=link --bootproto=dhcp --onboot=yes --activate`",
+        "`network --device=link --bootproto=static --onboot=no --activate`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--bootproto=dhcp` pide la configuración por DHCP, `--device=link` elige una interfaz con cable conectado, `--activate` la enciende durante la instalación y `--onboot=yes` la deja activa en cada arranque.",
+      "whyNot": {
+        "0": "`static` exige indicar una IP fija a mano; aquí se pide por DHCP.",
+        "1": "`--onboot=no` dejaría la interfaz sin activar al arrancar el sistema instalado.",
+        "3": "Falla dos veces: pide IP estática y no deja la interfaz activa al arrancar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t57",
+      "q": "Necesitas que `ks.cfg` ponga la contraseña de root escribiéndola directamente, sin cifrar antes. ¿Qué línea sirve?",
+      "options": [
+        "`rootpw --plaintext <valor>`",
+        "`rootpw --iscrypted <valor>`",
+        "`user --name=operador --plaintext --password=<valor>`",
+        "`rootpw --lock`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`rootpw` fija la contraseña de root en Kickstart. Con `--plaintext` se escribe tal cual (cómodo para pruebas) y con `--iscrypted` habría que dar un hash.",
+      "whyNot": {
+        "1": "Esa opción espera un hash ya calculado, no el texto de la contraseña.",
+        "2": "`user` crea una cuenta normal y aquí hablamos del administrador, root.",
+        "3": "Bloquea la cuenta de root, de modo que nadie podría entrar con ella."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t58",
+      "q": "Quieres que el sistema instalado con Kickstart arranque con el cortafuegos encendido dejando pasar solo SSH, y con SELinux aplicando su política en lugar de solo avisar. ¿Qué líneas pones?",
+      "options": [
+        "`selinux --enforcing` y `firewall --disabled`",
+        "`selinux --permissive` y `firewall --enabled --service=ssh`",
+        "`selinux --permissive` y `firewall --disabled`",
+        "`selinux --enforcing` y `firewall --enabled --service=ssh`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`firewall --enabled --service=ssh` activa firewalld y abre solo SSH. `selinux --enforcing` hace que SELinux bloquee lo que su política prohíbe, no solo lo anote como hace `--permissive`.",
+      "whyNot": {
+        "0": "SELinux sí queda aplicando, pero el cortafuegos quedaría apagado.",
+        "1": "`--permissive` solo registra las infracciones sin bloquearlas.",
+        "2": "Deja el cortafuegos apagado y SELinux sin bloquear nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t59",
+      "q": "En un `ks.cfg` ves la línea `url --url=http://servidor/rocky/`. ¿Qué le indica a Anaconda?",
+      "options": [
+        "Dónde está el propio `ks.cfg`",
+        "De dónde descargar los paquetes que va a instalar",
+        "A dónde enviar el registro de la instalación",
+        "Dónde está el cargador de arranque por red"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`url` apunta al árbol de instalación de la distribución, el origen de los paquetes. Anaconda lo usa para bajar el software en lugar de leerlo de un DVD.",
+      "whyNot": {
+        "0": "Eso se lo dices al kernel con `inst.ks=`; dentro del fichero ya no hace falta.",
+        "2": "Esa directiva no controla ningún registro.",
+        "3": "El cargador se descarga por TFTP antes de que Anaconda exista."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t60",
+      "q": "Un `ks.cfg` incluye `clearpart --all --initlabel` antes de sus líneas `part`. ¿Qué efecto tiene?",
+      "options": [
+        "Borra solo las particiones Linux y crea una etiqueta nueva",
+        "Borra solo las particiones Linux y conserva la etiqueta",
+        "Borra todas las particiones y crea una etiqueta de disco nueva",
+        "Borra todas las particiones y conserva la etiqueta actual"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`clearpart` vacía el disco antes de repartirlo. `--all` elimina todas las particiones y `--initlabel` crea una tabla de particiones nueva, necesario en discos vírgenes.",
+      "whyNot": {
+        "0": "`--all` borra todas, sean del sistema que sean; solo `--linux` limitaría a Linux.",
+        "1": "Falla en dos cosas: `--all` no se limita a Linux y `--initlabel` crea una etiqueta nueva.",
+        "3": "`--initlabel` obliga a inicializar la etiqueta, no a conservarla."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t61",
+      "q": "Al escribir `part /` en tu `ks.cfg`, ¿qué opción hace que la raíz absorba todo el espacio de disco que sobre?",
+      "options": [
+        "`--size`",
+        "`--fstype`",
+        "`--ondisk`",
+        "`--grow`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`--grow` permite que la partición crezca hasta usar el espacio libre. Suele combinarse con `--size`, que marca el mínimo con el que empieza.",
+      "whyNot": {
+        "0": "Fija el tamaño mínimo (en MB) de la partición; no la hace crecer.",
+        "1": "Elige el sistema de ficheros, como `xfs`, no el tamaño.",
+        "2": "Indica en qué disco se crea la partición; tampoco la agranda."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t62",
+      "q": "Tu `ks.cfg` contiene `bootloader --location=mbr`. ¿Qué configura?",
+      "options": [
+        "Dónde se instala GRUB: en el MBR del disco",
+        "En qué partición se monta `/boot`",
+        "El orden de arranque que usa el firmware",
+        "El sistema de ficheros de la raíz"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`bootloader` configura GRUB, el gestor de arranque. `--location=mbr` lo escribe en el sector de arranque (MBR) del disco, que es lo primero que lee la BIOS al encender.",
+      "whyNot": {
+        "1": "Eso lo decide la línea `part /boot`.",
+        "2": "Ese orden se cambia en la BIOS o UEFI, no con Kickstart.",
+        "3": "Se elige con `--fstype` en la línea `part /`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t63",
+      "q": "Dentro del bloque `%packages` de un Kickstart aparece la línea `@core`. ¿Qué significa la arroba?",
+      "options": [
+        "Que `core` es un usuario del sistema",
+        "Que `core` es un repositorio de software",
+        "Que `core` es un grupo de paquetes",
+        "Que `core` es un script de arranque"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `%packages`, un nombre con `@` es un grupo de paquetes. `@core` instala la base mínima del sistema y puedes añadir debajo paquetes sueltos, uno por línea.",
+      "whyNot": {
+        "0": "Los usuarios se crean con la directiva `user`, fuera de este bloque.",
+        "1": "Los repositorios se definen con `repo` o `url`.",
+        "3": "Los scripts van en bloques como `%post`, no en `%packages`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t64",
+      "q": "Dejas `ks.cfg` con el modo `644` en el servidor web. ¿Qué puede hacer cada tipo de usuario con él?",
+      "options": [
+        "El dueño lee, escribe y ejecuta; el resto lee y ejecuta",
+        "El dueño lee y escribe; el resto solo lee",
+        "El dueño lee y escribe; el resto no tiene acceso",
+        "Todos pueden leer y escribir"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En `644`, cada cifra es la suma de r=4, w=2 y x=1: 6 (rw-) para el dueño y 4 (r--) para el grupo y los demás. Así Apache, que no es el dueño, puede leer el fichero pero no modificarlo.",
+      "whyNot": {
+        "0": "Esos son los permisos del modo 755.",
+        "2": "Esos son los permisos del modo 600.",
+        "3": "Esos son los permisos del modo 666."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t65",
+      "q": "Con Apache arrancado, ejecutas `curl -I http://servidor/ks.cfg` y recibes `200 OK`. ¿Qué has comprobado?",
+      "options": [
+        "Que Apache encuentra y sirve ese fichero",
+        "Que el cliente PXE ya ha descargado el fichero entero",
+        "Que las respuestas de `ks.cfg` tienen sintaxis válida",
+        "Que el repositorio de paquetes está completo"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`curl -I` envía una petición HEAD, que devuelve solo las cabeceras. Un `200 OK` indica que Apache localiza el fichero y tiene permiso para entregarlo; si no, Anaconda tampoco podrá leerlo.",
+      "whyNot": {
+        "1": "`curl -I` solo pide las cabeceras; no baja el contenido ni involucra al cliente PXE.",
+        "2": "El servidor web no analiza el contenido; entregaría igual un fichero con errores.",
+        "3": "Es otro recurso distinto; esta orden solo habla de `ks.cfg`."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t66",
+      "q": "Quieres saber si algún cliente ha llegado a pedir `ks.cfg` a tu servidor Apache en Rocky Linux. ¿Qué fichero miras?",
+      "options": [
+        "`/var/log/httpd/error_log`",
+        "`/var/log/httpd/access_log`",
+        "`/var/log/messages`",
+        "`/var/lib/tftpboot/pxelinux.cfg/default`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`access_log` apunta cada petición que recibe Apache (quién, qué fichero y con qué código de respuesta). Con `grep ks.cfg` ves si los clientes lo pidieron y si se les entregó.",
+      "whyNot": {
+        "0": "Recoge los fallos de Apache; una petición correcta no queda anotada ahí.",
+        "2": "Es el registro general del sistema; Apache guarda sus peticiones en su propio directorio.",
+        "3": "Es el menú de arranque PXE, no un registro de peticiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t67",
+      "q": "Un equipo con Wake-on-LAN está apagado del todo (estado S5). ¿Qué parte detecta el paquete mágico para encenderlo?",
+      "options": [
+        "El sistema operativo, con su controlador de red",
+        "El cliente DHCP del equipo",
+        "La ROM PXE de la tarjeta",
+        "La tarjeta de red, alimentada en reposo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con Wake-on-LAN la tarjeta sigue recibiendo un poco de corriente aunque el equipo esté apagado. Examina las tramas y, al reconocer su MAC en un Magic Packet, avisa a la placa base para encender.",
+      "whyNot": {
+        "0": "Con el equipo apagado no hay sistema operativo en marcha.",
+        "1": "Es un programa del sistema y tampoco está activo con el equipo apagado.",
+        "2": "Esa ROM se ejecuta en el arranque, después de encender el equipo."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t68",
+      "q": "Envías un paquete Wake-on-LAN como trama Ethernet directa, sin UDP, y lo quieres capturar filtrando por su EtherType. ¿Cuál es?",
+      "options": [
+        "`0x0800`",
+        "`0x0806`",
+        "`0x86DD`",
+        "`0x0842`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El EtherType es el campo de la trama Ethernet que dice qué protocolo transporta. Wake-on-LAN directo usa `0x0842`, así que se puede capturar con un filtro como `ether proto 0x0842`.",
+      "whyNot": {
+        "0": "Es el EtherType de IPv4, es decir, el de los paquetes con UDP o TCP.",
+        "1": "Lo usa ARP, el protocolo que traduce IP a MAC.",
+        "2": "Es el de IPv6."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t69",
+      "q": "En la orden `wol -v -h <difusión> -p 9 <destino>`, ¿qué debes escribir en `<destino>`?",
+      "options": [
+        "La MAC del equipo que quieres despertar",
+        "La IP del equipo que quieres despertar",
+        "La MAC del servidor que envía el paquete",
+        "La IP de difusión de la subred"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`wol` mete la MAC del equipo a despertar dentro del Magic Packet y la tarjeta de red lo reconoce por ella. `-h` indica a qué dirección de difusión se envía y `-p` el puerto UDP.",
+      "whyNot": {
+        "1": "Apagado no tiene IP asignada; el paquete se localiza por MAC.",
+        "2": "`wol` rellena esa MAC por su cuenta al enviar; lo que va en el paquete es la del receptor.",
+        "3": "Esa va en `-h`, justo antes."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t70",
+      "q": "La tarjeta `eth0` admite despertar por Magic Packet (`Supports Wake-on: g`), pero aparece `Wake-on: d`. ¿Qué orden lo habilita?",
+      "options": [
+        "`ethtool -s eth0 wol d`",
+        "`ethtool eth0 wol g`",
+        "`ethtool -s eth0 wol g`",
+        "`ethtool -s eth0 wol b`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ethtool -s` cambia ajustes de la tarjeta y `wol g` activa el despertar por Magic Packet. La `g` aparece en `Supports Wake-on` porque esa tarjeta lo admite.",
+      "whyNot": {
+        "0": "`d` significa desactivado, que es justo lo que ya tienes.",
+        "1": "Sin `-s` (set) la orden no cambia ningún ajuste de la tarjeta.",
+        "3": "`b` despierta con tramas de difusión cualquiera, no con el Magic Packet."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t71",
+      "q": "En el servidor FreeBSD de arranque por red, TFTP no tiene un demonio siempre en marcha: otro proceso vigila el puerto 69 y lanza `/usr/libexec/tftpd` cuando llega una petición. ¿Cuál es?",
+      "options": [
+        "`dhcpd`",
+        "`mountd`",
+        "`inetd`",
+        "`nfsd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`inetd` es un superservidor: escucha en los puertos de varios servicios pequeños (según `/etc/inetd.conf`) y solo lanza el programa correspondiente, como `tftpd`, cuando alguien lo pide.",
+      "whyNot": {
+        "0": "Reparte direcciones IP; no arranca otros servidores.",
+        "1": "Atiende las peticiones de montaje de NFS.",
+        "3": "Es el servidor NFS, que sirve los ficheros de la raíz una vez montada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t72",
+      "q": "En FreeBSD configuras `tftpd` en `/etc/inetd.conf`. Quieres que anote las peticiones con syslog y que solo vea el directorio de arranque, confinado con chroot. ¿Qué argumentos pasas?",
+      "options": [
+        "`-l -u /tftpboot`",
+        "`-l -s /tftpboot`",
+        "`-w -s /tftpboot`",
+        "`-w -u /tftpboot`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-l` hace que `tftpd` registre las peticiones con syslog y `-s directorio` le pide que haga chroot a ese directorio, de modo que los clientes no puedan salir de él.",
+      "whyNot": {
+        "0": "`-l` sí registra con syslog, pero `-u` indica un usuario, no un directorio.",
+        "2": "`-s` confina bien, pero `-w` permite crear ficheros nuevos por escritura y no registra nada.",
+        "3": "No registra con syslog ni confina en un directorio: `-w` permite escrituras y `-u` fija un usuario."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t73",
+      "q": "Exportas desde FreeBSD la raíz de un puesto sin disco. Su root debe seguir siendo root sobre ella, sin dar ese privilegio al resto de usuarios. ¿Qué opción pones en `/etc/exports`?",
+      "options": [
+        "`-maproot=root`",
+        "`-mapall=root`",
+        "`-maproot=nobody`",
+        "`-mapall=nobody`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En el NFS de FreeBSD, `-maproot` decide en qué usuario se convierte el root remoto. Con `-maproot=root` conserva sus privilegios y los demás usuarios no cambian.",
+      "whyNot": {
+        "1": "Convertiría a todos los usuarios remotos en root, justo lo que se quería evitar.",
+        "2": "Haría que el root del cliente se tratara como el usuario sin privilegios `nobody`.",
+        "3": "Convertiría a todos, root incluido, en `nobody`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t74",
+      "q": "En FreeBSD quieres ver de una vez qué procesos escuchan en IPv4 en los puertos de DHCP (67), TFTP (69) y NFS (2049). ¿Qué orden usas?",
+      "options": [
+        "`sockstat -4c -p 67,69,2049`",
+        "`sockstat -4l -p 68,69,111`",
+        "`sockstat -4c -p 68,69,111`",
+        "`sockstat -4l -p 67,69,2049`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`sockstat` lista los sockets abiertos. `-4` limita a IPv4, `-l` a los que están en escucha y `-p` filtra por puertos, aquí los de servidor: 67 (DHCP), 69 (TFTP) y 2049 (NFS).",
+      "whyNot": {
+        "0": "`-c` muestra los sockets con conexión establecida, no los que están a la escucha.",
+        "1": "Mira el puerto 68 (el del cliente DHCP) y el 111 (portmapper), no el 67 ni el 2049.",
+        "2": "Combina el error de `-c` con puertos que no son los de los servidores."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t75",
+      "q": "Tu cliente FreeBSD sin disco ya ha arrancado por red. ¿Qué observación confirma que está usando de verdad el recurso NFS como raíz?",
+      "options": [
+        "`showmount -e` lista la exportación del servidor",
+        "`mount` muestra un recurso NFS montado en `/`",
+        "La respuesta DHCP contenía `root-path`",
+        "`sockstat` ve el puerto 2049 en escucha en el servidor"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mount` (o `df -h /`) enseña de dónde procede cada sistema de ficheros. Si en `/` aparece un recurso `servidor:/ruta` de tipo NFS, el cliente está funcionando con su raíz remota.",
+      "whyNot": {
+        "0": "Prueba que el servidor exporta algo, no que este cliente lo use como raíz.",
+        "2": "Solo demuestra que se le ofreció esa ubicación, no que se haya montado.",
+        "3": "Prueba que el servicio NFS está activo, pero no cuál es el sistema de ficheros raíz del cliente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t76",
+      "q": "Para una instalación desatendida de FreeBSD por red, en vez de un puesto sin disco, ¿qué se exporta por NFS y con qué fichero de respuestas?",
+      "options": [
+        "El árbol del medio de instalación, con `pxelinux.cfg/default`",
+        "Los ficheros de concesiones DHCP, con `installerconfig`",
+        "Los ficheros de concesiones DHCP, con `pxelinux.cfg/default`",
+        "El árbol del medio de instalación, con `installerconfig`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El instalador de FreeBSD (`bsdinstall`) arranca desde el árbol del medio de instalación, que aquí se exporta por NFS. Si encuentra un fichero `installerconfig`, lo usa como guion y se instala solo.",
+      "whyNot": {
+        "0": "`pxelinux.cfg/default` es el menú de PXELINUX, no las respuestas del instalador de FreeBSD.",
+        "1": "Las concesiones DHCP son un registro de IP del servidor, no contienen el sistema a instalar.",
+        "2": "No ofrece el medio de instalación y el fichero elegido tampoco responde al instalador."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t77",
+      "q": "En un FreeBSD, `ifconfig -m em0` muestra `WOL_MAGIC` en la línea `capabilities` pero no en `options`. Quieres que la tarjeta se encienda ya con paquete mágico. ¿Qué haces?",
+      "options": [
+        "Nada: si aparece en la salida, ya está activo",
+        "Ejecutar `ifconfig em0 wol_magic`",
+        "Ejecutar `ifconfig em0 -wol_magic`",
+        "Ejecutar `sysrc wol_magic=YES`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`capabilities` lista lo que la tarjeta sabe hacer y `options` lo que está activado ahora. Si `WOL_MAGIC` solo sale en la primera, hay soporte pero está inactivo: `ifconfig em0 wol_magic` lo activa en el momento (hasta el próximo reinicio).",
+      "whyNot": {
+        "0": "Aparecer en `capabilities` solo indica que la tarjeta lo soporta. Lo activo es lo que figura en `options`.",
+        "2": "El signo menos delante de la opción la desactiva; sirve para apagar `wol_magic`, no para encenderla.",
+        "3": "`wol_magic` no es una variable de `rc.conf`. La función se activa por interfaz con `ifconfig` o dentro de `ifconfig_<interfaz>`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t78",
+      "q": "Quieres que en cada arranque de FreeBSD la interfaz `em0` quede lista para encenderse con paquete mágico y que siga recibiendo su IP por DHCP. ¿Qué orden usas?",
+      "options": [
+        "`sysrc ifconfig_em0=\"wol_magic\"`",
+        "`sysrc ifconfig_em0=\"DHCP\"`",
+        "`sysrc ifconfig_em0=\"DHCP wol_magic\"`",
+        "`sysrc ifconfig_em0=\"DHCP -wol_magic\"`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`sysrc` escribe en `/etc/rc.conf`, el fichero que FreeBSD lee al arrancar. El valor de `ifconfig_em0` es una lista de instrucciones para la interfaz: `DHCP` pide la IP y `wol_magic` activa el despertar por paquete mágico.",
+      "whyNot": {
+        "0": "Con solo `wol_magic` la interfaz no tendría ninguna instrucción de DHCP y no recibiría IP al arrancar.",
+        "1": "Mantiene el DHCP, pero no incluye `wol_magic`, así que el encendido por paquete mágico no se activaría.",
+        "3": "El `-` delante de `wol_magic` lo desactiva; así dejarías la función apagada en cada arranque."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t79",
+      "q": "Montas WDS en el mismo Windows Server que ya hace de servidor DHCP, para arrancar equipos por PXE. ¿Qué parámetros de `wdsutil /Set-Server` evitan que se pisen en el puerto DHCP y hacen que los clientes reciban el aviso `PXEClient`?",
+      "options": [
+        "`/UseDHCPPorts:No /DHCPOption60:Yes`",
+        "`/UseDHCPPorts:No /DHCPOption60:No`",
+        "`/UseDHCPPorts:Yes /DHCPOption60:Yes`",
+        "`/UseDHCPPorts:Yes /DHCPOption60:No`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Si DHCP y WDS comparten equipo, el puerto UDP 67 ya lo usa DHCP, así que WDS no debe abrirlo (`/UseDHCPPorts:No`). Con la opción 60 activa (`/DHCPOption60:Yes`) las respuestas DHCP anuncian `PXEClient`, y los clientes PXE saben que ahí hay un servidor de arranque.",
+      "whyNot": {
+        "1": "Evita el choque de puertos, pero con la opción 60 desactivada los clientes PXE no reciben el aviso de dónde arrancar.",
+        "2": "Con `/UseDHCPPorts:Yes` WDS intentaría usar el puerto 67, que ya ocupa el servicio DHCP, y se producirían conflictos.",
+        "3": "Deja a WDS peleando por el puerto DHCP y, además, sin anunciar `PXEClient`: falla en las dos cosas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t80",
+      "q": "Vas a configurar WDS en un Windows Server que no pertenece a ningún dominio de Active Directory. ¿Qué parámetro añades a `wdsutil /Initialize-Server` para que funcione de forma independiente?",
+      "options": [
+        "`/RemInst`",
+        "`/AnswerClients:All`",
+        "`/Standalone`",
+        "`/UseDHCPPorts:No`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/Standalone` pone a WDS en modo independiente: no necesita Active Directory ni dominio. Es el modo adecuado para un servidor suelto o de laboratorio.",
+      "whyNot": {
+        "0": "`/RemInst` solo indica la carpeta donde WDS guarda las imágenes (`RemoteInstall`); no decide si usa dominio o no.",
+        "1": "`/AnswerClients:All` controla a qué clientes contesta el servidor, no si está integrado en un dominio.",
+        "3": "`/UseDHCPPorts` sirve para convivir con un servidor DHCP en el mismo equipo; no tiene que ver con el dominio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t81",
+      "q": "En WDS quieres registrar el entorno mínimo (Windows PE) que arrancará el cliente antes de instalar Windows. ¿Qué cmdlet usas y con qué fichero del medio de instalación?",
+      "options": [
+        "`Import-WdsInstallImage` con `install.wim`",
+        "`Import-WdsBootImage` con `install.wim`",
+        "`Import-WdsInstallImage` con `boot.wim`",
+        "`Import-WdsBootImage` con `boot.wim`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La imagen de inicio es el Windows PE que arranca por red y ejecuta el instalador; está en `boot.wim` y se registra con `Import-WdsBootImage`. Las ediciones de Windows que se instalan van aparte, en `install.wim`.",
+      "whyNot": {
+        "0": "`Import-WdsInstallImage` e `install.wim` registran el Windows que se copiará al disco, no el entorno que arranca el cliente.",
+        "1": "El cmdlet es el correcto, pero `install.wim` contiene las ediciones del sistema, no el entorno de arranque.",
+        "2": "`boot.wim` sí es el entorno de arranque, pero `Import-WdsInstallImage` lo trataría como una imagen de instalación."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t82",
+      "q": "Quieres que el cliente WDS se identifique, elija la imagen y particione el disco sin intervención durante la fase de Windows PE. ¿Qué fichero de respuestas y qué pase usas?",
+      "options": [
+        "`WDSUnattend.xml` en el pase `windowsPE`",
+        "`ImageUnattend.xml` en el pase `windowsPE`",
+        "`ImageUnattend.xml` en el pase `oobeSystem`",
+        "`WDSUnattend.xml` en el pase `oobeSystem`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El fichero de respuestas del cliente WDS (`WDSUnattend.xml`) se lee en la fase `windowsPE`, antes de copiar la imagen. Ahí se indican las credenciales de conexión al servidor, la imagen elegida y el particionado del disco.",
+      "whyNot": {
+        "1": "El pase es el correcto, pero `ImageUnattend.xml` pertenece a la imagen instalada y no controla la conexión ni el particionado.",
+        "2": "`ImageUnattend.xml` se asocia a la imagen ya instalada y `oobeSystem` es la fase del primer arranque, mucho después de particionar.",
+        "3": "El fichero es el correcto, pero `oobeSystem` llega al final, con Windows ya instalado; el disco se prepara antes."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t83",
+      "q": "Ya tienes una edición de Windows registrada en WDS y quieres asociarle un fichero de respuestas que cree las cuentas locales. ¿Qué cmdlet usas con `-UnattendFile` y `-OverwriteUnattend`?",
+      "options": [
+        "`Get-WdsInstallImage`",
+        "`Set-WdsInstallImage`",
+        "`Get-WdsBootImage`",
+        "`Set-WdsBootImage`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Set-WdsInstallImage` modifica una imagen de instalación ya registrada (se elige con `-ImageGroup` e `-ImageName`). Con `-UnattendFile` le vincula el XML y `-OverwriteUnattend` sustituye el que hubiera.",
+      "whyNot": {
+        "0": "`Get-WdsInstallImage` solo consulta las imágenes de instalación; no cambia nada.",
+        "2": "`Get-WdsBootImage` solo lista las imágenes de inicio (el Windows PE) y no modifica ficheros de respuestas.",
+        "3": "`Set-WdsBootImage` modifica la imagen de inicio; las cuentas locales se crean en el sistema instalado, que es otra imagen."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t84",
+      "q": "Envías un paquete mágico desde PowerShell con `System.Net.Sockets.UdpClient` y quieres que llegue a todos los equipos de la subred. ¿Qué propiedad activas antes de llamar a `Send`?",
+      "options": [
+        "`$udp.DontFragment = $true`",
+        "`$udp.EnableBroadcast = $true`",
+        "`$udp.ExclusiveAddressUse = $true`",
+        "`$udp.MulticastLoopback = $true`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Por defecto un socket UDP no puede enviar a una dirección de difusión. `EnableBroadcast = $true` le da permiso, y así el paquete mágico llega a toda la subred, donde la tarjeta con esa MAC lo reconocerá.",
+      "whyNot": {
+        "0": "`DontFragment` impide que el paquete se fragmente por el camino; no habilita el envío a difusión.",
+        "2": "`ExclusiveAddressUse` reserva la dirección local para este socket; no afecta al destino.",
+        "3": "`MulticastLoopback` decide si recibes tus propios paquetes multicast; la difusión no es multicast."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t85",
+      "q": "¿Qué es PXE y para qué se utiliza en entornos corporativos?",
+      "options": [
+        "Un arranque desde una partición de recuperación local; sirve para reparar equipos que ya tienen disco",
+        "Un arranque por la tarjeta de red, sin disco local; sirve para instalar o rescatar equipos en masa",
+        "Un protocolo de copia de ficheros por la red; sirve para hacer copias de seguridad de los servidores",
+        "Un gestor de arranque instalado en disco; sirve para elegir entre varios sistemas operativos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "PXE (Preboot Execution Environment) está en el firmware de la tarjeta de red: pide IP por DHCP y descarga el sistema de un servidor. Así se instalan o rescatan muchos equipos sin disco, USB ni sistema previo.",
+      "whyNot": {
+        "0": "PXE no usa ninguna partición local: justo se usa cuando el equipo no tiene nada instalado.",
+        "2": "Copiar ficheros por la red lo hacen otros protocolos (SFTP, rsync). PXE solo sirve para arrancar un equipo.",
+        "3": "Eso es lo que hace un gestor de arranque como GRUB, que vive en el disco local. PXE arranca por red sin disco."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t86",
+      "q": "Una empresa quiere arrancar un entorno de rescate con PXE en un puesto sin sistema operativo. ¿Qué componente inicia la comunicación con la red?",
+      "options": [
+        "El cargador GRUB del disco local",
+        "El kernel del entorno de rescate",
+        "El servidor TFTP de la empresa",
+        "La ROM PXE de la tarjeta de red"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La ROM PXE es un pequeño programa que viene en el firmware de la tarjeta. Es lo primero que se ejecuta: pide una IP por DHCP y, con esa respuesta, sabe de dónde descargar el cargador.",
+      "whyNot": {
+        "0": "El puesto no tiene sistema operativo ni cargador en disco; y aunque lo tuviera, PXE arranca antes de mirar el disco.",
+        "1": "El kernel se descarga después, cuando ya hay red; no puede ser quien la inicie.",
+        "2": "El servidor TFTP solo responde cuando el cliente le pide ficheros; nunca empieza la conversación."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t87",
+      "q": "En un despliegue masivo de Rocky Linux se combinan PXE y Kickstart. ¿Qué tarea corresponde a PXE?",
+      "options": [
+        "Responder a las preguntas del instalador",
+        "Elegir los paquetes que se instalan",
+        "Arrancar los equipos desde un servidor de la red",
+        "Crear el usuario administrador al terminar"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "PXE solo resuelve el arranque: la tarjeta de red descarga el cargador, el kernel y el instalador desde un servidor. Después, Kickstart (un fichero de respuestas) se encarga de que la instalación avance sin preguntar.",
+      "whyNot": {
+        "0": "Contestar las preguntas del instalador (idioma, teclado, discos...) es justo el trabajo de Kickstart.",
+        "1": "La lista de paquetes va en el bloque `%packages` del fichero Kickstart, no en PXE.",
+        "3": "Crear usuarios tras la instalación se hace con órdenes en el bloque `%post` de Kickstart."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t88",
+      "q": "Desde un servidor PXE de Rocky Linux quieres diagnosticar la RAM de un puesto sin arrancar el sistema instalado. ¿Qué herramienta cargas por red?",
+      "options": [
+        "`Clonezilla`",
+        "`Memtest86`",
+        "`Anaconda`",
+        "`pxelinux.0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Memtest86` es un programa que se arranca solo, sin sistema operativo, y escribe y lee toda la memoria para detectar módulos defectuosos. Por eso se puede cargar por PXE como herramienta de diagnóstico.",
+      "whyNot": {
+        "0": "`Clonezilla` sirve para copiar y restaurar discos completos, no para probar la memoria.",
+        "2": "`Anaconda` es el instalador de Rocky Linux; instala el sistema, no diagnostica la RAM.",
+        "3": "`pxelinux.0` es el cargador que muestra el menú de arranque por red; no hace pruebas de memoria."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t89",
+      "q": "¿Qué es Kickstart y cómo funciona en el instalador Anaconda?",
+      "options": [
+        "Un fichero de texto con las respuestas; lo sirve TFTP junto a `pxelinux.0`, que lo interpreta antes de cargar el kernel",
+        "Una imagen de disco ya instalada que Anaconda copia entera al disco del cliente tras descargarla por HTTP",
+        "Un script de `pxelinux.0` que elige el kernel y monta la raíz por NFS para continuar la instalación",
+        "Un fichero de texto con las respuestas del instalador; Anaconda lo descarga por HTTP con `inst.ks=` y no pregunta nada"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Kickstart es un fichero de texto (`ks.cfg`) con las respuestas a lo que Anaconda preguntaría. En la línea `APPEND` del menú PXE se escribe `inst.ks=` con su URL: Anaconda lo descarga por HTTP, lo valida y lo aplica de principio a fin.",
+      "whyNot": {
+        "0": "`ks.cfg` no viaja por TFTP ni lo lee `pxelinux.0`; lo descarga Anaconda por HTTP cuando el kernel ya arrancó.",
+        "1": "Kickstart no es una imagen de disco: es un fichero de texto con respuestas, y Anaconda instala paquetes desde cero.",
+        "2": "Elegir el kernel y la raíz por NFS es trabajo del menú de PXELINUX; Kickstart solo contiene respuestas de instalación."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t90",
+      "q": "Para automatizar la instalación de Rocky Linux con Kickstart, ¿qué debe encontrar Anaconda en `ks.cfg`?",
+      "options": [
+        "Las entradas del menú de arranque de PXELINUX",
+        "Las respuestas del instalador, escritas en texto plano",
+        "Una copia comprimida del sistema ya instalado",
+        "El registro de lo que hizo el instalador la última vez"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ks.cfg` es un fichero de texto con las respuestas a todo lo que Anaconda preguntaría: idioma, teclado, zona horaria, contraseña de root, particionado, paquetes y scripts finales. Con eso no hace falta que nadie pulse nada.",
+      "whyNot": {
+        "0": "El menú de arranque vive en `pxelinux.cfg/default` y lo lee PXELINUX, no Anaconda.",
+        "2": "Anaconda instala los paquetes desde un repositorio; no restaura una copia comprimida del sistema.",
+        "3": "Los registros del instalador los escribe Anaconda en `/var/log/anaconda`; no son una entrada, sino una salida."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t91",
+      "q": "Un cliente Rocky Linux ya ha cargado el núcleo y el disco inicial con `inst.ks=http://servidor/ks.cfg`. ¿Qué petición permite reconocer la descarga de las respuestas en el servidor?",
+      "options": [
+        "`GET /ks.cfg` por el puerto TCP 443",
+        "`HEAD /ks.cfg` por el puerto TCP 80",
+        "`RRQ ks.cfg` por el puerto UDP 69",
+        "`GET /ks.cfg` por el puerto TCP 80"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con una URL `http://`, Anaconda pide el fichero a Apache con un `GET` normal al puerto 80, el de HTTP sin cifrar. En el registro de Apache verás esa línea cuando se descargue `ks.cfg`.",
+      "whyNot": {
+        "0": "El puerto 443 es el de HTTPS; la URL empieza por `http://`, así que va por el 80.",
+        "1": "`HEAD` solo pide las cabeceras (es lo que hace `curl -I`), no el contenido que Anaconda necesita.",
+        "2": "`RRQ` es la petición de lectura de TFTP. El fichero Kickstart no se sirve por TFTP, sino por HTTP."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t92",
+      "q": "En Rocky Linux, Anaconda ya ha descargado `ks.cfg`. ¿Qué comprobación realiza antes de preparar los discos?",
+      "options": [
+        "Comprueba que la MAC del cliente está en la reserva DHCP",
+        "Ejecuta el bloque `%post` para ver si falla",
+        "Revisa que la sintaxis de las respuestas sea correcta",
+        "Verifica la firma digital de `pxelinux.0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Anaconda lee el fichero y comprueba que las directivas y secciones estén bien escritas antes de tocar los discos. Así un error tipográfico se detecta al principio y no a mitad de la instalación.",
+      "whyNot": {
+        "0": "Las reservas DHCP se usan al pedir IP, mucho antes. Anaconda no vuelve a comprobar la MAC.",
+        "1": "El bloque `%post` se ejecuta al final, cuando el sistema ya está instalado; no sirve como comprobación previa.",
+        "3": "PXE y `pxelinux.0` no verifican firmas aquí; además `pxelinux.0` ya se ejecutó antes de que existiera Anaconda."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t93",
+      "q": "¿Qué es Wake-On-LAN y cómo funciona el \"Magic Packet\"?",
+      "options": [
+        "Una función de la tarjeta de red, alimentada en reposo, que enciende el equipo; el paquete son 6 bytes `FF` y su IP 16 veces",
+        "Un servicio del sistema operativo que escucha con el equipo suspendido; el paquete son 6 bytes `FF` y su MAC 16 veces",
+        "Una función de la tarjeta de red, alimentada en reposo, que enciende el equipo; el paquete son 6 bytes `FF` y su MAC 16 veces",
+        "Una función de la tarjeta de red, alimentada en reposo, que enciende el equipo; el paquete son 6 bytes `FF` y su MAC 6 veces"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con Wake-on-LAN la tarjeta sigue alimentada aunque el equipo esté apagado y vigila la red. Si ve el paquete mágico (6 bytes `FF` y su MAC repetida 16 veces, 102 bytes), avisa a la placa base y el equipo se enciende.",
+      "whyNot": {
+        "0": "El paquete identifica al equipo por su MAC, no por su IP: apagado no tiene IP configurada y la tarjeta compara su dirección física.",
+        "1": "Con el equipo apagado no hay sistema operativo ejecutándose; quien escucha es el hardware de la tarjeta de red.",
+        "3": "Los 6 bytes `FF` son correctos, pero la MAC se repite 16 veces (no 6); si no, el paquete no mediría 102 bytes."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t94",
+      "q": "Desde Rocky Linux se envía un Magic Packet a la dirección de difusión de la subred. ¿Qué dato de la carga útil distingue al equipo que debe encenderse?",
+      "options": [
+        "La IP de destino del paquete",
+        "La MAC de la tarjeta que debe despertar",
+        "La MAC de difusión `ff:ff:ff:ff:ff:ff`",
+        "La MAC del equipo que envía el paquete"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El paquete llega a todas las tarjetas de la subred, pero cada una busca dentro su propia MAC repetida 16 veces tras los 6 bytes `FF`. Solo la que la encuentra avisa a la placa base y enciende su equipo.",
+      "whyNot": {
+        "0": "La IP no sirve: el equipo apagado no la tiene activa y la tarjeta no usa la pila IP para comparar.",
+        "2": "Los 6 bytes `FF` del inicio ya son la marca del paquete mágico; las 16 repeticiones llevan la MAC de la tarjeta destino, no una de difusión.",
+        "3": "La MAC del emisor no identifica a quién se despierta: todas las tarjetas la recibirían igual."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t95",
+      "q": "En el mecanismo WOL descrito para Rocky Linux, ¿qué sucede al reconocer la tarjeta el patrón de encendido?",
+      "options": [
+        "Pide por DHCP el nombre del cargador de arranque",
+        "Pasa el paquete al programa `wol` del sistema",
+        "Descarga `pxelinux.0` desde el servidor TFTP",
+        "Avisa a la placa base para que encienda el equipo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La tarjeta no enciende nada por sí misma: al reconocer el paquete mágico activa una señal hacia la placa base (`WAKE#`), y esta conecta la fuente de alimentación. El arranque normal empieza después.",
+      "whyNot": {
+        "0": "Pedir datos por DHCP es el primer paso del arranque PXE, que ocurre con el equipo ya encendido, no del despertar.",
+        "1": "`wol` es el programa del equipo emisor que construye el paquete; en el equipo apagado no hay sistema operativo que lo ejecute.",
+        "2": "Descargar `pxelinux.0` por TFTP es parte del arranque por red, posterior y independiente de Wake-on-LAN."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t96",
+      "q": "Has instalado `tftp-server` en Rocky Linux. ¿Qué unidad de systemd escucha en el puerto de TFTP y arranca el servicio solo cuando llega una petición?",
+      "options": [
+        "`tftp.socket`",
+        "`xinetd.service`",
+        "`tftp.service`",
+        "`dhcpd.service`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En systemd, una unidad `.socket` abre el puerto y espera. Cuando un cliente PXE pide un fichero, systemd arranca entonces el servicio. Por eso se activa `tftp.socket` y TFTP responde bajo demanda.",
+      "whyNot": {
+        "1": "`xinetd` era el supervisor clásico que arrancaba TFTP bajo demanda; en Rocky Linux esa tarea la hace systemd.",
+        "2": "`tftp.service` es el servidor en sí; arrancarlo solo no abre el puerto bajo demanda, eso lo hace la unidad `.socket`.",
+        "3": "`dhcpd.service` es el servidor DHCP: da IP al cliente, pero no entrega ficheros por TFTP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t97",
+      "q": "En el fichero de menú de PXELINUX quieres que `menu.c32` se ejecute por sí solo, sin que el usuario escriba nada. ¿Con qué directiva lo indicas?",
+      "options": [
+        "`LABEL`",
+        "`TIMEOUT`",
+        "`DEFAULT`",
+        "`PROMPT`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`DEFAULT` dice qué se ejecuta si el usuario no teclea nada. Con `DEFAULT menu.c32` el menú gráfico aparece nada más arrancar, sin que el cliente tenga que escribir su nombre en el prompt.",
+      "whyNot": {
+        "0": "`LABEL` abre la definición de una entrada del menú (nombre, kernel, parámetros); no decide qué se ejecuta al empezar.",
+        "1": "`TIMEOUT` fija cuánto espera PXELINUX antes de lanzar la opción por defecto, pero no dice cuál es.",
+        "3": "`PROMPT` decide si se muestra la línea de comandos `boot:`; no elige el módulo que se carga."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t98",
+      "q": "En una entrada del menú de PXELINUX tienes que decir qué imagen de kernel se carga, por ejemplo `vmlinuz`. ¿Qué directiva usas?",
+      "options": [
+        "`KERNEL`",
+        "`LOCALBOOT`",
+        "`MENU LABEL`",
+        "`APPEND`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`KERNEL` va seguida del nombre del fichero que PXELINUX descargará por TFTP y ejecutará. Cada entrada del menú empieza con `LABEL` y suele continuar con `KERNEL vmlinuz`.",
+      "whyNot": {
+        "1": "`LOCALBOOT` hace que el equipo arranque desde su disco local en vez de cargar un kernel por la red.",
+        "2": "`MENU LABEL` solo es el texto que ve el usuario en el menú; no indica ningún fichero.",
+        "3": "`APPEND` no elige el kernel: añade parámetros que se le pasan una vez elegido, como `initrd=` o `root=`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t99",
+      "q": "Una entrada de PXELINUX ya carga el kernel, pero necesita pasarle parámetros como la ubicación del initrd o la raíz. ¿Con qué directiva los escribes?",
+      "options": [
+        "`KERNEL`",
+        "`APPEND`",
+        "`TIMEOUT`",
+        "`MENU TITLE`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`APPEND` añade una línea de parámetros que PXELINUX entrega al kernel al arrancarlo, igual que lo que escribirías en la línea de comandos de GRUB: `initrd=`, `root=`, `ip=`, etc.",
+      "whyNot": {
+        "0": "`KERNEL` solo indica qué fichero de kernel se carga; los parámetros van aparte.",
+        "2": "`TIMEOUT` es un ajuste global del menú: el tiempo de espera antes de lanzar la opción por defecto.",
+        "3": "`MENU TITLE` pone el título del menú en pantalla y no se envía al kernel."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t100",
+      "q": "El kernel arranca por PXE pero no encuentra su disco RAM inicial. ¿Qué parámetro de la línea `APPEND` debe apuntar a `initrd.img`?",
+      "options": [
+        "`root=`",
+        "`ip=`",
+        "`initrd=`",
+        "`inst.repo=`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`initrd=initrd.img` le dice al cargador qué imagen de disco RAM inicial entregar al kernel. Esa mini-raíz temporal tiene los controladores necesarios para montar después la raíz definitiva.",
+      "whyNot": {
+        "0": "`root=` indica dónde está la raíz definitiva (por ejemplo, una carpeta NFS), no el disco RAM temporal.",
+        "1": "`ip=` configura la red del kernel (como `ip=dhcp`); no localiza ningún fichero.",
+        "3": "`inst.repo=` es un parámetro de Anaconda para decir dónde están los paquetes de la instalación."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t101",
+      "q": "Un puesto sin disco debe usar como raíz `/` el directorio exportado por NFS `192.168.26.10:/srv/nfs/rootfs`. ¿Qué parámetro de `APPEND` recibe el valor `nfs:192.168.26.10:/srv/nfs/rootfs`?",
+      "options": [
+        "`root=`",
+        "`initrd=`",
+        "`ip=`",
+        "`inst.ks=`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`root=` indica dónde está el sistema de ficheros raíz. Si el valor empieza por `nfs:` seguido del servidor y la ruta, el kernel monta ese directorio remoto como `/` en lugar de usar un disco local.",
+      "whyNot": {
+        "1": "`initrd=` es el disco RAM que se carga antes de la raíz; recibe un fichero, no una ruta NFS.",
+        "2": "`ip=` sirve para configurar la red (por ejemplo `ip=dhcp`); no designa la raíz.",
+        "3": "`inst.ks=` señala el fichero Kickstart de Anaconda; no tiene que ver con montar una raíz por NFS."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t102",
+      "q": "El cliente PXE arranca el kernel, pero no tiene red para montar su raíz por NFS. ¿Qué argumento de `APPEND` hace que el kernel pida su IPv4 por DHCP?",
+      "options": [
+        "`--bootproto=dhcp`",
+        "`ip=dhcp`",
+        "`ip=off`",
+        "`ip=dhcp6`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ip=dhcp` le dice al kernel que, al arrancar, pida una dirección IPv4 por DHCP. Sin red, no podría llegar al servidor NFS donde está su raíz.",
+      "whyNot": {
+        "0": "`--bootproto=dhcp` es una opción de la directiva `network` de Kickstart, no un parámetro del kernel.",
+        "2": "`ip=off` desactiva la configuración automática de red: el kernel arrancaría sin IP.",
+        "3": "`ip=dhcp6` pide la configuración por DHCP para IPv6, no la dirección IPv4."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t103",
+      "q": "Montas arranque PXE para un cliente FreeBSD con BIOS y sin disco. En `dhcpd.conf`, ¿qué fichero indicas en `filename`?",
+      "options": [
+        "`pxeboot`",
+        "`pxelinux.0`",
+        "`menu.c32`",
+        "`bootx64.efi`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`pxeboot` es el cargador de red de FreeBSD: el cliente lo descarga por TFTP, y él se encarga de cargar el kernel y montar la raíz remota. `pxelinux.0` es el equivalente para Linux.",
+      "whyNot": {
+        "1": "`pxelinux.0` es el cargador de PXELINUX, pensado para arrancar Linux; no arranca FreeBSD.",
+        "2": "`menu.c32` es un módulo de menú de PXELINUX; no es un cargador que el DHCP pueda indicar.",
+        "3": "`bootx64.efi` es un cargador para equipos con UEFI; en este caso el cliente arranca en modo BIOS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t104",
+      "q": "Estás revisando el servidor NFS de un FreeBSD que da la raíz a clientes sin disco. ¿Qué demonio procesa las operaciones de ficheros de esos clientes una vez montada la raíz?",
+      "options": [
+        "`mountd`",
+        "`rpcbind`",
+        "`tftpd`",
+        "`nfsd`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`nfsd` es el demonio que atiende las operaciones NFS de los clientes: leer, escribir y listar ficheros en las carpetas exportadas. Sin él, la raíz remota no se podría usar.",
+      "whyNot": {
+        "0": "`mountd` solo atiende las peticiones de montaje (decide quién puede montar qué export), no las lecturas y escrituras posteriores.",
+        "1": "`rpcbind` dice en qué puerto está cada servicio RPC (como NFS); no sirve ficheros.",
+        "2": "`tftpd` entrega por TFTP el cargador, el kernel y el initrd; la raíz va por NFS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t105",
+      "q": "En un Kickstart quieres configurar la primera tarjeta de red con cable conectado sin conocer su nombre (`ens3`, `enp0s3`...). ¿Qué opción de `network` usas?",
+      "options": [
+        "`--device=eth0`",
+        "`--bootproto=dhcp`",
+        "`--device=link`",
+        "`--activate`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--device=link` hace que Anaconda use la primera interfaz que tenga enlace (cable conectado). Es útil cuando el mismo Kickstart se aplica a máquinas con tarjetas que se llaman de forma distinta.",
+      "whyNot": {
+        "0": "`eth0` es un nombre fijo y antiguo; Rocky Linux nombra las tarjetas con nombres como `ens3` o `enp0s3`, y esa interfaz puede no existir.",
+        "1": "`--bootproto=dhcp` dice cómo conseguir la IP (por DHCP), pero no cuál es la tarjeta.",
+        "3": "`--activate` activa la conexión durante la instalación; tampoco elige la tarjeta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t106",
+      "q": "Tras instalar con Kickstart, la interfaz de red del sistema nuevo no se levanta sola al arrancar. ¿Qué opción de `network` deja configurado el inicio automático?",
+      "options": [
+        "`--activate`",
+        "`--noipv6`",
+        "`--onboot=yes`",
+        "`--device=link`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--onboot=yes` marca la conexión para activarse en cada arranque del sistema ya instalado. Sin esa marca, habría que levantar la interfaz a mano después de iniciar.",
+      "whyNot": {
+        "0": "`--activate` enciende la conexión durante la instalación, pero no decide qué pasa en el arranque del sistema instalado.",
+        "1": "`--noipv6` desactiva IPv6 en la interfaz; no tiene relación con el inicio automático.",
+        "3": "`--device=link` sirve para elegir la tarjeta con cable conectado; no configura su arranque."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t107",
+      "q": "En un Kickstart quieres que SELinux esté activo y bloquee de verdad lo que su política prohíbe, no solo registrarlo. ¿Qué línea escribes?",
+      "options": [
+        "`selinux --enforcing`",
+        "`selinux --permissive`",
+        "`firewall --enabled`",
+        "`selinux --disabled`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "SELinux es un sistema de control de acceso extra de Rocky Linux. En modo `--enforcing` impide las acciones que la política no permite; es el modo recomendado en producción.",
+      "whyNot": {
+        "1": "`--permissive` deja pasar las acciones prohibidas y solo las anota en el registro, útil para depurar pero no protege.",
+        "2": "`firewall --enabled` activa el cortafuegos, que es otra protección distinta; no configura SELinux.",
+        "3": "`--disabled` apaga SELinux por completo: no bloquea ni registra nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t108",
+      "q": "En un Kickstart escribes `timezone Europe/Madrid --utc`. ¿Qué le indicas al instalador con `--utc`?",
+      "options": [
+        "Que la zona horaria del sistema es UTC y no Madrid",
+        "Que sincronice la hora con un servidor NTP",
+        "Que el reloj de hardware guarda la hora en UTC",
+        "Que desactive el cambio de horario de verano"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El reloj físico de la placa (RTC) puede guardar la hora local o la UTC. `--utc` dice que la guarda en UTC, y el sistema le suma la zona (`Europe/Madrid`) para mostrar la hora local.",
+      "whyNot": {
+        "0": "La zona del sistema sigue siendo `Europe/Madrid`; `--utc` afecta a cómo se interpreta el reloj físico, no a la zona.",
+        "1": "La sincronización con un servidor de tiempo se configura con `chrony` o con la opción `--ntpservers`, no con `--utc`.",
+        "3": "El horario de verano depende de la zona elegida; `--utc` no lo modifica."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t109",
+      "q": "Sirves `ks.cfg` con Apache en un Rocky Linux con firewalld y los clientes no pueden descargarlo. ¿Qué servicio abres con `firewall-cmd --permanent --add-service=` para el TCP 80 sin cifrar?",
+      "options": [
+        "`tftp`",
+        "`https`",
+        "`ipp`",
+        "`http`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En firewalld, `http` es el nombre del servicio que abre el puerto TCP 80, el de las páginas web sin cifrar. Es el que necesita Anaconda para descargar `ks.cfg` desde Apache. Después hay que recargar con `--reload`.",
+      "whyNot": {
+        "0": "`tftp` abre el UDP 69, que usa PXE para el cargador y el kernel, no para el fichero Kickstart.",
+        "1": "`https` abre el TCP 443, para tráfico cifrado; la URL `http://` va por el puerto 80.",
+        "2": "`ipp` abre el 631, el puerto de impresión de CUPS; no tiene relación con Apache."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t110",
+      "q": "En un servidor Linux no tienes instalado `wol` y necesitas enviar un paquete mágico a la MAC de un equipo apagado. ¿Qué otra orden puedes usar?",
+      "options": [
+        "`ether-wake`",
+        "`arping`",
+        "`ethtool`",
+        "`traceroute`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ether-wake` construye el paquete mágico y lo envía directamente en una trama Ethernet a la MAC indicada. Según la distribución, el paquete se llama `ether-wake` o `etherwake`.",
+      "whyNot": {
+        "1": "`arping` envía peticiones ARP para comprobar si una IP responde en la red local; no despierta equipos.",
+        "2": "`ethtool` configura la tarjeta de ese mismo equipo, por ejemplo activar WoL con `ethtool -s`; no envía el paquete a otro.",
+        "3": "`traceroute` muestra los saltos de la ruta hacia un destino; no envía paquetes mágicos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t111",
+      "q": "En Rocky Linux vas a montar el servidor que entregará `pxelinux.0` a los clientes por UDP 69. ¿Qué paquete instalas?",
+      "options": [
+        "`syslinux`",
+        "`dhcp-server`",
+        "`tftp-server`",
+        "`nfs-utils`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`tftp-server` instala el servidor TFTP, el protocolo sencillo por UDP que los clientes PXE usan para descargar el cargador, el kernel y el initrd. Sin él, nadie contestaría en el puerto 69.",
+      "whyNot": {
+        "0": "`syslinux` trae los ficheros del cargador (como `pxelinux.0`), pero no un servidor que los entregue.",
+        "1": "`dhcp-server` instala `dhcpd`, que da IP y señala dónde está el cargador, pero no lo entrega.",
+        "3": "`nfs-utils` sirve para exportar y montar carpetas por NFS, por ejemplo la raíz del cliente; no responde en el puerto 69."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t112",
+      "q": "Quieres automatizar la instalación de un servidor Debian con un fichero de respuestas, como haces con Kickstart en Rocky Linux. ¿Qué mecanismo usas?",
+      "options": [
+        "Kickstart",
+        "Preseed",
+        "AutoYaST",
+        "`autounattend.xml`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Preseed es el fichero de respuestas del instalador de Debian: contiene las contestaciones a las preguntas del instalador (idioma, red, particiones...) para que la instalación no necesite a nadie.",
+      "whyNot": {
+        "0": "Kickstart es el equivalente de la familia Red Hat (RHEL, Rocky, Fedora) y lo lee Anaconda, no el instalador de Debian.",
+        "2": "AutoYaST es el sistema de instalación desatendida de SUSE y openSUSE.",
+        "3": "`autounattend.xml` es el fichero de respuestas del instalador de Windows."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t113",
+      "q": "En un arranque PXE, tras recibir IP por DHCP, el cliente descarga un primer programa que luego carga el menú, el kernel y el initrd; normalmente es `pxelinux.0`. ¿Cómo se llama?",
+      "options": [
+        "Disco RAM inicial (initrd)",
+        "ROM PXE de la tarjeta de red",
+        "Servidor de arranque TFTP",
+        "Programa de arranque de red (NBP)"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El NBP (Network Bootstrap Program) es el primer cargador que el cliente baja del servidor. Hace de puente: la ROM PXE solo sabe descargarlo, y él ya carga el menú, el kernel y el initrd.",
+      "whyNot": {
+        "0": "El initrd es el disco RAM que el kernel usa más tarde; se descarga después, cuando el NBP ya se está ejecutando.",
+        "1": "La ROM PXE viene en el firmware de la tarjeta y no se descarga; es la que pide y ejecuta el NBP.",
+        "2": "El servidor TFTP es el programa que entrega los ficheros, no un fichero que el cliente descargue."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t114",
+      "q": "Configuras DHCP para arrancar por PXE y necesitas indicarle al cliente cuál es el servidor TFTP. ¿Qué número de opción DHCP lo lleva?",
+      "options": [
+        "66",
+        "67",
+        "3",
+        "6"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La opción 66 se llama «TFTP server name» y dice a qué servidor pedir el cargador. La opción 67 completa el par con el nombre del fichero que se descarga (`pxelinux.0`).",
+      "whyNot": {
+        "1": "La opción 67 indica el nombre del fichero de arranque, no el servidor donde está.",
+        "2": "La opción 3 entrega la puerta de enlace (router) del cliente.",
+        "3": "La opción 6 entrega los servidores DNS que el cliente debe usar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t115",
+      "q": "Un compañero propone usar TFTP para publicar los ficheros de arranque en una red de oficina. ¿Qué limitación de seguridad debes tener presente frente a FTP?",
+      "options": [
+        "Cifra el usuario, pero no los datos",
+        "Exige que el servidor funcione como root",
+        "Necesita abrir el puerto 21 hacia internet",
+        "No pide usuario ni contraseña"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "TFTP es un protocolo muy ligero, hecho para equipos que arrancan sin nada instalado, y por eso no tiene autenticación: cualquiera que alcance el servidor puede pedir ficheros. Solo es adecuado en una red controlada y con ficheros no sensibles.",
+      "whyNot": {
+        "0": "TFTP no cifra nada, ni usuario ni datos: ni siquiera existe un usuario que cifrar.",
+        "1": "TFTP no exige root; suele ejecutarse con un usuario limitado y con una carpeta propia.",
+        "2": "El puerto 21 es el de control de FTP; TFTP usa UDP 69."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t116",
+      "q": "Escribes en `ks.cfg` un bloque `%packages` con la lista de paquetes que quieres instalar. ¿Con qué línea lo cierras?",
+      "options": [
+        "`%post`",
+        "`%end`",
+        "`%stop`",
+        "`%endpackages`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Kickstart, cualquier sección que empieza con `%` (como `%packages` o `%post`) se cierra con la misma línea: `%end`. Si falta, Anaconda no sabe dónde acaba la sección y falla al leer el fichero.",
+      "whyNot": {
+        "0": "`%post` no cierra nada: abre otra sección, la de órdenes que se ejecutan tras instalar.",
+        "2": "`%stop` no existe en Kickstart.",
+        "3": "`%endpackages` tampoco existe: todas las secciones se cierran con la misma palabra."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t117",
+      "q": "En un Kickstart escribes `part /boot --size=2048`. ¿Cuánto espacio reservas para esa partición?",
+      "options": [
+        "2 GiB",
+        "2 TiB",
+        "2 MiB",
+        "1 MiB"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En las líneas `part` de Kickstart, `--size` se expresa en MiB (mebibytes). 2048 MiB son 2 GiB, porque 1 GiB son 1024 MiB.",
+      "whyNot": {
+        "1": "2 TiB serían 2 097 152 MiB; el valor 2048 son 2 GiB.",
+        "2": "Serían 2 MiB si la unidad fuera KiB, pero `--size` va en MiB y 2048 MiB son 2 GiB.",
+        "3": "1 MiB saldría de contar 2048 sectores de 512 bytes, pero `--size` no va en sectores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t118",
+      "q": "Has apagado un servidor desde el sistema operativo, sin desconectarlo de la corriente, y quieres encenderlo luego con Wake-on-LAN. ¿En qué estado ACPI está?",
+      "options": [
+        "S0",
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "S5 es el estado de apagado por software (soft off): el sistema no está en marcha, pero la placa sigue conectada a la corriente y puede mantener alimentada la tarjeta de red para que escuche el paquete mágico.",
+      "whyNot": {
+        "0": "S0 es el estado de trabajo normal: el equipo está encendido y funcionando.",
+        "1": "S3 es la suspensión a RAM: el equipo sigue guardando el estado en memoria, no está apagado del todo.",
+        "2": "S4 es la hibernación: el estado se guarda en disco, que es otro modo distinto del apagado completo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t119",
+      "q": "Un equipo apagado recibe un Magic Packet. ¿En qué capa del modelo OSI lo reconoce la tarjeta de red, sin que funcione ninguna pila IP?",
+      "options": [
+        "Red",
+        "Física",
+        "Transporte",
+        "Enlace de datos"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La tarjeta revisa las tramas Ethernet que le llegan buscando el patrón con su MAC, y eso es trabajo de la capa de enlace de datos. No necesita IP ni sistema operativo, por eso funciona con el equipo apagado.",
+      "whyNot": {
+        "0": "La capa de red es la de las direcciones IP, y con el equipo apagado no hay pila IP funcionando.",
+        "1": "La capa física solo transmite señales y bits; reconocer una MAC dentro de una trama es ya capa de enlace.",
+        "2": "La capa de transporte (TCP/UDP) la gestiona el sistema operativo, que aquí no está en marcha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t120",
+      "q": "Calculas el tamaño del contenido de un Magic Packet sin contraseña: 6 bytes `FF` seguidos de la MAC repetida. ¿Cuántos bytes ocupa en total?",
+      "options": [
+        "70 bytes",
+        "96 bytes",
+        "102 bytes",
+        "42 bytes"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Son 6 bytes `FF` más la MAC (6 bytes) repetida 16 veces, que son 96. En total, 6 + 96 = 102 bytes.",
+      "whyNot": {
+        "0": "70 saldría de repetir 16 veces una IP de 4 bytes, pero el paquete usa la MAC de 6 bytes.",
+        "1": "96 bytes son solo las 16 copias de la MAC; falta sumar los 6 bytes `FF` del principio.",
+        "3": "42 bytes saldrían de repetir la MAC solo 6 veces, y la MAC se repite 16 veces."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t121",
+      "q": "Quieres encender un equipo apagado con un paquete mágico. ¿Por qué se suele enviar a la dirección de difusión en vez de a la IP del equipo?",
+      "options": [
+        "Porque UDP solo permite enviar en difusión",
+        "Porque la difusión atraviesa los routers hasta otras redes",
+        "Porque apagado no contesta a ARP y no se puede resolver su MAC",
+        "Porque la tarjeta apagada rechaza las tramas dirigidas a su MAC"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Para mandar un paquete a una IP, el emisor necesita su MAC y la obtiene preguntando por ARP. Un equipo apagado no contesta, así que se envía por difusión a toda la subred y la tarjeta correcta lo reconoce por la MAC del contenido.",
+      "whyNot": {
+        "0": "UDP puede enviar a un único destino sin problema; la difusión es una opción, no una obligación del protocolo.",
+        "1": "Los routers no reenvían la difusión por defecto: el paquete solo llega a los equipos de la misma subred.",
+        "3": "La tarjeta apagada sí acepta tramas dirigidas a su MAC; el problema es que el emisor no puede averiguarla con ARP."
+      },
+      "src": "banco",
+      "level": 3,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t122",
+      "q": "En un Windows añades una impresora de red escribiendo la dirección de una cola CUPS, `http://192.168.1.10:631/printers/oficina`. ¿Qué protocolo de impresión viaja por ese puerto 631?",
+      "options": [
+        "`LPD`",
+        "`SMB`",
+        "`IPP`",
+        "`RDP`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "IPP (Internet Printing Protocol) es el protocolo de impresión de CUPS. Va montado sobre HTTP, por eso la dirección empieza por `http://` y usa el puerto 631; también se puede escribir como `ipp://`.",
+      "whyNot": {
+        "0": "`LPD` es un protocolo de impresión más antiguo que usa el puerto TCP 515, no el 631.",
+        "1": "`SMB` es el protocolo de Windows y Samba para compartir ficheros e impresoras; no se usa con una URL de CUPS.",
+        "3": "`RDP` es el escritorio remoto de Windows; no sirve para enviar trabajos de impresión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t123",
+      "q": "Quieres saber si un modelo de impresora gestionada por CUPS admite doble cara, color y varios tamaños de papel. ¿Qué elemento de CUPS guarda esa información del modelo?",
+      "options": [
+        "La URI del dispositivo",
+        "El fichero PPD",
+        "El fichero `page_log`",
+        "La regla `Allow` de la ubicación"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El PPD (PostScript Printer Description) es un fichero que describe las capacidades de un modelo: resolución, color, doble cara, tamaños de papel. CUPS lo usa para ofrecer solo las opciones que la impresora soporta.",
+      "whyNot": {
+        "0": "La URI del dispositivo es la dirección a la que se envía el trabajo, como `cups-pdf:/` o `usb://...`; no describe capacidades.",
+        "2": "`page_log` es el registro de páginas impresas por cada trabajo, no una descripción del modelo.",
+        "3": "`Allow` es una regla de acceso de `cupsd.conf` que dice qué equipos pueden usar el servicio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t124",
+      "q": "Un PDF recorre la cadena de filtros de CUPS antes de llegar a la impresora. ¿Qué programa lo convierte en una imagen de puntos (rasterizado) justo antes de entregarlo al backend?",
+      "options": [
+        "Ghostscript",
+        "`cupsd`",
+        "`cups-pdf`",
+        "`lpadmin`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Ghostscript es un intérprete de PostScript y PDF. En la cadena de filtros convierte el documento en un raster, es decir, una matriz de puntos que la impresora ya puede dibujar.",
+      "whyNot": {
+        "1": "`cupsd` es el demonio que recibe los trabajos y coordina el proceso; no convierte documentos él mismo.",
+        "2": "`cups-pdf` es un backend virtual: actúa al final de la cadena guardando el resultado en un fichero PDF.",
+        "3": "`lpadmin` es la herramienta para crear y configurar colas; no interviene en la conversión de un trabajo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t125",
+      "q": "En un Rocky Linux recién instalado ejecutas `dnf install cups-pdf` y `dnf` responde que no encuentra el paquete. ¿Qué instalas antes para poder instalarlo?",
+      "options": [
+        "`cups-filters`",
+        "`epel-release`",
+        "`ghostscript`",
+        "`cups-client`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`cups-pdf` no está en los repositorios base de Rocky, sino en EPEL (Extra Packages for Enterprise Linux), un repositorio adicional. El paquete `epel-release` da de alta ese repositorio y, después, `dnf` ya encuentra `cups-pdf`.",
+      "whyNot": {
+        "0": "`cups-filters` aporta filtros de conversión de documentos y está en los repositorios base; no añade ningún repositorio.",
+        "2": "`ghostscript` es el intérprete que hará falta después, pero no da de alta el repositorio que contiene `cups-pdf`.",
+        "3": "`cups-client` trae órdenes de usuario como `lp` o `lpstat`; tampoco añade repositorios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t126",
+      "q": "Los equipos de tu red no descubren solos las impresoras compartidas de tu servidor Rocky Linux. Quieres anunciarlas con Bonjour/Avahi (mDNS). ¿Qué línea de `cupsd.conf` lo configura?",
+      "options": [
+        "`BrowseLocalProtocols ipp`",
+        "`BrowseLocalProtocols smb`",
+        "`BrowseLocalProtocols lpd`",
+        "`BrowseLocalProtocols dnssd`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`dnssd` significa DNS-SD sobre multicast DNS: es el mecanismo de Bonjour/Avahi con el que las impresoras se anuncian en la red local sin que el cliente tenga que conocer su dirección.",
+      "whyNot": {
+        "0": "`ipp` es el protocolo con el que se envían los trabajos, no un método de anuncio por mDNS.",
+        "1": "`smb` es el protocolo de Samba para compartir con Windows; no anuncia colas por mDNS.",
+        "2": "`lpd` es el antiguo protocolo de impresión de BSD (puerto 515), no un anuncio por mDNS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t127",
+      "q": "En una ubicación de `cupsd.conf` hay una regla `Allow` para tu red, `AuthType Default` y `Require user @SYSTEM`. Un equipo de tu red intenta entrar. ¿Qué se le exige además de estar en esa red?",
+      "options": [
+        "Ser el dueño del último trabajo enviado",
+        "Tener una impresora compartida propia",
+        "Usuario autenticado del grupo administrador",
+        "Poder escribir en el directorio de spool"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Allow` solo comprueba la red de origen. `AuthType Default` pide usuario y contraseña, y `Require user @SYSTEM` exige que ese usuario pertenezca al grupo de administración del sistema (`@SYSTEM`).",
+      "whyNot": {
+        "0": "Ser dueño de un trabajo no acredita pertenecer a `@SYSTEM`; esa regla mira grupos de usuarios, no trabajos.",
+        "1": "Las impresoras son destinos de impresión; no sirven para identificar a un administrador.",
+        "3": "Los permisos del directorio de spool regulan ficheros en disco, no la autenticación de la consola web."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t128",
+      "q": "Los PDF de la impresora virtual están cayendo en una carpeta que no te sirve y quieres que vayan a otra. ¿Qué directiva de `/etc/cups/cups-pdf.conf` cambias?",
+      "options": [
+        "`Grp`",
+        "`Out`",
+        "`AnonUser`",
+        "`GhostScript`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Out` es la directiva de `cups-pdf.conf` que fija el directorio de salida: la carpeta donde el backend deja los PDF generados. Cambiando su valor, cambias el destino.",
+      "whyNot": {
+        "0": "`Grp` fija el grupo propietario de los PDF creados, no la carpeta donde se guardan.",
+        "2": "`AnonUser` indica la cuenta con la que se crean los PDF de trabajos anónimos.",
+        "3": "`GhostScript` da la ruta del intérprete Ghostscript que usa el backend para convertir."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t129",
+      "q": "Los trabajos anónimos fallan al escribir en `/var/spool/cups-pdf`. Para un laboratorio, quieres que el árbol sea del usuario `root` y del grupo `lp`, y que cualquiera pueda crear ficheros dentro. ¿Qué ejecutas?",
+      "options": [
+        "`chown -R lp:root` y `chmod -R 777`",
+        "`chown -R root:lp` y `chmod -R 700`",
+        "`chown -R root:root` y `chmod -R 777`",
+        "`chown -R root:lp` y `chmod -R 777`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`chown usuario:grupo` deja a `root` como propietario y a `lp` como grupo, y `777` da lectura, escritura y acceso a todos. Es cómodo en un laboratorio, pero poco restrictivo para producción.",
+      "whyNot": {
+        "0": "Invierte el orden `usuario:grupo`: dejaría a `lp` como propietario y a `root` como grupo.",
+        "1": "El propietario y el grupo son los pedidos, pero `700` solo deja entrar al propietario y los trabajos anónimos seguirían fallando.",
+        "2": "El grupo sería `root` en lugar de `lp`, que es el grupo de impresión que se pedía."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t130",
+      "q": "Al crear una cola con `lpadmin -p PDF_Printer -v cups-pdf:/ -E -m raw`, ¿qué consigue la parte `-m raw`?",
+      "options": [
+        "Que el cliente renderice y CUPS no convierta",
+        "Que la cola quede compartida en red",
+        "Que sea la impresora predeterminada",
+        "Que acepte trabajos nada más crearse"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con el modelo `raw` CUPS no pasa el documento por sus filtros: lo entrega tal cual. Por eso es el cliente quien debe preparar el documento (renderizarlo) en un formato que el backend entienda.",
+      "whyNot": {
+        "1": "Compartir la cola se hace con `-o printer-is-shared=true`, no con el modelo.",
+        "2": "La impresora predeterminada se elige con `lpadmin -d cola`; el modelo no afecta a eso.",
+        "3": "Aceptar trabajos y habilitar la cola es cosa de `-E`, que va aparte."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t131",
+      "q": "La cola `PDF_Printer` ya imprime en local y ahora quieres que otros equipos de la red puedan usarla. ¿Qué opción de `lpadmin` la comparte?",
+      "options": [
+        "`-o printer-is-accepting-jobs=true`",
+        "`-o printer-error-policy=retry-job`",
+        "`-o printer-is-shared=true`",
+        "`-o printer-is-shared=false`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El atributo `printer-is-shared` marca si CUPS publica la cola para otros equipos. Con valor `true` queda compartida; después hay que permitir el acceso en `cupsd.conf` y en el cortafuegos.",
+      "whyNot": {
+        "0": "`printer-is-accepting-jobs` controla si la cola admite trabajos, no si se comparte con la red.",
+        "1": "`printer-error-policy` dice qué hacer cuando un trabajo falla (por ejemplo reintentarlo); no comparte nada.",
+        "3": "Con valor `false` ocurre lo contrario: la cola deja de estar compartida."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t132",
+      "q": "Desde el anfitrión quieres añadir una impresora de red que apunte a la cola `PDF_Printer` de un servidor CUPS, usando IPP. ¿Qué URL escribes?",
+      "options": [
+        "`ipp://servidor:631/admin/PDF_Printer`",
+        "`ipp://servidor:631/classes/PDF_Printer`",
+        "`ipp://servidor:631/jobs/PDF_Printer`",
+        "`ipp://servidor:631/printers/PDF_Printer`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En CUPS cada cola cuelga de la ruta `/printers/`, así que la URL queda `ipp://servidor:631/printers/NOMBRE`. El 631 es el puerto de IPP.",
+      "whyNot": {
+        "0": "`/admin` es la parte de administración del servicio, no una cola concreta.",
+        "1": "`/classes` agrupa clases de impresoras (varias colas juntas), no una cola individual.",
+        "2": "`/jobs` se refiere a trabajos ya enviados, no a la cola de destino."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t133",
+      "q": "Acabas de instalar CUPS en Rocky Linux y quieres arrancarlo ya y que además se inicie solo en los próximos arranques, con una única orden. ¿Cuál usas?",
+      "options": [
+        "`systemctl start cups`",
+        "`systemctl enable --now cups`",
+        "`systemctl reload cups`",
+        "`systemctl enable cups`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`enable` deja el servicio configurado para arrancar con el sistema y `--now` lo arranca en ese mismo momento. Así haces las dos cosas con una sola orden.",
+      "whyNot": {
+        "0": "`start` arranca el servicio ahora, pero no lo habilita para los próximos arranques.",
+        "2": "`reload` solo vuelve a leer la configuración de un servicio que ya está en marcha.",
+        "3": "`enable` sin `--now` lo deja listo para el próximo arranque, pero no lo inicia ahora."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t134",
+      "q": "Un compañero te pide un volcado completo del estado de CUPS: planificador, destino por defecto, dispositivos, colas y trabajos. ¿Qué orden de `lpstat` ejecutas?",
+      "options": [
+        "`lpstat -a`",
+        "`lpstat -v`",
+        "`lpstat -d`",
+        "`lpstat -t`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`lpstat -t` muestra toda la información de estado a la vez (planificador, destino por defecto, dispositivos, colas y trabajos). Es la más cómoda para un vistazo general.",
+      "whyNot": {
+        "0": "`lpstat -a` solo indica si cada cola acepta trabajos.",
+        "1": "`lpstat -v` solo lista el dispositivo (URI) al que apunta cada cola.",
+        "2": "`lpstat -d` solo muestra cuál es el destino predeterminado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t135",
+      "q": "Tienes que saber cuántas páginas imprimió cada trabajo en un servidor CUPS. ¿Qué fichero de `/var/log/cups/` miras?",
+      "options": [
+        "`access_log`",
+        "`error_log`",
+        "`page_log`",
+        "`cups-pdf_log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`page_log` es el registro de páginas: por cada trabajo anota la cola, el usuario y el número de páginas impresas. Es el que se usa para llevar la cuenta de la impresión.",
+      "whyNot": {
+        "0": "`access_log` apunta las peticiones HTTP/IPP que recibe el servidor, como `Print-Job`, sin contar páginas.",
+        "1": "`error_log` recoge errores y mensajes de diagnóstico del demonio.",
+        "3": "`cups-pdf_log` registra la actividad del backend que genera PDF, no el total de páginas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t136",
+      "q": "En Rocky Linux, `firewalld` bloquea el puerto 631 y el anfitrión no llega a tu servidor CUPS. ¿Qué orden lo abre de forma permanente con el servicio adecuado?",
+      "options": [
+        "`firewall-cmd --permanent --add-service=ipp-client`",
+        "`firewall-cmd --permanent --add-service=samba`",
+        "`firewall-cmd --permanent --add-service=ipp`",
+        "`firewall-cmd --permanent --add-port=631/udp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `firewalld` el servicio que abre el puerto de impresión (TCP 631) se llama `ipp`. Con `--permanent` queda guardado, y luego hay que ejecutar `firewall-cmd --reload` para aplicarlo.",
+      "whyNot": {
+        "0": "`ipp-client` sirve para que este equipo actúe como cliente de impresión hacia otros, no para recibir trabajos.",
+        "1": "`samba` abre los puertos de SMB (compartir con Windows), no el 631 de CUPS.",
+        "3": "IPP va sobre TCP; abrir el 631 en UDP no deja pasar los trabajos."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t137",
+      "q": "Tienes CUPS instalado en FreeBSD y quieres añadir la impresora virtual que genera PDF. ¿Qué orden ejecutas?",
+      "options": [
+        "`pkg install cups-filters`",
+        "`pkg install cups-pdf`",
+        "`pkg install cups`",
+        "`pkg install cups-pk-helper`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En FreeBSD el programa se instala con `pkg`, y el paquete `cups-pdf` aporta el backend virtual que guarda en disco lo que imprimes.",
+      "whyNot": {
+        "0": "`cups-filters` aporta filtros de conversión de formatos, no el dispositivo virtual de PDF.",
+        "2": "`cups` es el sistema de impresión base, que ya tienes instalado.",
+        "3": "`cups-pk-helper` es un asistente de autorización de ajustes de CUPS; no genera PDF."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t138",
+      "q": "En FreeBSD quieres que el demonio `cupsd` arranque solo en cada reinicio. ¿Qué orden lo configura?",
+      "options": [
+        "`service cupsd start`",
+        "`systemctl enable cupsd`",
+        "`sysrc cupsd_enable=\"YES\"`",
+        "`sysrc cupsd_enable`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "FreeBSD arranca sus servicios según las variables de `/etc/rc.conf`, y `sysrc` sirve para editarlas. Con `cupsd_enable=\"YES\"` el demonio queda habilitado para los próximos arranques.",
+      "whyNot": {
+        "0": "`service cupsd start` lo arranca ahora, pero no deja nada guardado para el siguiente arranque.",
+        "1": "`systemctl` es de systemd (Linux); FreeBSD no lo usa.",
+        "3": "`sysrc` sin asignación solo muestra el valor actual de la variable, no lo cambia."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t139",
+      "q": "En FreeBSD, ¿dónde está el `cupsd.conf` de un CUPS instalado con `pkg`?",
+      "options": [
+        "`/etc/cups/cupsd.conf`",
+        "`/usr/local/etc/cups/cupsd.conf`",
+        "`/usr/local/etc/cupsd.conf`",
+        "`/usr/local/etc/cups/cups-pdf.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En FreeBSD los paquetes instalados con `pkg` cuelgan de `/usr/local`, así que su configuración va en `/usr/local/etc/`. CUPS usa su subcarpeta `cups`.",
+      "whyNot": {
+        "0": "Es la ruta de Rocky Linux y otras distribuciones Linux, no de FreeBSD.",
+        "2": "Falta la subcarpeta `cups`; el fichero está dentro de `/usr/local/etc/cups/`.",
+        "3": "Es el fichero del backend que genera PDF, no el del demonio ni de las reglas de acceso."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t140",
+      "q": "Quieres que consultar los registros desde la consola web de CUPS exija autenticarse como administrador, con `AuthType Default` y `Require user @SYSTEM`. ¿En qué bloque `<Location>` lo pones?",
+      "options": [
+        "`<Location />`",
+        "`<Location /printers>`",
+        "`<Location /admin/conf>`",
+        "`<Location /admin/log>`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/admin/log` es la ruta de la consola web que muestra los registros. La plantilla de `cupsd.conf` la protege con ese par de líneas para que solo un administrador pueda leerlos.",
+      "whyNot": {
+        "0": "`/` es la política general; exigir ahí autenticación afectaría a todo, incluso a imprimir.",
+        "1": "`/printers` regula el envío de trabajos a las colas, no la consulta de registros.",
+        "2": "`/admin/conf` protege la edición de los ficheros de configuración, no los registros."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t141",
+      "q": "Has instalado Ghostscript con `pkg` en FreeBSD. ¿Qué ruta escribes en la directiva `GhostScript` de `cups-pdf.conf` para que el backend lo encuentre?",
+      "options": [
+        "`/usr/bin/gs`",
+        "`/usr/local/sbin/gs`",
+        "`/usr/local/bin/gs`",
+        "`/bin/gs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`pkg` instala bajo el prefijo `/usr/local`, y los ejecutables de usuario van en `/usr/local/bin`. Por eso Ghostscript (`gs`) queda en `/usr/local/bin/gs`.",
+      "whyNot": {
+        "0": "`/usr/bin` es la ruta típica en Linux; en FreeBSD el sistema base la ocupa y los paquetes no instalan ahí.",
+        "1": "`/usr/local/sbin` guarda programas de administración, y `gs` es un programa de usuario.",
+        "3": "`/bin` contiene las órdenes básicas del sistema base, no programas instalados con `pkg`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t142",
+      "q": "En `cups-pdf.conf` quieres cambiar los permisos con que se crean los PDF de los trabajos anónimos, sin tocar los de los usuarios identificados. ¿Qué directiva ajustas?",
+      "options": [
+        "`UserUMask`",
+        "`AnonUser`",
+        "`AnonUMask`",
+        "`Grp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`cups-pdf` separa los dos casos: `UserUMask` es la máscara de permisos para usuarios identificados y `AnonUMask` la de los trabajos anónimos. Una máscara (umask) indica qué permisos se quitan al crear un fichero.",
+      "whyNot": {
+        "0": "`UserUMask` es la máscara de los usuarios identificados, justo la que no querías tocar.",
+        "1": "`AnonUser` fija la cuenta con la que se crean los PDF anónimos, no sus permisos.",
+        "3": "`Grp` establece el grupo propietario de los PDF, no la máscara de permisos."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "p2b-t143",
+      "q": "Acabas de arrancar `cupsd` en FreeBSD y quieres comprobar que está escuchando en el puerto 631 por IPv4. ¿Qué orden usas?",
+      "options": [
+        "`sockstat -6l`",
+        "`netstat -rn`",
+        "`sockstat -4l`",
+        "`sockstat -4c`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`sockstat` lista los sockets abiertos. `-4` limita a IPv4 y `-l` a los que están en escucha, así que verás a `cupsd` en `tcp4 *:631` si está atendiendo.",
+      "whyNot": {
+        "0": "`-6l` también lista sockets en escucha, pero de IPv6, no de IPv4.",
+        "1": "`netstat -rn` muestra la tabla de rutas, no los puertos en escucha.",
+        "3": "`-4c` lista las conexiones IPv4 establecidas, no los puertos que esperan conexiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t144",
+      "q": "Creaste la cola con `lpadmin ... -v cups-pdf:/` y quieres comprobar a qué dispositivo apunta cada cola. ¿Qué orden de `lpstat` te lo muestra?",
+      "options": [
+        "`lpstat -p`",
+        "`lpstat -v`",
+        "`lpstat -a`",
+        "`lpstat -d`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`lpstat -v` muestra el dispositivo de cada cola con líneas como `device for cola: cups-pdf:/`. Ahí ves la URI a la que se enviará el trabajo.",
+      "whyNot": {
+        "0": "`lpstat -p` muestra si cada impresora está activa o en pausa, no su dispositivo.",
+        "2": "`lpstat -a` indica si cada cola acepta trabajos.",
+        "3": "`lpstat -d` solo dice cuál es el destino predeterminado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t145",
+      "q": "Has creado y compartido una cola nueva. Al comprobarla con `lpstat -p -d` aparece «printer cola is idle. enabled since…» y luego «no system default destination». ¿Qué te dice esa salida?",
+      "options": [
+        "La cola está pausada y hay una predeterminada",
+        "La cola está habilitada y no hay predeterminada",
+        "La cola está pausada y no hay predeterminada",
+        "La cola está habilitada y es la predeterminada"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "«idle» quiere decir que no tiene trabajos en curso y «enabled» que no está pausada. «no system default destination» indica que ninguna cola es la predeterminada; crear o compartir una cola no la hace predeterminada.",
+      "whyNot": {
+        "0": "«enabled» descarta la pausa, y la segunda línea dice que no hay destino predeterminado.",
+        "2": "«enabled» indica que la cola funciona; una cola pausada aparecería como «disabled».",
+        "3": "La segunda línea dice justo lo contrario: no existe ningún destino predeterminado."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t146",
+      "q": "Una cola de CUPS está habilitada, pero rechaza cualquier trabajo nuevo que le envías. ¿Qué orden vuelve a admitirlos?",
+      "options": [
+        "`cupsenable PDF_Printer`",
+        "`cupsdisable PDF_Printer`",
+        "`cupsreject PDF_Printer`",
+        "`cupsaccept PDF_Printer`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "CUPS separa dos cosas: aceptar trabajos nuevos en la cola y procesarlos. `cupsaccept` restablece lo primero, que es lo que falla aquí.",
+      "whyNot": {
+        "0": "`cupsenable` reanuda el procesamiento de los trabajos que ya están en la cola; no cambia la admisión.",
+        "1": "`cupsdisable` pausa el procesamiento de la cola, lo contrario de lo que buscas.",
+        "2": "`cupsreject` hace que la cola rechace los trabajos nuevos, que es justo el problema."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t147",
+      "q": "En `access_log` solo ves `Print-Job successful-ok`, que prueba que CUPS recibió el trabajo. ¿Qué mensaje confirma que el backend `cups-pdf` terminó de generar el PDF?",
+      "options": [
+        "`PDF creation successfully finished`",
+        "`Create-Printer-Subscriptions successful-ok`",
+        "`directory created`",
+        "`accepting requests since`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La respuesta IPP `successful-ok` solo dice que la petición fue recibida. El mensaje que escribe `cups-pdf` al acabar, `PDF creation successfully finished`, confirma que el fichero se generó.",
+      "whyNot": {
+        "1": "Es la respuesta a un alta de suscripción a eventos de CUPS, sin relación con el PDF.",
+        "2": "Indica que se creó una carpeta de salida, lo que puede ocurrir antes de que falle la conversión.",
+        "3": "Es una frase de `lpstat -a` sobre la admisión de trabajos, no del resultado de uno."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t148",
+      "q": "En `cups-pdf.conf` está `Out /var/spool/cups-pdf/${USER}`. Un usuario identificado, `marta`, imprime en la cola de PDF. ¿Dónde buscas su documento?",
+      "options": [
+        "`/var/spool/cups-pdf/marta/`",
+        "`/var/spool/cups-pdf/ANONYMOUS/`",
+        "`/home/marta/PDF/`",
+        "`/var/log/cups/marta/`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`${USER}` se sustituye por el nombre del usuario que imprime, así que el PDF de `marta` cae en su propia subcarpeta bajo el spool de `cups-pdf`. La carpeta `ANONYMOUS` es solo para quien no se identifica.",
+      "whyNot": {
+        "1": "`ANONYMOUS` recibe los trabajos sin usuario identificado; `marta` sí lo está.",
+        "2": "Con esa configuración la salida no va a la carpeta personal, sino al spool de `cups-pdf`.",
+        "3": "`/var/log/cups/` guarda registros de texto, no los documentos generados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t149",
+      "q": "En un Windows Server con el rol `Print-Server` ya instalado, quieres imprimir a través de Internet usando IIS. ¿Qué característica añades con `Install-WindowsFeature`?",
+      "options": [
+        "`Web-Server`",
+        "`Web-IP-Security`",
+        "`Print-Internet`",
+        "`Print-Server`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Print-Internet` es la característica de impresión por Internet de Windows Server: añade la parte web (IIS) que permite a los clientes imprimir con una URL.",
+      "whyNot": {
+        "0": "`Web-Server` instala IIS, pero por sí sola no añade la impresión por Internet.",
+        "1": "`Web-IP-Security` permite restringir el acceso a IIS por dirección IP; no activa la impresión web.",
+        "3": "`Print-Server` es el rol de impresión base, que ya tienes instalado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t150",
+      "q": "Con `icacls` quieres dar a una cuenta permiso de **modificación** sobre una carpeta, heredado por los archivos y las subcarpetas que contenga, pero sin control total. ¿Qué permiso indicas?",
+      "options": [
+        "`(OI)(CI)F`",
+        "`(CI)M`",
+        "`(OI)M`",
+        "`(OI)(CI)M`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`OI` (object inherit) hace que lo hereden los archivos, `CI` (container inherit) que lo hereden las subcarpetas, y `M` es modificar. Sumando los tres consigues lo pedido.",
+      "whyNot": {
+        "0": "`F` es control total, más de lo que querías dar.",
+        "1": "Sin `OI` los archivos no heredan el permiso; solo lo hacen las subcarpetas.",
+        "2": "Sin `CI` las subcarpetas no heredan el permiso; solo lo hacen los archivos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t151",
+      "q": "Ya tienes una impresora creada en Windows Server y quieres compartirla en red con el nombre de recurso `oficina`. ¿Qué comando de PowerShell lo hace?",
+      "options": [
+        "`Set-Printer -Name oficina -Shared $false -ShareName oficina`",
+        "`Get-Printer -Name oficina -Shared $true -ShareName oficina`",
+        "`Set-Printer -Name oficina -Shared $true -ShareName oficina`",
+        "`Add-Printer -Name oficina -Shared $true`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Set-Printer` modifica una impresora existente: `-Shared $true` la publica en red y `-ShareName` fija el nombre con el que se verá.",
+      "whyNot": {
+        "0": "`$false` desactiva la compartición, justo lo contrario.",
+        "1": "`Get-Printer` solo consulta impresoras; no sirve para cambiar sus propiedades.",
+        "3": "`Add-Printer` crea una impresora nueva (pide controlador y puerto), no modifica una existente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t152",
+      "q": "Vas a conectar un cliente Windows a una cola compartida mediante Internet Printing de IIS. La dirección empieza por `http://servidor/printers/oficina`. ¿Cómo la terminas?",
+      "options": [
+        "`/.printer`",
+        "`/.ipp`",
+        "`/.pdf`",
+        "`/.spool`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El Internet Printing de IIS publica cada cola con el sufijo `/.printer`, así que la URL queda `http://servidor/printers/oficina/.printer`.",
+      "whyNot": {
+        "1": "`.ipp` es el nombre del protocolo, pero IIS no lo usa como sufijo del recurso.",
+        "2": "El formato del documento (PDF) no forma parte de la URL de la cola.",
+        "3": "Spool es el almacén temporal de trabajos; no es el sufijo que IIS espera en la URL."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t153",
+      "q": "Desde un cliente Windows ejecutas `Test-NetConnection servidor -Port 631` y ves `TcpTestSucceeded : True`. ¿Qué has demostrado exactamente?",
+      "options": [
+        "Que la cola figura como compartida",
+        "Que el documento impreso saldrá bien",
+        "Que el puerto TCP 631 del servidor acepta conexiones",
+        "Que tu cuenta puede escribir en la carpeta de salida"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Test-NetConnection` solo intenta abrir una conexión TCP. Que salga `True` demuestra que la red y el cortafuegos dejan llegar al puerto; el resto (cola, permisos, resultado) hay que probarlo imprimiendo de verdad.",
+      "whyNot": {
+        "0": "Para ver si una cola está compartida se consulta con `Get-Printer`, no con una prueba de puerto.",
+        "1": "La prueba no envía ningún documento, así que no dice nada sobre el resultado de una impresión.",
+        "3": "No intenta escribir ficheros ni usa ninguna cuenta del servidor."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t154",
+      "q": "¿Qué es CUPS y cómo funciona el proceso de impresión en UNIX/Linux?",
+      "options": [
+        "Un sistema de impresión que recibe por IPP (TCP 631), filtra y entrega al backend",
+        "Un servidor de ficheros que comparte impresoras con Windows por SMB",
+        "Un sistema de impresión que recibe por LPD (TCP 515) y no filtra",
+        "Un controlador que traduce PostScript a PCL en cada cliente"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "CUPS (Common UNIX Printing System) gestiona colas, comparte impresoras y recibe los trabajos por IPP. Después los pasa por filtros que los convierten (con Ghostscript y el PPD del modelo) y los entrega a un backend, que los lleva al destino.",
+      "whyNot": {
+        "1": "Compartir impresoras por SMB es lo que hace Samba; CUPS recibe por IPP.",
+        "2": "El protocolo principal de CUPS es IPP en el 631, y el documento sí pasa por filtros antes de llegar al backend.",
+        "3": "CUPS no es un controlador de cliente: es un servicio completo con colas, filtros y backends."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t155",
+      "q": "En Rocky Linux, un cliente necesita consultar por IPP el estado de una cola de CUPS. ¿En qué protocolo se basa IPP y a qué puerto TCP se dirige por defecto?",
+      "options": [
+        "LPD, puerto 515",
+        "HTTP, puerto 80",
+        "HTTP, puerto 631",
+        "SMB, puerto 445"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "IPP va sobre HTTP, pero con su propio puerto: el TCP 631. Por eso una cola CUPS se puede abrir con una dirección `http://servidor:631/...`.",
+      "whyNot": {
+        "0": "LPD es otro protocolo de impresión, con el puerto 515; IPP no se basa en él.",
+        "1": "La base HTTP es correcta, pero el puerto 80 es el de la web normal; IPP usa el 631.",
+        "3": "SMB (puerto 445) es el protocolo de Windows para ficheros e impresoras, no el de IPP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t156",
+      "q": "En Rocky Linux, la cadena de filtros de CUPS ya ha convertido y rasterizado el documento. ¿Qué elemento se encarga ahora de entregarlo al destino?",
+      "options": [
+        "El backend de la cola de impresión",
+        "El PPD del modelo de impresora",
+        "El filtro anterior a Ghostscript",
+        "El propio intérprete Ghostscript"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El backend es el último eslabón: recibe la salida ya procesada y la lleva al destino, sea un puerto USB, una impresora de red o una impresora virtual como `cups-pdf`.",
+      "whyNot": {
+        "1": "El PPD solo describe las capacidades del modelo (color, doble cara, resolución); no transporta el trabajo.",
+        "2": "Ese filtro prepara el documento antes de rasterizarlo, es decir, actúa antes de este punto.",
+        "3": "Ghostscript hace la rasterización, que según el enunciado ya ha terminado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t157",
+      "q": "En una máquina virtual Rocky Linux con una impresora `cups-pdf`, ¿qué componente recibe la solicitud IPP del anfitrión y comprueba si su red tiene permiso para imprimir?",
+      "options": [
+        "`cupsd`",
+        "`lpstat`",
+        "`cups-pdf`",
+        "`lpadmin`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`cupsd` es el demonio de CUPS: escucha en el puerto TCP 631, comprueba las reglas de acceso de `cupsd.conf` y, si todo está bien, pasa el trabajo al backend.",
+      "whyNot": {
+        "1": "`lpstat` solo consulta el estado de colas y trabajos.",
+        "2": "`cups-pdf` es el backend que genera el PDF una vez que el trabajo ya ha sido admitido.",
+        "3": "`lpadmin` sirve para crear y configurar colas; no atiende solicitudes de impresión."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t158",
+      "q": "Tienes que abrir tu servidor CUPS a otra subred: cambiar dónde escucha y añadir reglas de acceso. ¿Qué fichero editas en Linux?",
+      "options": [
+        "`/etc/cups/cupsd.conf`",
+        "`/etc/cups/printers.conf`",
+        "`/etc/cups/classes.conf`",
+        "`/etc/cups/cups-pdf.conf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`cupsd.conf` es el fichero de configuración del demonio `cupsd`: ahí van las directivas de escucha (`Port`, `Listen`) y los bloques `Location` con las reglas de acceso.",
+      "whyNot": {
+        "1": "`printers.conf` guarda las definiciones de las colas; CUPS lo gestiona él mismo.",
+        "2": "`classes.conf` guarda las clases, que son agrupaciones de impresoras.",
+        "3": "`cups-pdf.conf` configura el backend que genera PDF, no el servidor."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t159",
+      "q": "¿En qué ruta está el fichero de configuración del backend `cups-pdf` en Rocky Linux?",
+      "options": [
+        "`/etc/cups-pdf.conf`",
+        "`/etc/cups/cupsd.conf`",
+        "`/etc/cups/printers.conf`",
+        "`/etc/cups/cups-pdf.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los ficheros de CUPS viven en `/etc/cups/`. El del backend de PDF es `cups-pdf.conf` y lleva directivas como `Out`, que decide la carpeta de salida.",
+      "whyNot": {
+        "0": "Falta la carpeta `cups`: el fichero está dentro de `/etc/cups/`.",
+        "1": "`cupsd.conf` configura el demonio (escucha y accesos), no el backend de PDF.",
+        "2": "`printers.conf` guarda las definiciones de las colas, no la configuración de la salida de PDF."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t160",
+      "q": "Quieres mandar un fichero a imprimir desde la terminal. ¿Qué comando de CUPS usas?",
+      "options": [
+        "`lpstat`",
+        "`lpadmin`",
+        "`lp`",
+        "`cupsenable`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`lp` envía un fichero a la cola de impresión (por ejemplo `lp informe.txt`), y es la orden que usa quien imprime desde la terminal.",
+      "whyNot": {
+        "0": "`lpstat` solo informa del estado de colas y trabajos.",
+        "1": "`lpadmin` sirve para crear y administrar colas, no para imprimir.",
+        "3": "`cupsenable` reanuda una cola pausada; no envía documentos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t161",
+      "q": "Hay trabajos atascados en una cola de CUPS que sigue admitiendo nuevos, y `lpstat -p` la muestra deshabilitada. ¿Qué orden reanuda su procesamiento?",
+      "options": [
+        "`cupsaccept`",
+        "`cupsdisable`",
+        "`cupsenable`",
+        "`cupsreject`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`cupsenable` pone la cola en marcha de nuevo para que procese los trabajos pendientes. Es la contraria de `cupsdisable`.",
+      "whyNot": {
+        "0": "`cupsaccept` permite que entren trabajos nuevos, algo que esta cola ya hace.",
+        "1": "`cupsdisable` pausa el procesamiento, justo lo contrario de lo que buscas.",
+        "3": "`cupsreject` hace que la cola rechace trabajos nuevos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t162",
+      "q": "¿Qué línea de `cupsd.conf` hace que CUPS anuncie las impresoras que compartes?",
+      "options": [
+        "`Port 631`",
+        "`Browsing On`",
+        "`Listen localhost:631`",
+        "`AuthType Default`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Browsing On` activa el anuncio de las impresoras compartidas, para que otros equipos de la red las descubran sin conocer su dirección.",
+      "whyNot": {
+        "0": "`Port 631` hace que CUPS escuche en todas las interfaces, pero no anuncia nada.",
+        "2": "`Listen localhost:631` limita la escucha a la propia máquina.",
+        "3": "`AuthType Default` elige el método de autenticación de un bloque `Location`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t163",
+      "q": "Estás escribiendo las reglas de un bloque `Location` y quieres abrirlo a todas las redes locales a las que está conectado el servidor, sin listar direcciones. ¿Qué regla usas?",
+      "options": [
+        "`Allow @LOCAL`",
+        "`Allow localhost`",
+        "`Allow 192.168.1.*`",
+        "`Require user @SYSTEM`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`@LOCAL` es un nombre especial de CUPS que representa a todas las redes locales a las que está conectado el servidor, así no hace falta listar direcciones.",
+      "whyNot": {
+        "1": "`Allow localhost` solo admite conexiones desde la propia máquina.",
+        "2": "`Allow 192.168.1.*` autoriza únicamente esa subred concreta y hay que escribir la dirección.",
+        "3": "`Require user @SYSTEM` exige autenticarse como administrador; no autoriza redes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t164",
+      "q": "Quieres fijar la política de acceso general de CUPS, la que vale para todo lo que no tiene un bloque más específico. ¿Qué bloque de `cupsd.conf` editas?",
+      "options": [
+        "`<Location /admin>`",
+        "`<Location />`",
+        "`<Location /printers>`",
+        "`<Location /admin/conf>`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`<Location />` es la raíz del servidor: sus reglas se aplican a todas las rutas que no tengan otro bloque `Location` más concreto.",
+      "whyNot": {
+        "0": "`/admin` regula solo la consola web de administración.",
+        "2": "`/printers` regula las colas de impresión, es decir, el envío de trabajos.",
+        "3": "`/admin/conf` protege el acceso a los ficheros de configuración desde la consola."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t165",
+      "q": "Un cliente imprime en la cola de `cups-pdf` sin haberse identificado. ¿Qué directiva de `cups-pdf.conf` indica la cuenta con la que se crean esos PDF?",
+      "options": [
+        "`AnonUser`",
+        "`Out`",
+        "`Grp`",
+        "`UserUMask`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`AnonUser` es la cuenta que usa el backend para crear los PDF de los trabajos anónimos, es decir, los de quien no se ha identificado.",
+      "whyNot": {
+        "1": "`Out` fija el directorio donde se guardan los PDF, no la cuenta que los crea.",
+        "2": "`Grp` establece el grupo propietario de los ficheros generados.",
+        "3": "`UserUMask` es la máscara de permisos de los PDF de usuarios identificados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t166",
+      "q": "Vas a escribir una orden `lpadmin` para crear la cola `oficina`. ¿Qué opción va justo antes del nombre `oficina`?",
+      "options": [
+        "`-p`",
+        "`-o`",
+        "`-m`",
+        "`-v`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-p` (printer) indica sobre qué cola trabaja `lpadmin`: `lpadmin -p oficina ...`. El resto de opciones describen esa cola.",
+      "whyNot": {
+        "1": "`-o` fija un atributo de la cola, como `printer-is-shared=true`.",
+        "2": "`-m` selecciona el modelo o controlador de la cola.",
+        "3": "`-v` indica la URI del dispositivo al que se envían los trabajos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t167",
+      "q": "En CUPS quieres ver solo si cada impresora está habilitada o pausada, sin el resto de detalles. ¿Qué orden usas?",
+      "options": [
+        "`lpstat -o`",
+        "`lpstat -a`",
+        "`lpstat -v`",
+        "`lpstat -p`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`lpstat -p` muestra el estado de cada impresora: si está en reposo o imprimiendo y si está habilitada.",
+      "whyNot": {
+        "0": "`lpstat -o` lista los trabajos pendientes, no el estado de las impresoras.",
+        "1": "`lpstat -a` indica si las colas aceptan trabajos nuevos.",
+        "2": "`lpstat -v` muestra los dispositivos asociados a cada cola."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t168",
+      "q": "Imprimes sin indicar la cola y quieres saber a cuál irá el trabajo. ¿Qué orden de `lpstat` muestra el destino predeterminado?",
+      "options": [
+        "`lpstat -p`",
+        "`lpstat -d`",
+        "`lpstat -a`",
+        "`lpstat -o`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`lpstat -d` muestra el destino predeterminado, la cola que recibe los trabajos cuando no indicas ninguna.",
+      "whyNot": {
+        "0": "`lpstat -p` informa del estado de las impresoras, no de cuál es la predeterminada.",
+        "2": "`lpstat -a` indica si las colas aceptan trabajos.",
+        "3": "`lpstat -o` lista los trabajos que hay pendientes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t169",
+      "q": "Quieres ver qué peticiones HTTP/IPP ha recibido tu servidor CUPS, por ejemplo un `Print-Job`. ¿Qué fichero de `/var/log/cups/` lees?",
+      "options": [
+        "`page_log`",
+        "`error_log`",
+        "`access_log`",
+        "`cups-pdf_log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`access_log` es el registro de accesos: apunta cada petición HTTP e IPP que recibe CUPS, igual que el de un servidor web.",
+      "whyNot": {
+        "0": "`page_log` contabiliza las páginas impresas por trabajo.",
+        "1": "`error_log` recoge errores y mensajes de diagnóstico del demonio.",
+        "3": "`cups-pdf_log` registra la actividad del backend que genera PDF."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t170",
+      "q": "Un trabajo no sale y necesitas los mensajes de diagnóstico del propio demonio `cupsd`. ¿Qué archivo de `/var/log/cups/` abres primero?",
+      "options": [
+        "`page_log`",
+        "`error_log`",
+        "`access_log`",
+        "`cups-pdf_log`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`error_log` recoge los errores y mensajes de diagnóstico de `cupsd`; es el primer sitio donde mirar cuando algo falla.",
+      "whyNot": {
+        "0": "`page_log` solo cuenta las páginas impresas por cada trabajo.",
+        "2": "`access_log` registra las peticiones recibidas, no el diagnóstico de lo que falla dentro.",
+        "3": "`cups-pdf_log` solo habla del backend de PDF, no del demonio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t171",
+      "q": "En CUPS, un usuario manda un PDF a una impresora que solo entiende PostScript. ¿Quién convierte el documento al formato adecuado?",
+      "options": [
+        "Un filtro de la cadena de CUPS",
+        "El backend de la cola",
+        "El bloque `Location /printers`",
+        "La directiva `Browsing`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los filtros son programas encadenados que transforman el documento (texto, PDF, imagen) al formato que entiende la impresora antes de pasarlo al backend.",
+      "whyNot": {
+        "1": "El backend solo transporta el documento ya preparado hasta el destino.",
+        "2": "`Location /printers` decide qué equipos pueden enviar trabajos, no el formato.",
+        "3": "`Browsing` controla el anuncio de impresoras compartidas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t172",
+      "q": "Necesitas crear una cola de impresión nueva desde la terminal. ¿Qué comando de CUPS usas?",
+      "options": [
+        "`lp`",
+        "`lpstat`",
+        "`cancel`",
+        "`lpadmin`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`lpadmin` crea, modifica y borra colas: se le indica el nombre (`-p`), el dispositivo (`-v`) y otras opciones.",
+      "whyNot": {
+        "0": "`lp` envía un documento a imprimir, no crea colas.",
+        "1": "`lpstat` solo consulta el estado de colas y trabajos.",
+        "2": "`cancel` cancela trabajos de impresión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "p2b-t173",
+      "q": "Una ubicación de `cupsd.conf` usa `Order allow,deny` y solo tiene líneas `Allow` para dos subredes. Un equipo de una tercera subred intenta entrar. ¿Qué ocurre?",
+      "options": [
+        "Se le deniega el acceso",
+        "Se le permite entrar",
+        "Entra, tras pedirle contraseña",
+        "Entra solo en modo lectura"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `Order allow,deny` la decisión por defecto es denegar: solo pasa quien coincide con alguna regla `Allow`. La tercera subred no coincide con ninguna y se queda fuera.",
+      "whyNot": {
+        "1": "Eso ocurriría con `Order deny,allow`, que admite por defecto a quien no coincide con ninguna regla.",
+        "2": "La contraseña se exige con `AuthType` y `Require`, no con `Order`.",
+        "3": "`Order` no concede accesos parciales; solo permite o deniega."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "p2b-t174",
+      "q": "Has creado una cola CUPS en modo `raw` con el backend `cups-pdf` y la añades en un cliente Windows. ¿Qué controlador genérico instalas para que salga un PDF?",
+      "options": [
+        "PCL 6 genérico",
+        "PostScript genérico",
+        "ESC/POS",
+        "Solo texto"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Una cola `raw` no convierte nada, así que el cliente debe enviar un formato que `cups-pdf` sepa transformar en PDF. Ese formato es PostScript.",
+      "whyNot": {
+        "0": "PCL 6 es otro lenguaje de impresora, y `cups-pdf` no lo convierte a PDF.",
+        "2": "ESC/POS es el lenguaje de las impresoras de tiques.",
+        "3": "El controlador de solo texto envía texto sin formato, no PostScript."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

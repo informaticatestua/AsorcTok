@@ -2177,6 +2177,2571 @@
       "src": "propia",
       "level": 2,
       "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t33",
+      "q": "Montas una red de oficina muy pequeña y quieres que los equipos que reciben su IP por DHCP se puedan encontrar por su nombre, sin instalar un servidor DNS completo. ¿Qué programa pones?",
+      "options": [
+        "`dhcpd`",
+        "`dnsmasq`",
+        "`dhcrelay`",
+        "`named`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dnsmasq` es un servicio ligero que hace de servidor DHCP y de servidor DNS a la vez, así que los nombres de los equipos a los que da IP se pueden resolver sin configurar nada más.",
+      "whyNot": {
+        "0": "`dhcpd` solo reparte direcciones; para publicar los nombres necesitaría actualizar un DNS externo (DDNS).",
+        "2": "`dhcrelay` solo reenvía las peticiones DHCP de una subred a un servidor de otra; no reparte ni resuelve.",
+        "3": "`named` es BIND, un servidor DNS completo: justo lo que querías evitar, y además no reparte IP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t34",
+      "q": "Tus clientes deben recibir dos servidores DNS al pedir IP. Estás editando `dhcpd.conf`: ¿qué línea añades?",
+      "options": [
+        "`option routers 10.0.0.2, 10.0.0.3;`",
+        "`option domain-name \"10.0.0.2, 10.0.0.3\";`",
+        "`option domain-name-servers 10.0.0.2, 10.0.0.3;`",
+        "`option ntp-servers 10.0.0.2, 10.0.0.3;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`option domain-name-servers` es la opción DHCP que lleva la lista de servidores DNS que usará el cliente; las direcciones se separan con comas.",
+      "whyNot": {
+        "0": "`option routers` anuncia la puerta de enlace (el router), no servidores de nombres.",
+        "1": "`option domain-name` lleva el nombre del dominio (por ejemplo `empresa.local`), no las direcciones de los servidores DNS.",
+        "3": "`option ntp-servers` anuncia servidores de hora (NTP), que no resuelven nombres."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t35",
+      "q": "El bloque `host` de la impresora ya tiene su línea `hardware ethernet`. Falta que el servidor le dé siempre la misma dirección. ¿Qué añades dentro del bloque?",
+      "options": [
+        "`option routers 10.1.0.30;`",
+        "`next-server 10.1.0.30;`",
+        "`range 10.1.0.30 10.1.0.30;`",
+        "`fixed-address 10.1.0.30;`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`fixed-address` indica la IP que el servidor entrega siempre al equipo cuya MAC aparece en `hardware ethernet`. Así la impresora pide su IP por DHCP como los demás, pero recibe la misma.",
+      "whyNot": {
+        "0": "`option routers` anuncia la puerta de enlace; no asigna la IP del propio equipo.",
+        "1": "`next-server` indica el servidor TFTP desde el que arrancar por red, no una dirección para el cliente.",
+        "2": "`range` define un bloque de direcciones para repartir dentro de `subnet`; no ata una IP a una MAC."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l04"
+    },
+    {
+      "id": "cap11-t36",
+      "q": "Tu servidor Rocky Linux con rsyslog reparte IP con `dhcpd` y quieres buscar con `grep` los mensajes que ha ido anotando. ¿Qué fichero miras?",
+      "options": [
+        "`/var/log/secure`",
+        "`/var/log/messages`",
+        "`/var/lib/dhcpd/dhcpd.leases`",
+        "`/var/log/cron`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky Linux, rsyslog (el servicio que recoge los registros) guarda en `/var/log/messages` los mensajes generales de los servicios, entre ellos los de `dhcpd`. También puedes verlos con `journalctl -u dhcpd`.",
+      "whyNot": {
+        "0": "`/var/log/secure` recoge mensajes de autenticación, como los de `sshd` o `sudo`.",
+        "2": "`dhcpd.leases` es la lista de IP alquiladas y hasta cuándo, no un registro de mensajes del servicio.",
+        "3": "`/var/log/cron` recoge lo que ejecutan las tareas programadas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t37",
+      "q": "Necesitas el servidor DHCP clásico de ISC en un Rocky Linux 9 y vas a instalarlo con `dnf`. ¿Qué paquete eliges?",
+      "options": [
+        "`dhcp-client`",
+        "`dhcp-server`",
+        "`dnsmasq`",
+        "`isc-dhcp-server`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En la familia Red Hat el servidor de ISC está en el paquete `dhcp-server`: instala el demonio `dhcpd` y su servicio de systemd.",
+      "whyNot": {
+        "0": "`dhcp-client` es el cliente (`dhclient`), el que pide IP, no el que las reparte.",
+        "2": "`dnsmasq` es otro servidor DHCP/DNS, más ligero, y no es el demonio `dhcpd` de ISC.",
+        "3": "`isc-dhcp-server` es el nombre del paquete en Debian y Ubuntu; en Rocky Linux no existe con ese nombre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t38",
+      "q": "Capturas el primer paquete que manda un portátil recién conectado y sin IP para buscar un servidor DHCP (un `DHCPDISCOVER`). ¿A qué dirección IP de destino va?",
+      "options": [
+        "`0.0.0.0`",
+        "`255.255.255.255`",
+        "`127.0.0.1`",
+        "La del router de la red"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El cliente aún no conoce ningún servidor ni tiene IP, así que lo manda en difusión (broadcast) a `255.255.255.255`, para que lo reciba cualquier servidor DHCP de su red.",
+      "whyNot": {
+        "0": "`0.0.0.0` es la dirección de origen que usa el cliente mientras no tiene IP, no el destino.",
+        "2": "`127.0.0.1` es la dirección de bucle local: el paquete no saldría de su propio equipo.",
+        "3": "El cliente todavía no sabe cuál es su router ni su dirección; esa información la recibirá después por DHCP."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t39",
+      "q": "Quieres que `dhcpd` conceda las IP por 2 horas si el cliente no pide un plazo, y que ninguna pase de 1 día aunque el cliente lo pida. ¿Qué dos líneas escribes?",
+      "options": [
+        "`default-lease-time 2;` y `max-lease-time 24;`",
+        "`default-lease-time 86400;` y `max-lease-time 7200;`",
+        "`default-lease-time 7200;` y `max-lease-time 86400;`",
+        "`default-lease-time 120;` y `max-lease-time 1440;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `dhcpd.conf` los tiempos van en segundos: 2 horas son 7200 y 1 día son 86400. `default-lease-time` es el plazo si el cliente no pide ninguno y `max-lease-time` el tope que se le permite.",
+      "whyNot": {
+        "0": "Pone horas, pero `dhcpd` espera segundos: serían 2 y 24 segundos.",
+        "1": "Intercambia los valores: el plazo por defecto no puede ser mayor que el máximo.",
+        "3": "Esos números serían minutos (2 h y 24 h), pero `dhcpd` los lee como segundos: 2 y 24 minutos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t40",
+      "q": "Has editado `/etc/dhcp/dhcpd.conf` y no quieres arrancar el servicio sin saber si tiene errores. ¿Qué orden revisa solo la sintaxis?",
+      "options": [
+        "`systemctl status dhcpd`",
+        "`dnsmasq --test`",
+        "`dhcpd -t -cf /var/lib/dhcpd/dhcpd.leases`",
+        "`dhcpd -t -cf /etc/dhcp/dhcpd.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`dhcpd -t` es el modo de prueba: lee el fichero que le pases con `-cf` y dice si la sintaxis es correcta, sin arrancar el servidor.",
+      "whyNot": {
+        "0": "`systemctl status` solo muestra en qué estado está el servicio; no analiza la configuración.",
+        "1": "`dnsmasq --test` valida la configuración de `dnsmasq`, que tiene otra sintaxis distinta a la de `dhcpd`.",
+        "2": "Le estás pasando como configuración el fichero de concesiones, que no es el de configuración."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t41",
+      "q": "El servicio `dhcpd` de un Rocky Linux está parado y no arranca al iniciar el sistema. Quieres ponerlo en marcha ahora y que también arranque en los próximos reinicios, con una sola orden. ¿Cuál?",
+      "options": [
+        "`systemctl start dhcpd`",
+        "`systemctl enable dhcpd`",
+        "`systemctl enable --now dhcpd`",
+        "`systemctl reload dhcpd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`enable` deja el servicio marcado para arrancar con el sistema y la opción `--now` lo inicia además en ese mismo momento; las dos cosas en una orden.",
+      "whyNot": {
+        "0": "`start` lo arranca ahora, pero tras reiniciar seguiría parado.",
+        "1": "`enable` lo deja preparado para el próximo arranque, pero no lo inicia ahora.",
+        "3": "`reload` pide a un servicio que ya está en marcha que relea su configuración; si está parado no lo arranca."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t42",
+      "q": "Quieres que `dhcpd` mande sus mensajes a la facility `local7` de syslog (una etiqueta con la que syslog clasifica los mensajes) para separarlos de los demás. ¿Qué línea global pones en `dhcpd.conf`?",
+      "options": [
+        "`log-dhcp`",
+        "`option log-servers 10.0.0.9;`",
+        "`authoritative;`",
+        "`log-facility local7;`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`log-facility` elige con qué facility de syslog registra `dhcpd`. Después puedes hacer que rsyslog guarde esa facility en un fichero aparte.",
+      "whyNot": {
+        "0": "`log-dhcp` es una directiva de `dnsmasq`, no de `dhcpd.conf`.",
+        "1": "`option log-servers` es la opción DHCP 7: anuncia a los clientes un servidor de registros, no cambia dónde registra `dhcpd`.",
+        "2": "`authoritative;` declara que este servidor es la autoridad de la red; no tiene que ver con los registros."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t43",
+      "q": "Acabas de ejecutar `firewall-cmd --permanent --add-service=dhcp` en Rocky Linux, pero el cambio aún no está activo. ¿Qué opciones de `firewall-cmd` usas, en este orden, para aplicarlo y comprobar los servicios permitidos en la zona?",
+      "options": [
+        "`--reload` y después `--get-services`",
+        "`--runtime-to-permanent` y después `--list-services`",
+        "`--list-services` y después `--reload`",
+        "`--reload` y después `--list-services`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`--permanent` solo escribe la regla en la configuración guardada. `--reload` la carga en el cortafuegos en marcha y `--list-services` enseña los servicios permitidos en la zona, donde ya debe aparecer `dhcp`.",
+      "whyNot": {
+        "0": "`--get-services` lista todos los servicios que firewalld conoce, no los que están permitidos en tu zona.",
+        "1": "`--runtime-to-permanent` copia lo activo hacia lo guardado: justo el sentido contrario al que necesitas.",
+        "2": "Consultar antes de recargar te mostraría todavía la configuración antigua."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t44",
+      "q": "En un cliente Rocky Linux que usa `dhclient` quieres soltar la IP que tiene `enp0s3` y pedir otra viendo los mensajes del intercambio. ¿Qué dos órdenes lanzas, en este orden?",
+      "options": [
+        "`dhclient -v enp0s3` y luego `dhclient -r enp0s3`",
+        "`dhclient -r enp0s3` y luego `ip addr show enp0s3`",
+        "`dhclient -r enp0s3` y luego `dhclient -v enp0s3`",
+        "`ip addr flush dev enp0s3` y luego `dhclient -v enp0s3`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dhclient -r` libera la concesión (avisa al servidor de que ya no usarás la IP) y `dhclient -v` pide una nueva mostrando en pantalla el detalle (verbose) de los mensajes DHCP.",
+      "whyNot": {
+        "0": "Pedir primero y soltar después te dejaría sin IP al final.",
+        "1": "`ip addr show` solo muestra la configuración de la interfaz; no pide ninguna concesión nueva.",
+        "3": "`ip addr flush` borra la IP solo en el equipo y no avisa al servidor, que sigue creyendo que la IP está alquilada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t45",
+      "q": "Un cliente Rocky Linux debería haber recibido IP y DNS por DHCP. ¿Qué dos comprobaciones te enseñan la IP de `enp0s3` y los servidores DNS que está usando?",
+      "options": [
+        "`ip link show enp0s3` y `cat /etc/resolv.conf`",
+        "`ip addr show enp0s3` y `cat /etc/hosts`",
+        "`ip link show enp0s3` y `cat /etc/hosts`",
+        "`ip addr show enp0s3` y `cat /etc/resolv.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ip addr show` muestra las direcciones IP de la interfaz y `/etc/resolv.conf` contiene los servidores DNS que usa el equipo, los recibidos por DHCP incluidos.",
+      "whyNot": {
+        "0": "`ip link show` enseña el estado del enlace y la MAC, no la dirección IP.",
+        "1": "`/etc/hosts` es una tabla local de nombres escrita a mano; no lista los DNS recibidos.",
+        "2": "Falla en las dos: `ip link` no da la IP y `/etc/hosts` no da los DNS."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t46",
+      "q": "Has pasado tu servidor DHCP de Debian a Rocky Linux y buscas el fichero donde `dhcpd` apunta qué IP tiene alquilada cada equipo. ¿Dónde está en Rocky?",
+      "options": [
+        "`/var/lib/dhcp/dhcpd.leases`",
+        "`/var/lib/dhcpd/dhcpd.leases`",
+        "`/etc/dhcp/dhcpd.leases`",
+        "`/var/db/dhcpd/dhcpd.leases`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En la familia Red Hat el servidor guarda las concesiones (leases) en `/var/lib/dhcpd/dhcpd.leases`. Para los últimos eventos del servicio puedes usar `journalctl -u dhcpd`.",
+      "whyNot": {
+        "0": "Esa ruta, con `dhcp` sin la `d` final, es la que usa Debian.",
+        "2": "`/etc` es para la configuración que escribes tú; lo que el servidor va cambiando solo se guarda en `/var`.",
+        "3": "Esa es la ruta de FreeBSD, no la de Rocky Linux."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l02"
+    },
+    {
+      "id": "cap11-t47",
+      "q": "En un Rocky Linux, `dhcpd` sirve la red privada y BIND ya responde DNS en el puerto 53. Quieres cambiar `dhcpd` por `dnsmasq` en esa red sin quitar BIND. ¿Qué preparas?",
+      "options": [
+        "Dejar `dhcpd` activo y poner `port=0` en dnsmasq",
+        "Parar `dhcpd` y poner `port=53` en dnsmasq",
+        "Dejar `dhcpd` activo y cambiar `dhcp-leasefile`",
+        "Parar `dhcpd` y poner `port=0` en dnsmasq"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Hay dos choques: `dhcpd` y `dnsmasq` querrían el puerto UDP 67, y el DNS que trae `dnsmasq` querría el 53, ya ocupado por BIND. Parar `dhcpd` libera el 67 y `port=0` apaga el DNS de `dnsmasq`.",
+      "whyNot": {
+        "0": "Con `dhcpd` activo, el puerto 67 sigue ocupado y `dnsmasq` no podría repartir IP.",
+        "1": "`port=53` haría que el DNS de `dnsmasq` compitiera con BIND por el mismo puerto.",
+        "2": "Cambiar dónde se guardan las concesiones no libera ningún puerto: los dos choques seguirían."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t48",
+      "q": "En `/etc/dnsmasq.conf` quieres definir el bloque de IP que se reparte y, aparte, dar siempre la misma IP a una MAC concreta. ¿Qué dos directivas usas?",
+      "options": [
+        "`dhcp-option` y `dhcp-host`",
+        "`dhcp-range` y `dhcp-host`",
+        "`dhcp-range` y `dhcp-leasefile`",
+        "`dhcp-option` y `dhcp-leasefile`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dhcp-range` define el intervalo de direcciones a repartir (con máscara y duración opcionales) y `dhcp-host` ata una MAC a una IP y, si quieres, a un nombre.",
+      "whyNot": {
+        "0": "`dhcp-host` sí hace la reserva, pero `dhcp-option` anuncia datos como el router o el DNS, no el intervalo.",
+        "2": "`dhcp-range` sí es el intervalo, pero `dhcp-leasefile` solo dice en qué fichero se guardan las concesiones.",
+        "3": "Ninguna sirve: una anuncia opciones al cliente y la otra indica el fichero de concesiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t49",
+      "q": "Tienes un servidor DHCP en una VM de VirtualBox conectada a una red solo-anfitrión (Host-Only) y quieres que las IP de esa red las dé únicamente tu VM. ¿Qué haces antes de probar?",
+      "options": [
+        "Cambiar el adaptador de la VM a modo NAT",
+        "Darle al anfitrión una IP de tu rango",
+        "Desactivar el DHCP integrado de VirtualBox",
+        "Instalar un agente relay en el anfitrión"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "VirtualBox puede traer su propio servidor DHCP en las redes solo-anfitrión. Si sigue activo, compite con el tuyo y algunos clientes se quedarían con su oferta, así que hay que desactivarlo.",
+      "whyNot": {
+        "0": "En modo NAT la VM saldría a otra red y dejaría de atender a los equipos de la red solo-anfitrión.",
+        "1": "El anfitrión usa la IP fija de su adaptador; tener una IP de tu rango no impide que conteste el otro servidor.",
+        "3": "Un relay reenvía DHCP entre subredes distintas; aquí todos están en la misma y no evita que responda el de VirtualBox."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t50",
+      "q": "Vas a poner en marcha un servidor DHCP en un FreeBSD recién instalado, usando la versión 4.4 de ISC. ¿Qué orden de `pkg` ejecutas?",
+      "options": [
+        "`pkg install dhcp-server`",
+        "`pkg install isc-dhcp44-client`",
+        "`pkg install isc-dhcp44-server`",
+        "`pkg install isc-dhcp44-relay`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD el servidor DHCP de ISC se distribuye en el paquete `isc-dhcp44-server`; el sufijo indica qué parte instalas (servidor, cliente o relay).",
+      "whyNot": {
+        "0": "`dhcp-server` es el nombre del paquete en Rocky Linux; en FreeBSD el paquete se llama de otra forma.",
+        "1": "`isc-dhcp44-client` instala el cliente, el que pide IP, no el servidor.",
+        "3": "`isc-dhcp44-relay` instala el agente que reenvía peticiones a un servidor de otra red."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t51",
+      "q": "En FreeBSD quieres que el servidor DHCP de ISC solo atienda por la interfaz `em1` y que el ajuste se conserve tras reiniciar. ¿Qué escribes con `sysrc`?",
+      "options": [
+        "`sysrc isc_dhcpd_ifaces=\"em1\"`",
+        "`sysrc ifconfig_em1=\"DHCP\"`",
+        "`sysrc dhcpd_ifaces=\"em1\"`",
+        "`sysrc dhcpd_enable=\"em1\"`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`sysrc` modifica `/etc/rc.conf`, y la variable `dhcpd_ifaces` es la que dice al servicio de ISC por qué interfaces debe escuchar.",
+      "whyNot": {
+        "0": "La variable no lleva el prefijo `isc_`: se llama `dhcpd_ifaces`.",
+        "1": "`ifconfig_em1=\"DHCP\"` hace que la propia interfaz pida su IP por DHCP como cliente; no configura el servidor.",
+        "3": "`dhcpd_enable` solo admite `YES` o `NO` para habilitar el servicio; no recibe nombres de interfaz."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t52",
+      "q": "En FreeBSD tienes instalado el servidor DHCP de ISC. ¿Qué pareja de pasos lo habilita para los próximos arranques y lo inicia ahora?",
+      "options": [
+        "Poner `isc_dhcpd_enable=\"YES\"` y arrancar con `service isc-dhcpd start`",
+        "Poner `dhcpd_enable=\"YES\"` y arrancar con `service dhcpd start`",
+        "Poner `dhcpd_enable=\"YES\"` y arrancar con `service isc-dhcpd start`",
+        "Poner `isc_dhcpd_enable=\"YES\"` y arrancar con `service dhcpd start`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La variable de `rc.conf` se llama `dhcpd_enable` y el script de servicio, `isc-dhcpd`: son nombres distintos y hay que usar cada uno donde toca.",
+      "whyNot": {
+        "0": "El script `isc-dhcpd` es el correcto, pero la variable de `rc.conf` no lleva el prefijo `isc_`.",
+        "1": "La variable es correcta, pero el script de servicio no se llama `dhcpd`, sino `isc-dhcpd`.",
+        "3": "Falla en los dos nombres: la variable es `dhcpd_enable` y el servicio `isc-dhcpd`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t53",
+      "q": "Ejecutas `dhcpd -t -cf /usr/local/etc/dhcpd.conf` en FreeBSD y termina bien (código 0), pero avisa «Host declarations are global». Tenías un bloque `host` escrito dentro de un `subnet`. ¿Qué significa?",
+      "options": [
+        "La sintaxis es válida y el `host` solo vale para esa subred",
+        "La sintaxis falla porque falta cerrar el `subnet`",
+        "El servidor ya está en marcha y escucha en todas las interfaces",
+        "La sintaxis es válida y el `host` vale para todas las subredes"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Aunque escribas un `host` dentro de un `subnet`, ISC lo trata como global: no se limita a esa subred. El código 0 de `-t` indica que la sintaxis es correcta; el aviso solo te advierte del alcance.",
+      "whyNot": {
+        "0": "El aviso dice justo lo contrario: anidar el `host` no lo limita a esa subred.",
+        "1": "Un error de sintaxis no terminaría con código 0; la prueba habría fallado.",
+        "2": "`-t` solo comprueba la configuración; no arranca el demonio ni lo pone a escuchar."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t54",
+      "q": "En FreeBSD quieres ver las concesiones que ha hecho `isc-dhcpd`, con entradas que empiezan por `lease` y llevan la MAC del cliente. ¿Qué fichero lees?",
+      "options": [
+        "`/usr/local/etc/dhcpd.conf`",
+        "`/var/db/dhcpd/dhcpd.leases`",
+        "`/var/lib/dhcpd/dhcpd.leases`",
+        "`/var/run/dhcpd.pid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En FreeBSD el servidor ISC guarda las concesiones en `/var/db/dhcpd/dhcpd.leases`. Cada entrada `lease` indica la IP, la MAC del cliente (`hardware ethernet`) y cuándo caduca (`ends`).",
+      "whyNot": {
+        "0": "Es el fichero de configuración que escribes tú, no el registro de lo que el servidor ha repartido.",
+        "2": "Es la ruta de las concesiones en Rocky Linux; FreeBSD usa otra.",
+        "3": "Guarda solo el número de proceso (PID) del demonio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t55",
+      "q": "En el fichero de concesiones de ISC ves una entrada con `binding state active;`, `next binding state free;` y una línea `ends`. ¿Cómo la lees?",
+      "options": [
+        "Está libre ahora y pasará a activa cuando llegue `ends`",
+        "Está reservada para siempre para esa MAC",
+        "Está en uso ahora y pasará a libre cuando llegue `ends`",
+        "Está en uso y `ends` marca la hora de la última petición"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`binding state` es el estado actual de la concesión, `next binding state` el que tendrá después y `ends` cuándo caduca. Aquí está en uso y quedará libre al vencer.",
+      "whyNot": {
+        "0": "Invierte los estados: el actual es `active` y el siguiente es `free`.",
+        "1": "Una concesión con fecha de fin y siguiente estado libre es temporal; una reserva fija se escribe con un bloque `host`.",
+        "3": "`ends` es el vencimiento de la concesión; el momento de la última transacción lo recoge otro campo (`cltt`)."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t56",
+      "q": "Vas a convertir un Windows Server en servidor DHCP desde PowerShell y quieres que se instalen también las herramientas de administración. ¿Qué orden usas?",
+      "options": [
+        "`Get-WindowsFeature -Name DHCP`",
+        "`Start-Service -Name DHCPServer`",
+        "`Install-WindowsFeature -Name DHCP -IncludeManagementTools`",
+        "`Set-Service -Name DHCPServer -StartupType Automatic`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Install-WindowsFeature` añade un rol al servidor, y `-IncludeManagementTools` instala con él las herramientas para administrarlo.",
+      "whyNot": {
+        "0": "`Get-WindowsFeature` solo consulta qué roles y características hay instalados; no instala nada.",
+        "1": "`Start-Service` inicia un servicio que ya existe; no instala el rol ni las herramientas.",
+        "3": "`Set-Service` cambia cómo arranca un servicio ya instalado; no instala el rol."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t57",
+      "q": "En Windows Server quieres saber si el servidor DHCPv4 está vinculado a la interfaz de la red privada, viendo `InterfaceAlias`, `IPAddress` y `BindingState`. ¿Qué cmdlet ejecutas?",
+      "options": [
+        "`Get-DhcpServerv4Lease`",
+        "`Get-DhcpServerv4Scope`",
+        "`Get-Service DHCPServer`",
+        "`Get-DhcpServerv4Binding`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Get-DhcpServerv4Binding` lista las interfaces de red a las que está vinculado el servidor DHCP; si `BindingState` es `True`, atiende por esa interfaz.",
+      "whyNot": {
+        "0": "`Get-DhcpServerv4Lease` muestra las concesiones de los clientes, no las interfaces del servidor.",
+        "1": "`Get-DhcpServerv4Scope` enumera los ámbitos (rangos) configurados, no las interfaces vinculadas.",
+        "2": "`Get-Service` solo informa de si el servicio está en marcha y cómo arranca, sin detallar las interfaces."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t58",
+      "q": "En Windows Server creas un ámbito DHCPv4 con `Add-DhcpServerv4Scope` y no quieres que reparta direcciones todavía. ¿Cómo lo creas y cómo lo activas más tarde?",
+      "options": [
+        "Con `-State Active` y luego `Start-Service DHCPServer`",
+        "Con `-State InActive` y luego `Set-DhcpServerv4Scope -ScopeId <red> -State Active`",
+        "Con `-State InActive` y luego `Start-Service DHCPServer`",
+        "Con `-State Active` y luego `Set-DhcpServerv4Scope -ScopeId <red> -State Active`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El parámetro `-State` fija si el ámbito reparte o no. Se crea con `InActive` y, cuando quieras, `Set-DhcpServerv4Scope` con el identificador de la red en `-ScopeId` y `-State Active` lo activa.",
+      "whyNot": {
+        "0": "Creado como `Active` ya reparte desde el principio, y arrancar el servicio no cambia el estado de ningún ámbito.",
+        "2": "Se crea bien inactivo, pero el servicio `DHCPServer` ya está en marcha y reiniciarlo no activa el ámbito.",
+        "3": "Crearlo ya activo incumple lo de no repartir todavía; el `Set` posterior no cambiaría nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t59",
+      "q": "En Windows Server configuras las opciones del ámbito con `Set-DhcpServerv4OptionValue -OptionId`. ¿Qué dos números usas para anunciar primero el router y después los servidores DNS?",
+      "options": [
+        "1 y 6",
+        "6 y 3",
+        "3 y 6",
+        "3 y 5"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las opciones DHCP tienen número estándar: la 3 es el router por defecto y la 6 la lista de servidores DNS. La 1 es la máscara de subred.",
+      "whyNot": {
+        "0": "La 1 es la máscara de subred, no el router; solo el 6 es correcto.",
+        "1": "Están al revés: la 6 es el DNS y la 3 el router.",
+        "3": "La 5 es una opción antigua de servidores de nombres (IEN 116), no el DNS; el DNS es la 6."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t60",
+      "q": "En Windows Server necesitas saber qué equipo tiene alquilada la IP 192.168.10.50 y cuándo caduca esa concesión. ¿Qué cmdlet usas?",
+      "options": [
+        "`Get-DhcpServerv4Scope -ScopeId 192.168.10.0`",
+        "`Get-DhcpServerv4Lease -IPAddress 192.168.10.50`",
+        "`Get-DhcpServerv4Binding`",
+        "`Get-Service DHCPServer`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Get-DhcpServerv4Lease` devuelve las concesiones; con `-IPAddress` filtras la de esa IP y ves el identificador del cliente (`ClientId`) y cuándo vence (`LeaseExpiryTime`).",
+      "whyNot": {
+        "0": "`Get-DhcpServerv4Scope` da los datos del ámbito, como la duración configurada, no el vencimiento de cada cliente.",
+        "2": "`Get-DhcpServerv4Binding` informa de las interfaces de red a las que está vinculado el servidor.",
+        "3": "`Get-Service` solo dice si el servicio está en marcha y cómo arranca."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t61",
+      "q": "¿Qué es DHCP y cómo funciona el proceso DORA?",
+      "options": [
+        "Es un protocolo que traduce nombres a IP; el orden es Discover, Offer, Request, Acknowledge",
+        "Es un protocolo que da a cada cliente su IP y más datos de red; el orden es Discover, Offer, Request, Acknowledge",
+        "Es un protocolo que da a cada cliente su IP y más datos de red; el orden es Discover, Request, Offer, Acknowledge",
+        "Es un protocolo que da a cada cliente su IP y más datos de red; el orden es Offer, Discover, Request, Acknowledge"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "DHCP reparte automáticamente la IP, la máscara, el router y el DNS. DORA son las iniciales de los cuatro mensajes: el cliente pide con Discover, el servidor propone con Offer, el cliente solicita con Request y el servidor confirma con Acknowledge.",
+      "whyNot": {
+        "0": "Traducir nombres a IP es trabajo del DNS; DHCP solo comunica al cliente qué servidores DNS usar.",
+        "2": "El cliente no puede solicitar una dirección (Request) antes de que un servidor se la haya ofrecido (Offer).",
+        "3": "La conversación empieza siempre por el cliente con el Discover; el servidor no puede ofrecer antes de que se lo pidan."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t62",
+      "q": "Un cliente Rocky Linux acaba de difundir un `DHCPDISCOVER`. ¿Qué mensaje del intercambio DORA le propone una dirección libre con su máscara y un tiempo de concesión?",
+      "options": [
+        "`DHCPACK`",
+        "`DHCPREQUEST`",
+        "`DHCPOFFER`",
+        "`DHCPDISCOVER`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`DHCPOFFER` es la oferta del servidor: elige una IP libre de su rango y la propone al cliente junto con máscara y duración, pero aún no la da por concedida.",
+      "whyNot": {
+        "0": "`DHCPACK` es la confirmación final, que llega cuando el cliente ya ha aceptado una oferta.",
+        "1": "`DHCPREQUEST` lo manda el cliente para aceptar una oferta concreta, no el servidor para proponer.",
+        "3": "`DHCPDISCOVER` es el mensaje con el que el cliente busca servidores; es el que acaba de mandar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t63",
+      "q": "En la asignación inicial por DHCP de Rocky Linux, un cliente elige una de varias ofertas. ¿Cómo transmite su elección en el proceso DORA?",
+      "options": [
+        "Manda un `DHCPREQUEST` en difusión",
+        "Manda un `DHCPREQUEST` solo al servidor elegido",
+        "Manda un `DHCPACK` en difusión",
+        "Manda un `DHCPACK` solo al servidor elegido"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El cliente responde con un `DHCPREQUEST` en difusión. Así lo reciben todos los servidores: el elegido sabe que ha ganado y los demás liberan las direcciones que habían ofrecido.",
+      "whyNot": {
+        "1": "Enviarlo solo al elegido dejaría a los otros servidores sin saber que su oferta fue descartada.",
+        "2": "El `DHCPACK` lo manda el servidor para confirmar la concesión; no lo envía el cliente.",
+        "3": "El `DHCPACK` lo emite el servidor al final del proceso, y no el cliente para elegir."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t64",
+      "q": "En Rocky Linux, una captura del DORA inicial termina con `DHCPREQUEST`. ¿Qué acción del servidor seleccionado falta para completar la concesión?",
+      "options": [
+        "Mandar otra oferta con `DHCPOFFER`",
+        "Pedir al cliente un nuevo `DHCPDISCOVER`",
+        "Guardar la concesión y confirmarla con `DHCPACK`",
+        "Enviar un `DHCPNAK` para cerrar el proceso"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Tras el `DHCPREQUEST` el servidor elegido apunta la concesión en su base de datos y manda el `DHCPACK`. Con él, el cliente ya puede empezar a usar la configuración.",
+      "whyNot": {
+        "0": "La oferta ya se envió antes de que el cliente hiciera su solicitud.",
+        "1": "El `DHCPDISCOVER` es el primer mensaje del cliente y no lo pide el servidor.",
+        "3": "`DHCPNAK` es un rechazo de la solicitud; aquí hay que aceptarla, no rechazarla."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t65",
+      "q": "Vas a abrir el cortafuegos para DHCP. ¿Qué protocolo de transporte y qué puertos usa: dónde escucha el servidor y dónde recibe sus respuestas el cliente?",
+      "options": [
+        "TCP: el servidor escucha en el 67 y el cliente en el 68",
+        "TCP: el servidor escucha en el 68 y el cliente en el 67",
+        "UDP: el servidor escucha en el 68 y el cliente en el 67",
+        "UDP: el servidor escucha en el 67 y el cliente en el 68"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "DHCP usa UDP: el servidor escucha en el puerto 67 y el cliente recibe las respuestas en el 68. Se usa UDP porque el cliente empieza sin IP y lo primero que manda es una difusión.",
+      "whyNot": {
+        "0": "DHCP no usa TCP: sin IP el cliente no puede abrir una conexión; empieza con un datagrama UDP en difusión.",
+        "1": "No usa TCP y, además, los puertos están cambiados.",
+        "2": "El transporte es correcto, pero los puertos están al revés: el 67 es del servidor y el 68 del cliente."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t66",
+      "q": "Vas a usar `dnsmasq` como servidor DHCP y, antes de arrancarlo, quieres comprobar que su configuración no tiene errores. ¿Qué orden lanzas?",
+      "options": [
+        "`dhcpd -t -cf /etc/dnsmasq.conf`",
+        "`systemctl status dnsmasq`",
+        "`dnsmasq --test`",
+        "`named-checkconf /etc/dnsmasq.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dnsmasq --test` lee su configuración y comprueba la sintaxis sin arrancar el servicio.",
+      "whyNot": {
+        "0": "`dhcpd -t` valida la sintaxis de ISC `dhcpd`; el formato de `dnsmasq.conf` es otro.",
+        "1": "`systemctl status` enseña el estado del servicio cuando ya está arrancado; no valida nada antes.",
+        "3": "`named-checkconf` valida la configuración de BIND (`named.conf`), no la de `dnsmasq`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t67",
+      "q": "Has sustituido `dhcpd` por `dnsmasq`. ¿Qué directiva de `/etc/dnsmasq.conf` indica el fichero donde `dnsmasq` guarda las concesiones que reparte?",
+      "options": [
+        "`dhcp-hostsfile`",
+        "`dhcp-leasefile`",
+        "`dhcp-script`",
+        "`log-dhcp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dhcp-leasefile` indica la ruta del fichero donde `dnsmasq` registra las concesiones, para que no se mezcle con la base de datos de `dhcpd`.",
+      "whyNot": {
+        "0": "`dhcp-hostsfile` carga un fichero con reservas fijas (como las líneas `dhcp-host`), no el registro de concesiones.",
+        "2": "`dhcp-script` ejecuta un programa tuyo cada vez que se crea o cambia una concesión; no dice dónde se guardan.",
+        "3": "`log-dhcp` hace que `dnsmasq` escriba en el registro los mensajes de DHCP, pero no fija el fichero de concesiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t68",
+      "q": "Quieres que el cortafuegos de un Rocky Linux deje pasar las peticiones DHCP de los clientes (UDP 67). ¿Qué nombre de servicio pasas a `firewall-cmd --permanent --add-service=`?",
+      "options": [
+        "`dhcpv6-client`",
+        "`dhcp`",
+        "`tftp`",
+        "`dns`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En firewalld, `dhcp` es el servicio predefinido que abre lo necesario para que un servidor DHCP IPv4 reciba las peticiones de los clientes.",
+      "whyNot": {
+        "0": "`dhcpv6-client` es para recibir respuestas de DHCP en IPv6, cuando el equipo es cliente.",
+        "2": "`tftp` es el servicio de transferencia simple de ficheros (puerto UDP 69).",
+        "3": "`dns` abre las consultas al servidor DNS (puerto 53), no las de DHCP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t69",
+      "q": "En `dhcpd.conf` quieres decir al cliente el nombre de dominio que debe usar, por ejemplo `empresa.local`. ¿Qué sentencia escribes?",
+      "options": [
+        "`option domain-name-servers`",
+        "`option host-name`",
+        "`option domain-name`",
+        "`option subnet-mask`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`option domain-name` lleva el nombre del dominio de la red; el cliente lo usa para completar los nombres cortos.",
+      "whyNot": {
+        "0": "`option domain-name-servers` lleva las direcciones de los servidores DNS, no el nombre del dominio.",
+        "1": "`option host-name` da un nombre al equipo concreto, no al dominio.",
+        "3": "`option subnet-mask` anuncia la máscara de la subred."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t70",
+      "q": "Quieres que tu servidor `dhcpd` conteste con un `DHCPNAK` a los clientes que piden una IP que no es de su red, para que la pidan de nuevo. ¿Qué sentencia declaras?",
+      "options": [
+        "`allow bootp;`",
+        "`authoritative;`",
+        "`deny unknown-clients;`",
+        "`allow booting;`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`authoritative;` declara que este servidor es la autoridad de la red. Solo así se atreve a rechazar con `DHCPNAK` las peticiones de direcciones que no son válidas en esa subred.",
+      "whyNot": {
+        "0": "`allow bootp;` permite responder a clientes BOOTP, el protocolo antiguo que precedió a DHCP.",
+        "2": "`deny unknown-clients;` impide dar IP dinámica a los equipos que no tengan un bloque `host`.",
+        "3": "`allow booting;` permite atender las peticiones de los clientes que arrancan por red."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t71",
+      "q": "Acabas de instalar `dnsmasq` en Rocky Linux y quieres abrir su configuración principal. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/dnsmasq/dnsmasq.conf`",
+        "`/etc/dhcp/dnsmasq.conf`",
+        "`/etc/dnsmasq.conf`",
+        "`/var/lib/dnsmasq/dnsmasq.leases`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La configuración principal de `dnsmasq` es `/etc/dnsmasq.conf`, directamente en `/etc`, sin carpeta propia.",
+      "whyNot": {
+        "0": "`dnsmasq` no tiene subcarpeta en `/etc` para su fichero principal.",
+        "1": "La carpeta `/etc/dhcp` es de la configuración de ISC `dhcpd`, no de `dnsmasq`.",
+        "3": "Es el fichero donde `dnsmasq` apunta las concesiones que reparte, no su configuración."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t72",
+      "q": "Quieres que `dnsmasq` solo atienda a los equipos conectados por la tarjeta `enp0s3`. ¿Qué línea pones en `dnsmasq.conf`?",
+      "options": [
+        "`except-interface=enp0s3`",
+        "`listen-address=enp0s3`",
+        "`interface=enp0s3`",
+        "`no-dhcp-interface=enp0s3`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`interface=` indica por qué interfaz de red debe atender `dnsmasq`.",
+      "whyNot": {
+        "0": "`except-interface` hace lo contrario: excluye esa interfaz.",
+        "1": "`listen-address` espera una dirección IP, no el nombre de una tarjeta.",
+        "3": "`no-dhcp-interface` deja el DNS en esa interfaz, pero quita el DHCP."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t73",
+      "q": "En `dnsmasq.conf` anuncias opciones con `dhcp-option=`. ¿Qué identificador pones detrás para dar a los clientes su puerta de enlace?",
+      "options": [
+        "`option:dns-server`",
+        "`option:ntp-server`",
+        "`option:router`",
+        "`option:domain-name`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`option:router` es la opción de `dnsmasq` que anuncia la puerta de enlace (el router) a los clientes.",
+      "whyNot": {
+        "0": "`option:dns-server` anuncia los servidores DNS.",
+        "1": "`option:ntp-server` anuncia servidores de hora.",
+        "3": "`option:domain-name` anuncia el nombre del dominio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t74",
+      "q": "Si clasificas los protocolos por capas del modelo TCP/IP, ¿dónde colocas DHCP?",
+      "options": [
+        "Transporte",
+        "Aplicación",
+        "Internet",
+        "Acceso a la red"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "DHCP es un protocolo de la capa de aplicación: sus mensajes viajan dentro de datagramas UDP, igual que DNS o HTTP viajan sobre sus propios transportes.",
+      "whyNot": {
+        "0": "En transporte está UDP, que lleva los mensajes de DHCP, pero DHCP no es esa capa.",
+        "2": "En Internet están IP e ICMP.",
+        "3": "En acceso a la red están tecnologías como Ethernet y Wi-Fi."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t75",
+      "q": "El servidor DHCP te entrega una IP con un tiempo de concesión de 8 horas. ¿Qué significa ese tiempo para el cliente?",
+      "options": [
+        "Cuánto espera a que responda el servidor",
+        "Cuánto guarda en caché los nombres DNS",
+        "Cuánto puede conservar la IP si no la renueva",
+        "Cuánto tarda en iniciarse el servidor DHCP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La concesión (lease) es un alquiler: pasado el tiempo sin renovarla, el cliente deja de usar la IP y el servidor puede dársela a otro equipo.",
+      "whyNot": {
+        "0": "La espera de respuesta la decide el propio cliente; no viene en la concesión.",
+        "1": "La caché de nombres la gobierna el TTL de los registros DNS, no el DHCP.",
+        "3": "No tiene relación con el arranque del servicio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t76",
+      "q": "Vas a reservar una IP para un servidor con `fixed-address` en `dhcpd.conf`. ¿Qué ventaja tiene elegir una dirección que quede fuera del `range` dinámico?",
+      "options": [
+        "Sin eso el cliente no podría salir a Internet",
+        "Es necesario para poder indicar su MAC",
+        "Evita que el servidor se la dé a otro cliente",
+        "Así el cliente ya no necesita usar DHCP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las direcciones de `range` se reparten dinámicamente. Si la fija estuviera dentro, el servidor podría entregársela a otro equipo; fuera del rango no hay riesgo de choque.",
+      "whyNot": {
+        "0": "La salida a Internet depende de la puerta de enlace, no de dónde esté la IP respecto al `range`.",
+        "1": "La MAC se indica con `hardware ethernet` en cualquier caso.",
+        "3": "El equipo sigue pidiendo su IP por DHCP; lo único que cambia es que siempre recibe la misma."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l03"
+    },
+    {
+      "id": "cap11-t77",
+      "q": "Tu servidor `dhcpd` reparte las IP y BIND lleva la zona DNS de la red. ¿Qué mecanismo hace que el nombre de cada cliente aparezca en el DNS cuando recibe su IP?",
+      "options": [
+        "Transferencia de zona (AXFR)",
+        "DDNS (actualización dinámica de DNS)",
+        "DNSSEC",
+        "Relay DHCP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con DDNS el servidor DHCP avisa al servidor DNS de cada concesión, y este añade (o actualiza) el nombre del cliente y su IP en la zona sin que nadie lo haga a mano.",
+      "whyNot": {
+        "0": "AXFR copia una zona completa de un servidor DNS a otro secundario; no registra clientes DHCP.",
+        "2": "DNSSEC firma los registros para comprobar que son auténticos; no los crea.",
+        "3": "Un relay DHCP reenvía peticiones a un servidor de otra subred; no toca el DNS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t78",
+      "q": "`dnsmasq` hace de servidor DHCP y de servidor DNS. ¿Qué servicio más trae integrado, que sirve para arrancar equipos por red?",
+      "options": [
+        "FTP",
+        "NFS",
+        "TFTP",
+        "SFTP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dnsmasq` incluye un servidor TFTP (transferencia de ficheros muy simple), que es el que usan los equipos para descargar lo necesario al arrancar por red.",
+      "whyNot": {
+        "0": "FTP lo ofrecen otros servidores específicos, como `vsftpd`.",
+        "1": "NFS lo ofrece el servidor NFS del sistema, no `dnsmasq`.",
+        "3": "SFTP funciona sobre SSH y lo ofrece OpenSSH."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t79",
+      "q": "En `dnsmasq.conf` ves `dhcp-range=192.168.1.50,192.168.1.150,255.255.255.0,12h`. ¿Qué indica ese `12h`?",
+      "options": [
+        "La hora a la que empieza el reparto",
+        "Cada cuánto relee el fichero",
+        "La duración de cada concesión",
+        "Cuánto cachea las respuestas DNS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El último campo de `dhcp-range` es el tiempo de concesión: cada IP del rango se alquila durante 12 horas.",
+      "whyNot": {
+        "0": "El reparto está activo mientras funcione el servicio; no tiene hora de inicio.",
+        "1": "`dnsmasq` no relee su configuración de forma periódica.",
+        "3": "No es un ajuste de DNS."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t80",
+      "q": "Acabas de montar una partición para guardar la base de datos de OpenLDAP en `/var/lib/ldap` en Rocky Linux. Quieres que solo la cuenta del servicio `slapd` pueda entrar en ese directorio. ¿Qué propietario y permisos le pones?",
+      "options": [
+        "`root:root` con `700`",
+        "`ldap:ldap` con `750`",
+        "`root:root` con `750`",
+        "`ldap:ldap` con `700`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El demonio `slapd` corre con el usuario `ldap`, así que ese usuario debe ser el dueño del directorio. El modo `700` da lectura, escritura y acceso solo al dueño: ni el grupo ni el resto de usuarios pueden entrar.",
+      "whyNot": {
+        "0": "El dueño sería root y el usuario `ldap` quedaría sin acceso, así que `slapd` no podría abrir su propia base.",
+        "1": "`750` deja al grupo `ldap` leer y entrar en el directorio; el dueño es correcto, pero el acceso no sería exclusivo del servicio.",
+        "2": "El dueño y el grupo serían root, así que el usuario `ldap` no encajaría ni como dueño ni como grupo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t81",
+      "q": "Estás promocionando un servidor Windows a controlador del primer dominio de un bosque nuevo con `Install-ADDSForest` y quieres que la base de datos `ntds.dit` quede en otro volumen. ¿Qué parámetro usas?",
+      "options": [
+        "`-SysvolPath`",
+        "`-DatabasePath`",
+        "`-LogPath`",
+        "`-DomainNetbiosName`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-DatabasePath` indica la carpeta donde se guarda `ntds.dit`, el fichero que contiene todos los objetos de Active Directory (usuarios, equipos, grupos). Los registros y SYSVOL tienen cada uno su propio parámetro.",
+      "whyNot": {
+        "0": "`-SysvolPath` fija dónde va SYSVOL, la carpeta compartida con scripts y directivas de grupo, no la base de datos.",
+        "2": "`-LogPath` coloca los registros de transacciones de la base, no el fichero `ntds.dit` en sí.",
+        "3": "`-DomainNetbiosName` es el nombre corto del dominio (del tipo `EMPRESA`); no es una ruta de disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t82",
+      "q": "Revisas la entrada `olcDatabase={2}mdb,cn=config` de un OpenLDAP configurado con el método moderno. ¿Qué atributo contiene la raíz del árbol de datos, por ejemplo `dc=empresa,dc=com`?",
+      "options": [
+        "`olcRootDN`",
+        "`olcRootPW`",
+        "`olcSuffix`",
+        "`olcDatabase`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`olcSuffix` es el equivalente moderno de `suffix` en `slapd.conf`: dice cuál es la raíz del árbol que sirve esa base de datos, y todos los objetos cuelgan de ella.",
+      "whyNot": {
+        "0": "`olcRootDN` es el DN del administrador con todos los permisos sobre esa base, no la raíz del árbol.",
+        "1": "`olcRootPW` guarda la contraseña del administrador, normalmente como hash generado con `slappasswd`.",
+        "3": "`olcDatabase` forma parte del nombre de la propia entrada de configuración (`{2}mdb`), no es el sufijo."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t83",
+      "q": "Tienes `slapd` en marcha en Rocky Linux y un fichero `base.ldif` con entradas nuevas. Quieres cargarlas como cliente, identificándote con el DN del administrador y su contraseña (enlace simple). ¿Qué orden lanzas?",
+      "options": [
+        "`slapadd -l base.ldif`",
+        "`ldapadd -Y EXTERNAL -H ldapi:/// -w <clave> -f base.ldif`",
+        "`ldapdelete -x -D \"<DN_admin>\" -w <clave> -f base.ldif`",
+        "`ldapadd -x -D \"<DN_admin>\" -w <clave> -f base.ldif`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ldapadd` es el cliente que añade entradas de un LDIF (`-f`) a un `slapd` en marcha. `-x` pide autenticación simple, `-D` indica el DN con el que te identificas y `-w` la contraseña.",
+      "whyNot": {
+        "0": "`slapadd` escribe directamente en los ficheros de la base y se usa con `slapd` parado; con el servidor en marcha no es la vía correcta.",
+        "1": "`-Y EXTERNAL -H ldapi:///` usa SASL por el socket local (te identifica como root del sistema), no un enlace simple con DN y contraseña.",
+        "2": "`ldapdelete` borra entradas del directorio; no las crea."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t84",
+      "q": "Estás preparando la contraseña del administrador de tu servidor OpenLDAP y la quieres guardar cifrada con `{SSHA}` en lugar de en texto plano. ¿Qué orden calcula ese hash?",
+      "options": [
+        "`slapcat`",
+        "`ldappasswd`",
+        "`slappasswd`",
+        "`slapindex`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`slappasswd` pide una contraseña y escribe su hash (por defecto `{SSHA}`). Lo copias en `rootpw` o en `olcRootPW` para no dejar la clave en claro en la configuración.",
+      "whyNot": {
+        "0": "`slapcat` vuelca el contenido de la base de datos a formato LDIF; no genera hashes.",
+        "1": "`ldappasswd` cambia la contraseña de una entrada que ya existe en un servidor en marcha; no calcula un hash para pegar en la configuración.",
+        "3": "`slapindex` reconstruye los índices de la base de datos; no tiene que ver con contraseñas."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t85",
+      "q": "Lanzas `ldapsearch -x -b \"dc=empresa,dc=com\" \"(objectClass=posixAccount)\" uid cn uidNumber`. ¿Qué efecto tienen las palabras `uid cn uidNumber` del final?",
+      "options": [
+        "Ordenan los resultados por esos tres atributos",
+        "Muestran solo esos atributos de cada entrada",
+        "Obligan a que la entrada tenga los tres atributos",
+        "Limitan la búsqueda a las ramas con esos nombres"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Lo que va detrás del filtro es la lista de atributos a devolver. Así ves solo `uid`, `cn` y `uidNumber` de cada entrada, en lugar de todos sus datos. Si no pones ninguno, salen todos los atributos normales.",
+      "whyNot": {
+        "0": "`ldapsearch` no ordena el resultado por esa lista; esos nombres no cambian el orden de salida.",
+        "2": "Las condiciones que debe cumplir una entrada se escriben dentro del filtro, entre paréntesis.",
+        "3": "La rama donde empieza la búsqueda se indica con la opción `-b`, no con esa lista."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t86",
+      "q": "Los clientes de tu red van a conectar a OpenLDAP con `ldaps://`, es decir, con TLS desde el inicio de la conexión. En `firewalld` de Rocky Linux, ¿qué servicio y puerto TCP tienes que permitir?",
+      "options": [
+        "`ldap` y TCP 389",
+        "`ldaps` y TCP 389",
+        "`ldap` y TCP 636",
+        "`ldaps` y TCP 636"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ldaps` es LDAP envuelto en TLS desde el primer paquete y usa el puerto TCP 636; el servicio de `firewalld` se llama igual, `ldaps`. El LDAP normal (389) solo puede cifrarse después, con STARTTLS.",
+      "whyNot": {
+        "0": "`ldap` y 389 es el LDAP estándar: texto claro, o TLS negociado más tarde con STARTTLS, no TLS desde el inicio.",
+        "1": "El nombre `ldaps` es el correcto, pero el 389 pertenece al LDAP estándar; `ldaps` usa el 636.",
+        "2": "El 636 es el puerto correcto para TLS directo, pero el servicio de `firewalld` que lo abre es `ldaps`, no `ldap`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t87",
+      "q": "En Rocky Linux con SELinux en `Enforcing`, has movido la base de OpenLDAP a una partición montada en `/var/lib/ldap`. Quieres que `slapd` pueda usarla y que SSSD y PAM puedan consultar LDAP por red. ¿Qué tipo SELinux das a la base y qué booleano activas?",
+      "options": [
+        "`var_lib_t` y `httpd_can_network_connect`",
+        "`slapd_db_t` y `authlogin_nsswitch_use_ldap`",
+        "`var_lib_t` y `authlogin_nsswitch_use_ldap`",
+        "`slapd_db_t` y `httpd_can_network_connect`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`slapd_db_t` es el tipo SELinux (la etiqueta de seguridad) de los ficheros de base de datos de `slapd`; se aplica con `semanage fcontext` y `restorecon`. El booleano `authlogin_nsswitch_use_ldap`, con `setsebool -P`, deja a los servicios de login usar LDAP por red.",
+      "whyNot": {
+        "0": "`var_lib_t` es la etiqueta genérica de `/var/lib`, no marca la base como datos de `slapd`; y `httpd_can_network_connect` solo da red al servidor web.",
+        "2": "El booleano es el correcto, pero `var_lib_t` es un tipo genérico que no identifica la base de `slapd`.",
+        "3": "El tipo es el correcto, pero `httpd_can_network_connect` deja a `httpd` abrir conexiones de red; no afecta a SSSD ni a PAM."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t88",
+      "q": "Con el método moderno de OpenLDAP en Rocky Linux aplicas un LDIF sobre `olcDatabase={2}mdb,cn=config` para fijar quién es el administrador del directorio y su contraseña cifrada. ¿Qué dos atributos tocas?",
+      "options": [
+        "`olcRootDN` y `olcRootPW`",
+        "`olcSuffix` y `userPassword`",
+        "`olcRootDN` y `userPassword`",
+        "`olcSuffix` y `olcRootPW`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`olcRootDN` es el DN del administrador de esa base y `olcRootPW` su contraseña (el hash de `slappasswd`). Son los equivalentes de `rootdn` y `rootpw` del método clásico.",
+      "whyNot": {
+        "1": "`olcSuffix` es la raíz del árbol, no el administrador, y `userPassword` es la clave de una cuenta del árbol de datos, no de la configuración.",
+        "2": "`olcRootDN` es correcto, pero `userPassword` es el atributo de contraseña de las cuentas de usuario, no el del administrador de la base.",
+        "3": "`olcRootPW` es correcto, pero `olcSuffix` define la raíz del árbol, no quién lo administra."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t89",
+      "q": "`slapd` está en marcha en Rocky Linux y tienes `db.ldif` con cambios (`changetype: modify`) para su configuración. Quieres aplicarlos como root por el socket local, sin contraseña. ¿Qué orden usas?",
+      "options": [
+        "`ldapmodify -x -H ldap:/// -f db.ldif`",
+        "`ldapmodify -Y EXTERNAL -H ldapi:/// -f db.ldif`",
+        "`ldapsearch -Y EXTERNAL -H ldapi:/// -f db.ldif`",
+        "`slapadd -l db.ldif`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ldapmodify` aplica los cambios de un LDIF. `-Y EXTERNAL` autentica con SASL usando tu usuario del sistema (root) y `-H ldapi:///` conecta por el socket Unix local de `slapd`, así que no necesitas contraseña.",
+      "whyNot": {
+        "0": "`-x` con `ldap:///` conecta por red de forma anónima, y un usuario anónimo no tiene permiso para modificar `cn=config`.",
+        "2": "`ldapsearch` solo consulta; interpreta el fichero como criterios de búsqueda y no aplica cambios.",
+        "3": "`slapadd` escribe en los ficheros de la base con `slapd` parado y sirve para cargar entradas nuevas, no para modificar las existentes."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t90",
+      "q": "Estás montando el árbol del dominio `dc=empresa,dc=com` y quieres crear dos entradas, `People` y `Group`, que solo sirvan de carpeta para colgar debajo las cuentas y los grupos. ¿Qué `objectClass` les das?",
+      "options": [
+        "`organizationalUnit`",
+        "`posixGroup`",
+        "`organization`",
+        "`posixAccount`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`organizationalUnit` es la clase de las unidades organizativas (`ou=People`, `ou=Group`): entradas contenedor que solo sirven para ordenar el árbol, como carpetas dentro del dominio.",
+      "whyNot": {
+        "1": "`posixGroup` describe un grupo Unix real, con su `gidNumber` y sus miembros; no es un contenedor.",
+        "2": "`organization` representa a la propia organización y se usa en la entrada raíz del dominio, no en sus subcarpetas.",
+        "3": "`posixAccount` describe la identidad Unix de un usuario (`uidNumber`, directorio personal, shell), no una carpeta."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t91",
+      "q": "En Rocky Linux vas a cargar cuentas LDAP que usan las clases `posixAccount` y `shadowAccount`, pero `slapd` las rechaza porque no las conoce. ¿Qué fichero de esquema tienes que añadir a la configuración?",
+      "options": [
+        "`/etc/openldap/schema/cosine.ldif`",
+        "`/etc/openldap/schema/nis.ldif`",
+        "`/etc/openldap/schema/inetorgperson.ldif`",
+        "`/etc/openldap/schema/core.ldif`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El esquema `nis` define las clases de cuentas y grupos al estilo Unix (`posixAccount`, `shadowAccount`, `posixGroup`). Un esquema es el catálogo de clases y atributos que `slapd` acepta.",
+      "whyNot": {
+        "0": "`cosine` aporta atributos y clases de uso general, pero no define `posixAccount`.",
+        "2": "`inetorgperson` define datos de personas (nombre, correo, teléfono), no las clases POSIX.",
+        "3": "`core` es el esquema básico de LDAP y no contiene las clases de cuentas POSIX."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t92",
+      "q": "En `ldapadd -x -D \"cn=admin,dc=empresa,dc=com\" ... -f cuentas.ldif` quieres escribir la contraseña directamente en la propia línea de órdenes. ¿Qué opción la recibe como argumento?",
+      "options": [
+        "`-p`",
+        "`-y`",
+        "`-H`",
+        "`-w`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-w` toma la contraseña como argumento (`-w clave`). Ojo: así queda visible en el historial y en la lista de procesos; con `-W` la herramienta te la pide por teclado.",
+      "whyNot": {
+        "0": "`-p` indica el puerto TCP del servidor, no la contraseña.",
+        "1": "`-y` recibe la ruta de un fichero del que se lee la contraseña, no la contraseña en sí.",
+        "2": "`-H` recibe la URI del servidor, por ejemplo `ldap://servidor`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t93",
+      "q": "Al crear una cuenta `posixAccount` en LDAP le asignas su grupo primario, que es una entrada `posixGroup`. ¿Qué atributo de la cuenta debe tener el mismo valor numérico que el del grupo?",
+      "options": [
+        "`cn`",
+        "`gidNumber`",
+        "`uidNumber`",
+        "`uid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`gidNumber` es el número de grupo. La cuenta lo lleva para indicar su grupo primario y debe coincidir con el `gidNumber` de la entrada `posixGroup`; así el sistema une al usuario con su grupo.",
+      "whyNot": {
+        "0": "`cn` es el nombre común de la entrada; no sirve como enlace numérico.",
+        "2": "`uidNumber` es el identificador numérico del propio usuario, no el de su grupo.",
+        "3": "`uid` es el nombre de acceso (el login) de la cuenta, en texto."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t94",
+      "q": "En el `sssd.conf` de un cliente Rocky Linux quieres que, cuando un usuario cambie su contraseña, SSSD envíe el cambio al servidor LDAP. ¿Qué ajuste del dominio usas?",
+      "options": [
+        "`id_provider = ldap`",
+        "`access_provider = ldap`",
+        "`chpass_provider = ldap`",
+        "`auth_provider = ldap`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`chpass_provider` dice a SSSD a quién enviar los cambios de contraseña; con `ldap`, el cambio llega al directorio. Cada función de SSSD tiene su proveedor: identidad, autenticación, acceso y cambio de clave.",
+      "whyNot": {
+        "0": "`id_provider` decide de dónde salen los datos de identidad (usuarios y grupos), no a quién se manda un cambio de clave.",
+        "1": "`access_provider` decide si una cuenta tiene permiso para entrar al sistema.",
+        "3": "`auth_provider` indica quién comprueba la contraseña al iniciar sesión, no quién procesa su cambio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t95",
+      "q": "En un cliente Rocky Linux, `sssd.conf` apunta a `ldap://servidor` (puerto 389). Quieres que SSSD cifre esa conexión negociando TLS con STARTTLS, sin pasar a `ldaps://`. ¿Qué ajuste del dominio activas?",
+      "options": [
+        "`ldap_tls_reqcert = never`",
+        "`ldap_id_use_start_tls = true`",
+        "`ldap_auth_disable_tls_never_use_in_production = true`",
+        "`ldap_schema = rfc2307`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ldap_id_use_start_tls = true` hace que SSSD abra la conexión normal por el 389 y pida enseguida pasar a TLS (STARTTLS). Requiere que `slapd` tenga certificados; `ldaps://` sería la otra forma, con TLS directo por el 636.",
+      "whyNot": {
+        "0": "`ldap_tls_reqcert` solo controla si se exige verificar el certificado del servidor; no activa TLS.",
+        "2": "Esa opción permite autenticar sin cifrar (solo para pruebas): hace justo lo contrario de lo que pides.",
+        "3": "`ldap_schema` indica cómo interpretar los atributos (`rfc2307`...); no tiene que ver con el cifrado."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t96",
+      "q": "En Rocky Linux quieres que SSSD busque las cuentas de usuario solo dentro de `ou=People,dc=empresa,dc=com`, sin cambiar la base general ni la de los grupos. ¿Qué directiva usas?",
+      "options": [
+        "`ldap_group_search_base`",
+        "`ldap_search_base`",
+        "`ldap_schema`",
+        "`ldap_user_search_base`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ldap_user_search_base` fija la rama donde SSSD busca usuarios. `ldap_search_base` es la base general del dominio; la de usuarios la sustituye solo para las cuentas.",
+      "whyNot": {
+        "0": "`ldap_group_search_base` hace lo mismo, pero para los grupos.",
+        "1": "`ldap_search_base` cambia la base común de todo el dominio, no solo la de usuarios.",
+        "2": "`ldap_schema` elige cómo se interpretan los atributos (`rfc2307`, `rfc2307bis`), no dónde buscar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t97",
+      "q": "SSSD se niega a arrancar en Rocky Linux porque `/etc/sssd/sssd.conf` tiene permisos demasiado abiertos. ¿Con qué propietario y modo lo dejas para que solo root pueda leerlo y escribirlo?",
+      "options": [
+        "`ldap:ldap` con `600`",
+        "`root:root` con `640`",
+        "`root:root` con `600`",
+        "`ldap:ldap` con `640`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SSSD exige que el fichero sea de root y que nadie más pueda acceder, porque puede contener credenciales de acceso al directorio. `600` son lectura y escritura solo para el dueño (`rw-------`).",
+      "whyNot": {
+        "0": "El modo es correcto, pero `ldap` es el usuario de `slapd`; el fichero del cliente SSSD debe ser de root.",
+        "1": "`640` da lectura al grupo, así que ya no sería accesible solo por root.",
+        "3": "Ni el dueño es root ni el modo cierra el acceso al grupo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t98",
+      "q": "Tu cliente Rocky Linux ya usa SSSD y quieres que se cree automáticamente el directorio personal la primera vez que entre una cuenta LDAP. ¿Qué orden de `authselect` seleccionas?",
+      "options": [
+        "`authselect select winbind with-mkhomedir`",
+        "`authselect select sssd with-sudo`",
+        "`authselect select sssd with-mkhomedir`",
+        "`authselect select minimal`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`authselect` genera la configuración de PAM y NSS a partir de un perfil. `sssd` elige SSSD como proveedor y `with-mkhomedir` añade el módulo que crea el directorio personal al iniciar sesión (necesita el servicio `oddjobd`).",
+      "whyNot": {
+        "0": "`winbind` es el perfil para Samba y Active Directory, no para SSSD.",
+        "1": "`with-sudo` activa la consulta de reglas de `sudo` en el directorio, no la creación del directorio personal.",
+        "3": "`minimal` usa solo cuentas locales, sin SSSD ni creación de directorios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t99",
+      "q": "Quieres listar con `ldapsearch` todas las cuentas de usuario tipo Unix del directorio y ver solo su UID numérico. ¿Qué filtro y qué atributo usas?",
+      "options": [
+        "Filtro `(objectClass=posixGroup)` y atributo `uidNumber`",
+        "Filtro `(objectClass=posixAccount)` y atributo `gidNumber`",
+        "Filtro `(objectClass=posixAccount)` y atributo `uidNumber`",
+        "Filtro `(objectClass=posixGroup)` y atributo `gidNumber`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`posixAccount` es la clase de las cuentas de usuario Unix, así que el filtro las selecciona. `uidNumber` es el atributo con el UID, el número que identifica al usuario en el sistema.",
+      "whyNot": {
+        "0": "Ese filtro selecciona grupos, y los grupos no tienen `uidNumber`.",
+        "1": "El filtro es correcto, pero `gidNumber` es el grupo primario de la cuenta, no su UID.",
+        "3": "Filtro de grupos y atributo de grupo: devuelve los GID de los grupos, no los UID de los usuarios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t100",
+      "q": "`ldapsearch` te muestra la cuenta `maria`, que no está en `/etc/passwd`. Quieres confirmar que el propio sistema (no solo el directorio) la resuelve por NSS con UID, directorio personal y shell. ¿Qué ejecutas?",
+      "options": [
+        "`grep maria /etc/passwd`",
+        "`ldapsearch -x \"(uid=maria)\"`",
+        "`getent passwd maria`",
+        "`getent group maria`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`getent passwd` consulta la base de cuentas a través de NSS, el mecanismo que decide dónde buscar (ficheros locales, LDAP...). Si devuelve la línea con UID, GID, directorio personal y shell, el sistema ya ve la cuenta remota.",
+      "whyNot": {
+        "0": "`grep` solo mira el fichero local, donde la cuenta LDAP no está.",
+        "1": "Vuelve a preguntar al directorio directamente y no demuestra que el sistema la resuelva por NSS.",
+        "3": "`getent group` consulta grupos, no la ficha de cuenta del usuario."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t101",
+      "q": "Acabas de configurar SSSD en un cliente Rocky Linux y `maria`, una cuenta LDAP, ya aparece al consultarla. ¿Qué prueba demuestra que PAM valida de verdad su contraseña?",
+      "options": [
+        "Ejecutar `id maria` como root",
+        "Ejecutar `su - maria` como root",
+        "Ejecutar `getent passwd maria`",
+        "Ejecutar `su - maria` desde un usuario normal"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Cuando `su` lo lanza un usuario normal, PAM debe pedir y comprobar la contraseña del destino; con SSSD esa comprobación acaba en LDAP. Root puede usar `su` sin contraseña, así que con él no pruebas nada.",
+      "whyNot": {
+        "0": "`id` solo consulta UID y grupos por NSS; no pide contraseña ni abre sesión.",
+        "1": "Root salta la comprobación de contraseña de `su`, así que PAM no valida la clave de `maria`.",
+        "2": "`getent passwd` también consulta solo la ficha de la cuenta por NSS, sin autenticar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t102",
+      "q": "Has iniciado sesión con una cuenta LDAP en un cliente Rocky Linux con SSSD y quieres cambiar tu propia contraseña. ¿Qué orden usas?",
+      "options": [
+        "`chsh`",
+        "`ldapwhoami`",
+        "`slappasswd`",
+        "`passwd`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`passwd` pide la contraseña actual y la nueva. PAM pasa el cambio a SSSD, que lo envía al servidor LDAP (según su `chpass_provider`).",
+      "whyNot": {
+        "0": "`chsh` cambia la shell de inicio de sesión, no la contraseña.",
+        "1": "`ldapwhoami` solo te dice con qué identidad estás autenticado en el servidor.",
+        "2": "`slappasswd` calcula un hash en pantalla; no cambia la contraseña de ninguna cuenta."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t103",
+      "q": "Como administrador de LDAP vas a cambiar con `ldappasswd` la contraseña de la cuenta `uid=maria,ou=People,dc=empresa,dc=com`. ¿Qué DN pones con `-D` y cuál al final de la orden?",
+      "options": [
+        "`-D` y el argumento final, ambos con el DN de María",
+        "`-D` con el DN de María; al final, el del administrador",
+        "`-D` con el DN del administrador; al final, el de María",
+        "`-D` y el argumento final, ambos con el DN del administrador"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-D` es la identidad con la que te autenticas (el administrador, que puede cambiar claves ajenas). El DN que va al final es la cuenta a la que se le cambia la contraseña.",
+      "whyNot": {
+        "0": "Con el DN de María en los dos sitios, es ella quien se autentica y cambia su propia clave; no hay un administrador cambiando la de otra cuenta.",
+        "1": "Está invertido: te autenticarías como María y cambiarías la clave del administrador.",
+        "3": "Cambiarías la contraseña del propio administrador, no la de María."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t104",
+      "q": "En un cliente Rocky Linux con SSSD el login de una cuenta LDAP falla. Quieres ver los mensajes detallados del dominio LDAP de SSSD. ¿Qué fichero lees?",
+      "options": [
+        "`/var/log/slapd.log`",
+        "`/var/log/sssd/sssd_<dominio>.log`",
+        "`/var/log/secure`",
+        "`/var/log/audit/audit.log`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "SSSD escribe un fichero por componente en `/var/log/sssd/`; el del dominio se llama `sssd_<nombre del dominio>.log` y ahí ves la conexión al LDAP, las búsquedas y los errores. Para más detalle se sube `debug_level` en `sssd.conf`.",
+      "whyNot": {
+        "0": "`/var/log/slapd.log` es el registro del servidor `slapd`, que suele estar en otra máquina, no el del cliente SSSD.",
+        "2": "`/var/log/secure` anota eventos generales de autenticación (sshd, su...), pero no el detalle interno del dominio de SSSD.",
+        "3": "`/var/log/audit/audit.log` es el registro de auditoría (y de SELinux), no el de SSSD."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t105",
+      "q": "El árbol de datos de tu OpenLDAP está vacío y `slapd` está en marcha. Tienes que añadir con `ldapadd` la raíz del dominio, la OU `People` y una cuenta dentro de ella. ¿En qué orden las cargas para que no dé errores?",
+      "options": [
+        "Cuenta, OU y raíz",
+        "OU, raíz y cuenta",
+        "Raíz, cuenta y OU",
+        "Raíz, OU y cuenta"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "LDAP exige que el padre exista antes de crear un hijo, igual que no puedes crear una subcarpeta sin su carpeta. Por eso se va de arriba abajo: primero la raíz, luego `ou=People` y al final la cuenta.",
+      "whyNot": {
+        "0": "Empezarías por la entrada más profunda, cuando aún no existe ninguno de sus padres.",
+        "1": "La OU no puede crearse si su padre, la raíz del dominio, todavía no existe.",
+        "2": "La cuenta no tendría dónde colgar: su padre es `ou=People`, que aún no existe."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t106",
+      "q": "Vas a configurar un servidor OpenLDAP en FreeBSD con el método clásico (módulo de base de datos, sufijo y reglas de acceso). ¿Qué fichero editas?",
+      "options": [
+        "`/usr/local/etc/nslcd.conf`",
+        "`/usr/local/etc/openldap/slapd.conf`",
+        "`/usr/local/etc/openldap/ldap.conf`",
+        "`/etc/syslog.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`slapd.conf` es el fichero de configuración clásico del servidor `slapd`: carga módulos y esquemas y define la base de datos, el sufijo y los permisos de acceso. En FreeBSD lo instalado con paquetes cuelga de `/usr/local/etc`.",
+      "whyNot": {
+        "0": "`nslcd.conf` configura el demonio `nslcd`, que hace de intermediario para los clientes, no el servidor.",
+        "2": "`ldap.conf` da valores por defecto (servidor y base) a las utilidades cliente `ldap*`, no al servidor.",
+        "3": "`/etc/syslog.conf` decide a qué ficheros se envían los mensajes de los servicios; no configura `slapd`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t107",
+      "q": "Has editado `/usr/local/etc/openldap/slapd.conf` en FreeBSD y, desde esa carpeta, quieres comprobar que es válido sin arrancar el servidor. ¿Qué orden usas?",
+      "options": [
+        "`slapd -f slapd.conf`",
+        "`slapcat -f slapd.conf`",
+        "`slaptest -u -f slapd.conf`",
+        "`slapindex -f slapd.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`slaptest` es el verificador de configuración de OpenLDAP: lee el fichero y avisa de errores sin arrancar el servicio. Si todo va bien termina con `config file testing succeeded`.",
+      "whyNot": {
+        "0": "`slapd -f` arranca el demonio con ese fichero; no es una simple comprobación.",
+        "1": "`slapcat` exporta el contenido de la base de datos a LDIF; no verifica la configuración.",
+        "3": "`slapindex` reconstruye los índices de la base de datos, no revisa la configuración."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t108",
+      "q": "En FreeBSD instalas el paquete `nss-pam-ldapd` para que el login use cuentas de OpenLDAP. ¿Qué demonio del paquete atiende las peticiones de NSS y PAM y consulta al servidor LDAP?",
+      "options": [
+        "`slapd`",
+        "`nslcd`",
+        "`syslogd`",
+        "`sssd`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`nslcd` es el demonio local de LDAP de ese paquete y hace de intermediario: los módulos de NSS y PAM le preguntan a él y él consulta al servidor LDAP según lo que diga `nslcd.conf`.",
+      "whyNot": {
+        "0": "`slapd` es el propio servidor LDAP, no el intermediario del cliente.",
+        "2": "`syslogd` recoge los mensajes de registro de los servicios.",
+        "3": "`sssd` cumple ese papel en Rocky Linux, pero no es el demonio del paquete `nss-pam-ldapd` de FreeBSD."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t109",
+      "q": "En el `nslcd.conf` de FreeBSD quieres que las cuentas se busquen en `ou=People` y los grupos en `ou=Group`, ambas ramas bajo `dc=empresa,dc=com`. ¿Qué par de directivas escribes?",
+      "options": [
+        "`base passwd ou=Group,dc=empresa,dc=com` y `base group ou=People,dc=empresa,dc=com`",
+        "`base passwd ou=People,dc=empresa,dc=com` y `base group ou=People,dc=empresa,dc=com`",
+        "`base passwd ou=People,dc=empresa,dc=com` y `base group ou=Group,dc=empresa,dc=com`",
+        "`base passwd ou=Group,dc=empresa,dc=com` y `base group ou=Group,dc=empresa,dc=com`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `nslcd.conf`, `base <mapa> <DN>` dice dónde buscar cada tipo de dato: `passwd` son las cuentas y `group` los grupos. Así cada consulta va a su rama y no se mezclan.",
+      "whyNot": {
+        "0": "Están invertidas: buscarías las cuentas entre los grupos y los grupos entre las cuentas.",
+        "1": "Los grupos se buscarían en `ou=People`, que es donde están las cuentas.",
+        "3": "Las cuentas se buscarían en `ou=Group`, que es donde están los grupos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t110",
+      "q": "En FreeBSD quieres que `ldapsearch` y el resto de utilidades `ldap*` usen por defecto el servidor y la base del dominio, sin escribir `-H` ni `-b` cada vez. ¿Qué fichero editas?",
+      "options": [
+        "`/usr/local/etc/openldap/slapd.conf`",
+        "`/etc/nsswitch.conf`",
+        "`/usr/local/etc/openldap/ldap.conf`",
+        "`/usr/local/etc/nslcd.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ldap.conf` guarda los valores por defecto de las herramientas cliente de OpenLDAP: con `URI` y `BASE` escritos ahí ya no hace falta repetirlos en cada orden. No lo confundas con `slapd.conf`, que es del servidor.",
+      "whyNot": {
+        "0": "`slapd.conf` configura el servidor `slapd`, no los valores por defecto de los clientes.",
+        "1": "`/etc/nsswitch.conf` ordena en qué fuentes (ficheros, LDAP...) busca el sistema cuentas y grupos.",
+        "3": "`nslcd.conf` configura el demonio intermediario de NSS y PAM, no las utilidades `ldap*`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t111",
+      "q": "En FreeBSD, con `nslcd` funcionando, quieres que el sistema busque cuentas y grupos primero en los ficheros locales y, si no están, en OpenLDAP. ¿Qué dos líneas pones en `/etc/nsswitch.conf`?",
+      "options": [
+        "`passwd: ldap files` y `group: ldap files`",
+        "`passwd: files ldap` y `group: ldap files`",
+        "`passwd: files ldap` y `group: files ldap`",
+        "`passwd: ldap files` y `group: files ldap`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NSS busca en las fuentes en el orden escrito y se detiene en la primera que responde. `files ldap` consulta antes `/etc/passwd` y `/etc/group` y solo después el directorio; hay que ponerlo en `passwd` y en `group`.",
+      "whyNot": {
+        "0": "`ldap files` consultaría primero el directorio, tanto para cuentas como para grupos.",
+        "1": "Las cuentas irían bien, pero la línea `group` buscaría antes en LDAP que en los ficheros locales.",
+        "3": "Con `passwd: ldap files` las cuentas irían primero al directorio, aunque los grupos fueran bien."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t112",
+      "q": "En la parte `auth` de una pila PAM quieres que, si `pam_ldap.so` acierta, el usuario entre sin más comprobaciones, pero que si falla se pruebe después `pam_unix.so` con las cuentas locales. ¿Qué control pones en la regla de `pam_ldap.so`?",
+      "options": [
+        "`required`",
+        "`requisite`",
+        "`sufficient`",
+        "`optional`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`sufficient` significa «suficiente»: si la regla acierta, la autenticación se da por buena y no se mira más; si falla, no pasa nada y se sigue con la siguiente regla (aquí, `pam_unix.so`).",
+      "whyNot": {
+        "0": "`required` marcaría el resultado como fallo si `pam_ldap.so` falla, aunque después acierte `pam_unix.so`: un usuario local nunca entraría.",
+        "1": "`requisite` es aún peor: ante un fallo corta en seco y ni siquiera se probaría `pam_unix.so`.",
+        "3": "`optional` apenas cuenta para el resultado; un acierto de LDAP no bastaría para dejar entrar."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l08"
+    },
+    {
+      "id": "cap11-t113",
+      "q": "Quieres que el módulo `pam_mkhomedir.so` cree el directorio personal de una cuenta remota la primera vez que inicia sesión. ¿En qué tipo de regla PAM lo colocas?",
+      "options": [
+        "`account`",
+        "`session`",
+        "`password`",
+        "`auth`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El tipo `session` agrupa las tareas que se hacen al abrir o cerrar la sesión (preparar el entorno, apuntar registros...). Crear el directorio personal es una de ellas, por eso `pam_mkhomedir.so` va en una línea `session`.",
+      "whyNot": {
+        "0": "`account` comprueba si la cuenta es válida (caducada, bloqueada, fuera de horario), pero no prepara la sesión.",
+        "2": "`password` se usa al cambiar la contraseña, no al abrir sesión.",
+        "3": "`auth` comprueba la identidad (la contraseña); no crea nada en el disco."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l07"
+    },
+    {
+      "id": "cap11-t114",
+      "q": "Acabas de cambiar la contraseña de un usuario LDAP. Para comprobarlo ejecutas `ldapwhoami -x -D \"<DN>\" -w <clave_antigua>`. ¿Qué respuesta indica que la clave antigua ya no vale?",
+      "options": [
+        "`ldap_bind: No such object (32)`",
+        "`ldap_bind: Insufficient access (50)`",
+        "`ldap_bind: Invalid credentials (49)`",
+        "`ldap_bind: Server is unwilling to perform (53)`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El error 49, `Invalid credentials`, significa que el DN existe pero la contraseña no coincide. Con la clave nueva, `ldapwhoami` respondería con el DN del usuario, señal de que el enlace funciona.",
+      "whyNot": {
+        "0": "El 32 es `No such object`: el DN indicado no existe en el árbol, pero aquí sí existe.",
+        "1": "El 50 aparece cuando la identidad no tiene permisos para la operación, no cuando falla la contraseña.",
+        "3": "El 53 lo devuelve el servidor cuando se niega a hacer lo pedido (por ejemplo, por una política); no es un fallo de credenciales."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t115",
+      "q": "Has instalado el rol AD DS en un Windows Server nuevo y quieres convertirlo en el primer controlador de dominio de un bosque nuevo. ¿Qué cmdlet de PowerShell usas?",
+      "options": [
+        "`Install-ADDSDomain`",
+        "`Install-ADDSForest`",
+        "`Install-ADDSDomainController`",
+        "`Install-WindowsFeature`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Install-ADDSForest` crea un bosque nuevo (el nivel más alto de Active Directory) con su primer dominio y su primer controlador de dominio.",
+      "whyNot": {
+        "0": "`Install-ADDSDomain` crea un dominio nuevo dentro de un bosque que ya existe.",
+        "2": "`Install-ADDSDomainController` añade un controlador a un dominio que ya existe.",
+        "3": "`Install-WindowsFeature` instala roles, como AD DS, pero no promociona el servidor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t116",
+      "q": "Vas a abrir el cortafuegos de un controlador de dominio de Windows Server para que los clientes consulten el Catálogo Global de Active Directory sin cifrar. ¿Qué puerto TCP necesitas?",
+      "options": [
+        "`TCP 389`",
+        "`TCP 3268`",
+        "`TCP 636`",
+        "`TCP 88`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El Catálogo Global es una copia parcial de los objetos de todo el bosque de Active Directory. Se consulta por LDAP en un puerto propio, el `3268` (su versión cifrada con TLS es el `3269`).",
+      "whyNot": {
+        "0": "`389` es el LDAP normal: responde sobre el dominio del propio controlador, no sobre el catálogo de todo el bosque.",
+        "2": "`636` es LDAPS, el LDAP cifrado con TLS para consultas al dominio; no es el puerto del Catálogo Global.",
+        "3": "`88` es Kerberos, el protocolo que reparte los tickets de autenticación; no sirve consultas de directorio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t117",
+      "q": "Con el módulo de Active Directory de PowerShell, quieres que `Get-ADUser -Filter *` devuelva solo las cuentas que cuelgan de la unidad organizativa `OU=Ventas,DC=empresa,DC=local`. ¿Qué parámetro recibe ese DN?",
+      "options": [
+        "`-Properties`",
+        "`-Server`",
+        "`-SearchBase`",
+        "`-SearchScope`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-SearchBase` recibe el DN (la ruta completa de un objeto en el directorio) de la rama donde empieza la búsqueda. Así solo se recorre esa unidad organizativa y lo que cuelga de ella.",
+      "whyNot": {
+        "0": "`-Properties` añade atributos extra a cada usuario devuelto; no cambia dónde se busca.",
+        "1": "`-Server` elige a qué controlador de dominio se hace la consulta, no qué rama del árbol se recorre.",
+        "3": "`-SearchScope` indica hasta qué profundidad buscar (solo la base, un nivel o todo el subárbol) a partir de la base; la base la fija `-SearchBase`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t118",
+      "q": "En PowerShell has creado un objeto `DirectorySearcher` (ADSI) con el filtro `(objectClass=user)`. ¿Qué método lo ejecuta y te devuelve todas las coincidencias?",
+      "options": [
+        "`FindOne()`",
+        "`FindAll()`",
+        "`SearchRoot`",
+        "`PropertiesToLoad`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`FindAll()` lanza la búsqueda y devuelve una colección con todas las entradas que cumplen el filtro, es decir, la lista completa de usuarios.",
+      "whyNot": {
+        "0": "`FindOne()` también ejecuta la búsqueda, pero se queda solo con la primera coincidencia.",
+        "2": "`SearchRoot` no es un método: es la propiedad que guarda la ruta LDAP desde la que se empieza a buscar.",
+        "3": "`PropertiesToLoad` es una lista de los atributos que se quieren traer; por sí sola no ejecuta ninguna búsqueda."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t119",
+      "q": "Inicias sesión en un equipo unido a un dominio de Windows Server con el formato NetBIOS de la cuenta `ana` del dominio `EMPRESA`. ¿Qué escribes como usuario y qué orden usas después para ver con qué identidad has entrado?",
+      "options": [
+        "`ana@empresa.local` y después `hostname`",
+        "`EMPRESA\\ana` y después `hostname`",
+        "`EMPRESA\\ana` y después `whoami`",
+        "`ana@empresa.local` y después `whoami`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El formato NetBIOS es `DOMINIO\\usuario`; la forma `usuario@dominio` es el UPN. Para saber con qué cuenta estás dentro, `whoami` muestra el dominio y el usuario de la sesión actual.",
+      "whyNot": {
+        "0": "Falla en las dos: `ana@empresa.local` es un UPN, no NetBIOS, y `hostname` solo escribe el nombre del equipo.",
+        "1": "El formato es el correcto, pero `hostname` solo da el nombre de la máquina, no la cuenta con la que has entrado.",
+        "3": "La orden `whoami` es la buena, pero `ana@empresa.local` es el formato UPN y no el NetBIOS que pedía el inicio de sesión."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t120",
+      "q": "Como administrador de un dominio de Windows Server quieres que los usuarios puedan cambiar otra vez su contraseña justo después de haberla cambiado, sin esperar ningún plazo. ¿Qué ajuste de la directiva de contraseñas pones a 0?",
+      "options": [
+        "`MinPasswordLength`",
+        "`PasswordHistoryCount`",
+        "`MaxPasswordAge`",
+        "`MinPasswordAge`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`MinPasswordAge` es el tiempo mínimo que tiene que pasar entre dos cambios de contraseña. Con valor 0 no hay espera y el usuario puede volver a cambiarla al momento.",
+      "whyNot": {
+        "0": "`MinPasswordLength` es el número mínimo de caracteres que debe tener la contraseña; no influye en cada cuánto se puede cambiar.",
+        "1": "`PasswordHistoryCount` es cuántas contraseñas anteriores recuerda el dominio para impedir reutilizarlas.",
+        "2": "`MaxPasswordAge` es el plazo tras el cual la contraseña caduca; con valor 0 nunca caduca, pero no quita la espera entre cambios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t121",
+      "q": "¿Qué es LDAP y cómo funciona un Servicio de Directorio?",
+      "options": [
+        "Un protocolo para consultar una base relacional de tablas, pensada para transacciones",
+        "Un sistema de ficheros en red que copia `/etc/passwd` y `/etc/shadow` a cada equipo",
+        "Un protocolo para consultar y modificar un directorio en árbol, hecho para leer mucho",
+        "Un protocolo de cifrado que protege las contraseñas mientras viajan por la red"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "LDAP (Lightweight Directory Access Protocol) es un protocolo para consultar y modificar un directorio: una base de datos organizada como árbol de entradas, pensada para leer mucho y escribir poco. Cada entrada se identifica con un nombre único, el DN.",
+      "whyNot": {
+        "0": "Eso describe una base de datos relacional (SQL), con tablas y transacciones. El directorio LDAP es un árbol y da prioridad a las lecturas.",
+        "1": "LDAP no copia ficheros: los equipos consultan el servidor central en lugar de usar sus ficheros locales de cuentas.",
+        "3": "LDAP no es un protocolo de cifrado: sirve para consultar y modificar datos de un directorio. El cifrado se añade aparte con TLS."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t122",
+      "q": "En OpenLDAP sobre Rocky Linux, una cuenta tiene el DN `uid=ldapuser1,ou=People,dc=asorc,dc=org`. ¿Qué entrada es su padre inmediato en el DIT?",
+      "options": [
+        "`dc=asorc,dc=org`",
+        "`uid=ldapuser1,dc=asorc,dc=org`",
+        "`ou=People,dc=asorc,dc=org`",
+        "`ou=Group,dc=asorc,dc=org`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un DN se lee de lo concreto a lo general: lo que hay a la derecha de cada componente es su contenedor. Si quitas `uid=ldapuser1`, queda `ou=People,dc=asorc,dc=org`, la unidad organizativa que contiene la cuenta.",
+      "whyNot": {
+        "0": "`dc=asorc,dc=org` es la raíz del árbol: es el abuelo de la cuenta, porque entre medias está la unidad `People`.",
+        "1": "Esa ruta pondría la cuenta directamente bajo el dominio, saltándose `ou=People`, que sí aparece en el DN original.",
+        "3": "`ou=Group` es otra rama distinta que cuelga también de la raíz; no está en el camino del DN de la cuenta."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t123",
+      "q": "En Rocky Linux se plantea usar OpenLDAP para un servicio de cuentas. ¿Qué carga de trabajo aprovecha mejor el diseño del directorio?",
+      "options": [
+        "Transferencias constantes entre cuentas con transacciones complejas",
+        "Escritura masiva de registros que casi nadie consulta",
+        "Cálculos que cruzan muchas tablas relacionadas entre sí",
+        "Muchas consultas de identidades y pocas modificaciones"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un directorio LDAP está optimizado para lecturas: buscar una cuenta o comprobar una contraseña pasa continuamente, y modificarla ocurre pocas veces. Por eso encaja con cuentas de usuario y no con cargas de escritura intensiva.",
+      "whyNot": {
+        "0": "Las transacciones complejas con muchas escrituras son el terreno de las bases de datos relacionales, no el de un directorio.",
+        "1": "Un directorio no está pensado para insertar datos en masa que nadie lee: su fuerte son las consultas rápidas.",
+        "2": "Cruzar muchas tablas es propio de una base relacional con SQL; un directorio es un árbol de entradas, sin tablas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t124",
+      "q": "Un alumno con cuenta en el directorio LDAP del aula se sienta por primera vez ante un puesto Rocky Linux ya integrado con SSSD. ¿Qué necesita para poder entrar?",
+      "options": [
+        "Que el administrador cree antes su usuario en `/etc/passwd`",
+        "Una contraseña local propia guardada en `/etc/shadow`",
+        "Solo las credenciales de su cuenta del directorio",
+        "Una segunda cuenta creada solo para ese puesto"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El puesto delega en el servidor LDAP a través de SSSD, el servicio que hace de intermediario con PAM. La identidad y la contraseña viven en el directorio central, así que la misma cuenta sirve en todos los equipos integrados sin crear nada local.",
+      "whyNot": {
+        "0": "No hace falta: SSSD resuelve la identidad consultando al directorio, así que no se provisiona ningún usuario en el fichero local.",
+        "1": "La contraseña no se copia al equipo: la comprobación se hace contra el servidor LDAP, no contra el fichero local de claves.",
+        "3": "No se duplican cuentas: la identidad del directorio es única y se reutiliza en todos los puestos integrados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t125",
+      "q": "Un usuario del directorio inicia sesión en un Rocky Linux integrado con SSSD y el servidor LDAP está accesible. ¿Qué componente da en último término por buena su contraseña?",
+      "options": [
+        "El servidor de directorio central",
+        "El demonio `sssd` del propio puesto",
+        "La pila PAM de la aplicación",
+        "El módulo `pam_mkhomedir`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El puesto no guarda la contraseña: PAM pasa la petición a `sssd`, que la reenvía al servidor LDAP. Es el servidor quien la compara con la cuenta central y responde si es válida o no.",
+      "whyNot": {
+        "1": "`sssd` es un intermediario: recoge la petición de PAM y la envía al servidor; solo decidiría por su cuenta con credenciales en caché, sin servidor.",
+        "2": "PAM es la capa que reparte la petición entre los módulos configurados; no guarda las cuentas ni las valida por sí misma.",
+        "3": "`pam_mkhomedir` solo crea el directorio personal en el primer acceso; no tiene nada que ver con comprobar la contraseña."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t126",
+      "q": "Un cliente Rocky Linux debe resolver y autenticar cuentas de un servidor OpenLDAP mediante SSSD. Aparte de `sssd`, ¿qué paquete aporta el proveedor LDAP?",
+      "options": [
+        "`openldap-clients`",
+        "`sssd-ldap`",
+        "`openldap-servers`",
+        "`authselect`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`sssd-ldap` es el subpaquete de SSSD que trae el proveedor LDAP, el código que le permite hablar con un directorio (`id_provider = ldap`, `auth_provider = ldap`). Sin él, `sssd` no sabe usar LDAP.",
+      "whyNot": {
+        "0": "`openldap-clients` trae herramientas de consulta como `ldapsearch`; SSSD no las usa para funcionar.",
+        "2": "`openldap-servers` instala `slapd`, el servidor de directorio; se pone en el servidor, no en el cliente.",
+        "3": "`authselect` gestiona los perfiles de autenticación del sistema (qué módulos PAM y NSS se activan), pero no incluye el proveedor LDAP."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t127",
+      "q": "En Rocky Linux administras un OpenLDAP con configuración dinámica (`cn=config`). ¿En qué directorio guarda `slapd` esos ficheros de configuración?",
+      "options": [
+        "`/var/lib/ldap/`",
+        "`/etc/sssd/`",
+        "`/etc/openldap/schema/`",
+        "`/etc/openldap/slapd.d/`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con el método moderno, la configuración de `slapd` son varios ficheros LDIF dentro de `/etc/openldap/slapd.d/`, con `cn=config` como raíz. No se editan a mano: se cambian con las herramientas de OpenLDAP.",
+      "whyNot": {
+        "0": "`/var/lib/ldap/` es donde está la base de datos con las entradas de usuarios, no la configuración del servidor.",
+        "1": "`/etc/sssd/` guarda la configuración de SSSD, que es el cliente, no la del servidor OpenLDAP.",
+        "2": "`/etc/openldap/schema/` contiene los esquemas, los ficheros que definen clases de objeto y atributos disponibles; no la configuración."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t128",
+      "q": "Editas la sección `[sssd]` de `/etc/sssd/sssd.conf` en Rocky Linux y quieres que SSSD atienda las consultas de cuentas (NSS) y el inicio de sesión (PAM). ¿Qué línea escribes?",
+      "options": [
+        "`domains = nss, pam`",
+        "`services = pam, ldap`",
+        "`domains = ldap`",
+        "`services = nss, pam`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `[sssd]`, `services` lista los servicios que SSSD ofrece al sistema: `nss` (datos de cuentas y grupos) y `pam` (comprobar el login). `domains` sirve para otra cosa: nombrar las secciones `[domain/...]` que se usan.",
+      "whyNot": {
+        "0": "`domains` espera nombres de dominios definidos en el fichero, no servicios como `nss` o `pam`.",
+        "1": "`ldap` no es un servicio de SSSD: es un proveedor que se elige dentro de la sección del dominio.",
+        "2": "`domains = ldap` buscaría un dominio llamado `ldap`; no activa ningún servicio de SSSD."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t129",
+      "q": "Tu cliente abre una conexión LDAP normal y, ya conectado, la sube a TLS con STARTTLS. ¿Qué puerto TCP usa esa conexión?",
+      "options": [
+        "`636`",
+        "`389`",
+        "`88`",
+        "`443`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "LDAP usa el puerto `389` tanto en claro como con STARTTLS: se abre la conexión normal y, con una orden, se pasa a cifrado TLS. El `636` es LDAPS, que cifra desde el primer byte.",
+      "whyNot": {
+        "0": "`636` es LDAPS: TLS implícito desde el inicio, sin negociar después, por lo que no usa STARTTLS.",
+        "2": "`88` es Kerberos, el protocolo de tickets de autenticación; no es un puerto de LDAP.",
+        "3": "`443` es HTTPS, el de las webs seguras; LDAP no lo usa."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t130",
+      "q": "Desde un script cambias con `ldappasswd` la contraseña de `uid=ana,ou=People,dc=empresa,dc=com` y escribes la contraseña nueva en la propia orden. ¿Qué opción la recibe?",
+      "options": [
+        "`-D`",
+        "`-w`",
+        "`-a`",
+        "`-s`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-s` recibe directamente en la orden la contraseña nueva de la cuenta indicada. Cuidado con la mayúscula: `-S` es otra opción distinta, que la pide por teclado en lugar de recibirla escrita.",
+      "whyNot": {
+        "0": "`-D` es el DN con el que te conectas al servidor (el bind), no una contraseña.",
+        "1": "`-w` es la contraseña de quien se conecta al servidor, no la nueva contraseña de la cuenta que se cambia.",
+        "2": "`-a` es la contraseña antigua de la cuenta, la que se sustituye."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t131",
+      "q": "En la entrada LDAP de una cuenta POSIX, ¿qué atributo guarda el nombre con el que el usuario inicia sesión, por ejemplo `ana`, y no su número?",
+      "options": [
+        "`uidNumber`",
+        "`homeDirectory`",
+        "`uid`",
+        "`gidNumber`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En una entrada `posixAccount`, `uid` es el nombre de usuario con el que se entra al sistema. El número de usuario va en otro atributo distinto, `uidNumber`.",
+      "whyNot": {
+        "0": "`uidNumber` es el identificador numérico del usuario (el UID de siempre), no el nombre.",
+        "1": "`homeDirectory` guarda la ruta del directorio personal, por ejemplo `/home/ana`.",
+        "3": "`gidNumber` es el identificador numérico del grupo principal del usuario."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t132",
+      "q": "Quieres que las cuentas de tu OpenLDAP lleven datos de caducidad de la contraseña (días de validez, aviso previo). ¿Qué clase de objeto añades a su entrada en el LDIF?",
+      "options": [
+        "`posixAccount`",
+        "`organizationalUnit`",
+        "`posixGroup`",
+        "`shadowAccount`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`shadowAccount` aporta los atributos de caducidad de contraseña (como `shadowMax` o `shadowWarning`), equivalentes a los campos de `/etc/shadow`. Se añade a la cuenta junto con `posixAccount`.",
+      "whyNot": {
+        "0": "`posixAccount` define los datos básicos de una cuenta Unix (UID, GID, directorio personal, shell), no la caducidad.",
+        "1": "`organizationalUnit` define un contenedor para agrupar entradas, como `ou=People`; no describe cuentas.",
+        "2": "`posixGroup` define un grupo de Linux con su `gidNumber`, no una cuenta de usuario."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t133",
+      "q": "En la sección de dominio de `sssd.conf` quieres que SSSD obtenga de un servidor LDAP los datos de usuarios y grupos. ¿Qué opción pones con valor `ldap`?",
+      "options": [
+        "`access_provider`",
+        "`id_provider`",
+        "`ldap_uri`",
+        "`auth_provider`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`id_provider` elige de dónde saca SSSD la identidad: UID, grupos, directorio personal... Con valor `ldap`, esos datos se piden al directorio.",
+      "whyNot": {
+        "0": "`access_provider` decide quién tiene permiso para entrar (filtros, cuentas caducadas), no de dónde salen los datos de la cuenta.",
+        "2": "`ldap_uri` es la dirección del servidor LDAP, no elige el proveedor ni su valor es `ldap`.",
+        "3": "`auth_provider` elige quién verifica la contraseña, no quién da los datos de las cuentas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t134",
+      "q": "En el dominio de `sssd.conf` los datos de las cuentas ya vienen de LDAP. ¿Qué opción pones a `ldap` para que SSSD compruebe también allí la contraseña de quien inicia sesión?",
+      "options": [
+        "`auth_provider`",
+        "`id_provider`",
+        "`chpass_provider`",
+        "`ldap_uri`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`auth_provider` elige quién verifica las credenciales en el login. Con valor `ldap`, la contraseña se comprueba contra el servidor del directorio.",
+      "whyNot": {
+        "1": "`id_provider` decide de dónde salen los datos de la cuenta (UID, grupos), no quién comprueba la contraseña.",
+        "2": "`chpass_provider` elige quién gestiona los cambios de contraseña, no su comprobación al iniciar sesión.",
+        "3": "`ldap_uri` es la dirección del servidor, no selecciona el proveedor de autenticación."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t135",
+      "q": "Un portátil con Rocky Linux entra con cuentas de LDAP. Quieres que quien ya inició sesión antes pueda volver a entrar aunque el servidor LDAP esté caído. ¿Qué opción de `sssd.conf` activas?",
+      "options": [
+        "`enumerate`",
+        "`auth_provider`",
+        "`cache_credentials`",
+        "`chpass_provider`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`cache_credentials = True` hace que SSSD guarde en el equipo una huella (hash) de la contraseña tras un login correcto. Si luego no llega al servidor, valida contra esa copia local.",
+      "whyNot": {
+        "0": "`enumerate` solo controla si se puede listar a todos los usuarios del directorio; no guarda contraseñas.",
+        "1": "`auth_provider` dice dónde se comprueba la contraseña; si ese servidor está caído y no hay caché, el login falla.",
+        "3": "`chpass_provider` decide quién procesa los cambios de contraseña; no permite entrar sin servidor."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t136",
+      "q": "Tu dominio SSSD usa un único árbol LDAP, `dc=empresa,dc=com`, para usuarios y grupos. ¿Qué opción define esa base general de búsqueda?",
+      "options": [
+        "`ldap_user_search_base`",
+        "`ldap_uri`",
+        "`ldap_search_base`",
+        "`ldap_schema`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ldap_search_base` fija el punto del árbol desde el que SSSD empieza a buscar, y vale para todo lo que no tenga una base propia. Es la raíz común de las consultas.",
+      "whyNot": {
+        "0": "`ldap_user_search_base` restringe la búsqueda de usuarios a una rama concreta; no es la base general.",
+        "1": "`ldap_uri` es la dirección del servidor LDAP, no dónde empieza la búsqueda dentro del árbol.",
+        "3": "`ldap_schema` elige el modelo de atributos del directorio, como `rfc2307`, no la base de búsqueda."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t137",
+      "q": "Tu OpenLDAP guarda las cuentas con las clases `posixAccount` y `posixGroup`. ¿Qué opción del dominio SSSD le indica el modelo de atributos que debe usar (`rfc2307`)?",
+      "options": [
+        "`ldap_schema`",
+        "`ldap_uri`",
+        "`ldap_search_base`",
+        "`ldap_id_use_start_tls`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`ldap_schema` le dice a SSSD cómo se llaman los atributos en el directorio. `rfc2307` es el modelo clásico para cuentas Unix, con `uid`, `uidNumber`, `gidNumber`, etc.",
+      "whyNot": {
+        "1": "`ldap_uri` indica la dirección del servidor, no cómo se llaman los atributos.",
+        "2": "`ldap_search_base` fija dónde empieza la búsqueda en el árbol, no el modelo de atributos.",
+        "3": "`ldap_id_use_start_tls` activa STARTTLS en las consultas de identidad; no elige el esquema."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t138",
+      "q": "El servidor LDAP presenta un certificado TLS y quieres decidir hasta qué punto SSSD lo comprueba (por ejemplo, exigirlo válido o aceptarlo sin más). ¿Qué opción del dominio usas?",
+      "options": [
+        "`ldap_id_use_start_tls`",
+        "`ldap_tls_reqcert`",
+        "`ldap_tls_cacert`",
+        "`ldap_uri`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ldap_tls_reqcert` fija la política de verificación del certificado del servidor, con valores como `never` (no lo comprueba) o `demand` (lo exige y lo valida).",
+      "whyNot": {
+        "0": "`ldap_id_use_start_tls` activa STARTTLS en las consultas de identidad; no decide cuánto se verifica el certificado.",
+        "2": "`ldap_tls_cacert` indica el fichero con las autoridades de certificación de confianza, pero no si se exige la verificación.",
+        "3": "`ldap_uri` es la dirección del servidor; puede llevar `ldaps://`, pero no controla la validación del certificado."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap11-t139",
+      "q": "Has aplicado en Rocky Linux `authselect select sssd with-mkhomedir`. Además de `sssd`, ¿qué servicio tienes que activar para que se cree el directorio personal en el primer acceso?",
+      "options": [
+        "`nslcd`",
+        "`autofs`",
+        "`slapd`",
+        "`oddjobd`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La opción `with-mkhomedir` activa un módulo PAM que, en el primer login, pide a `oddjobd` (un demonio que ejecuta tareas con privilegios para otros programas) que cree el directorio personal.",
+      "whyNot": {
+        "0": "`nslcd` es el demonio de `nss-pam-ldapd`, una alternativa a SSSD para consultar LDAP; no crea directorios.",
+        "1": "`autofs` monta directorios bajo demanda, por ejemplo por NFS, pero no los crea.",
+        "2": "`slapd` es el servidor OpenLDAP; corre en el servidor de directorio, no en el cliente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t140",
+      "q": "En un cliente Linux, el demonio `sssd` atiende a NSS y PAM y guarda credenciales en caché. ¿En qué fichero le indicas la dirección del servidor LDAP?",
+      "options": [
+        "`/etc/nsswitch.conf`",
+        "`/etc/nslcd.conf`",
+        "`/etc/sssd/sssd.conf`",
+        "`/etc/openldap/ldap.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/etc/sssd/sssd.conf` es la configuración de SSSD: sus servicios y, en cada sección `[domain/...]`, el servidor (`ldap_uri`), la base de búsqueda y los proveedores.",
+      "whyNot": {
+        "0": "`/etc/nsswitch.conf` fija en qué orden se consultan las fuentes de nombres (ficheros, sss...), pero no a qué servidor.",
+        "1": "`/etc/nslcd.conf` configura `nslcd`, el demonio de `nss-pam-ldapd`, otra alternativa distinta de SSSD.",
+        "3": "`/etc/openldap/ldap.conf` da valores por defecto a herramientas como `ldapsearch`, no al demonio `sssd`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t141",
+      "q": "En un directorio LDAP las entradas cuelgan unas de otras a partir de una raíz común. ¿Cómo se llama esa estructura en árbol que forma todo el directorio?",
+      "options": [
+        "`RDN`",
+        "`DIT`",
+        "`DN`",
+        "`LDIF`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El DIT (Directory Information Tree) es el árbol completo del directorio: una raíz de la que cuelgan ramas, como las unidades organizativas, y hojas, como cuentas o grupos.",
+      "whyNot": {
+        "0": "El RDN es solo el último componente del nombre de una entrada, por ejemplo `uid=ana`; no es el árbol.",
+        "2": "El DN es el nombre completo y único de una entrada, que indica su posición dentro del árbol, pero no es el árbol.",
+        "3": "LDIF es el formato de texto para importar o exportar entradas del directorio."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t142",
+      "q": "Tienes un usuario LDAP con el nombre completo `uid=ana,ou=People,dc=empresa,dc=com`. En ese DN, ¿qué significan los dos elementos que empiezan por `dc`?",
+      "options": [
+        "Los controladores de dominio del directorio",
+        "Las partes del nombre de dominio",
+        "Las dos unidades organizativas de la ruta",
+        "Dos grupos a los que pertenece ana"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dc` significa domain component: cada trozo del nombre de dominio va en un `dc`. Aquí `dc=empresa,dc=com` forma `empresa.com`, que es la raíz del árbol.",
+      "whyNot": {
+        "0": "Comparten siglas con los controladores de dominio de Active Directory, pero en un DN `dc` no designa servidores.",
+        "2": "Las unidades organizativas se escriben con `ou`, como `ou=People` en este mismo DN.",
+        "3": "Los grupos son entradas aparte del directorio y no se representan con `dc` dentro del DN de una cuenta."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t143",
+      "q": "Una web te deja entrar con el botón «Continuar con Google», sin crear una contraseña nueva. ¿Qué papel hace Google en ese inicio de sesión?",
+      "options": [
+        "Servidor DNS",
+        "Autoridad de certificación",
+        "Servidor de correo",
+        "Proveedor de identidad"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un proveedor de identidad es quien comprueba quién eres y se lo confirma a la web, que se fía de él. Es la misma idea que un equipo Linux que delega el login en un servidor LDAP central.",
+      "whyNot": {
+        "0": "Un servidor DNS traduce nombres de dominio a direcciones IP; no autentica a nadie.",
+        "1": "Una autoridad de certificación firma certificados digitales para que se pueda confiar en un servidor, pero no comprueba tu contraseña.",
+        "2": "Un servidor de correo envía y recibe mensajes; que uses una cuenta de correo no es el papel que cumple aquí."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap11-t144",
+      "q": "Vas a montar en una partición propia el directorio de Rocky Linux donde OpenLDAP guarda las entradas de usuarios, para que no llene la raíz. ¿Qué ruta es?",
+      "options": [
+        "`/var/lib/ldap`",
+        "`/etc/openldap/slapd.d`",
+        "`/var/lib/sss/db`",
+        "`/etc/openldap/schema`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`/var/lib/ldap` contiene la base de datos con las entradas del directorio, y crece con cada usuario o grupo. Por eso interesa ponerla en su propia partición.",
+      "whyNot": {
+        "1": "`/etc/openldap/slapd.d` guarda la configuración dinámica `cn=config`, que casi no crece y no contiene los usuarios.",
+        "2": "`/var/lib/sss/db` es la caché que SSSD mantiene en los clientes, no la base de datos del servidor.",
+        "3": "`/etc/openldap/schema` guarda los esquemas, es decir, las definiciones de clases y atributos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t145",
+      "q": "Preparas un fichero con una entrada nueva, que empieza por `dn:`, para cargarla con `ldapadd`. ¿En qué formato de texto lo escribes?",
+      "options": [
+        "`JSON`",
+        "`XML`",
+        "`LDIF`",
+        "`CSV`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "LDIF (LDAP Data Interchange Format) es el formato de texto de LDAP: cada entrada empieza por su `dn:` y sigue con una línea por atributo y valor. Es lo que leen `ldapadd` y `slapadd`.",
+      "whyNot": {
+        "0": "JSON es un formato de datos general que `ldapadd` no sabe leer.",
+        "1": "XML tampoco lo entiende `ldapadd`; el directorio usa su propio formato de texto.",
+        "3": "CSV separa valores con comas; habría que convertirlo antes a LDIF."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t146",
+      "q": "Preparas un LDIF para `ldapmodify` y quieres cambiar atributos de una entrada que ya existe, sin crearla ni borrarla. ¿Qué línea pones tras el `dn:`?",
+      "options": [
+        "`changetype: add`",
+        "`changetype: modify`",
+        "`changetype: delete`",
+        "`changetype: modrdn`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`changetype: modify` indica que se modifican los atributos de una entrada existente. Debajo se escribe, por cada cambio, `add:`, `replace:` o `delete:` con el nombre del atributo.",
+      "whyNot": {
+        "0": "`changetype: add` crea una entrada nueva entera, no cambia una que ya existe.",
+        "2": "`changetype: delete` borra la entrada completa.",
+        "3": "`changetype: modrdn` cambia el nombre (RDN) de la entrada, no sus demás atributos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t147",
+      "q": "En un LDIF con `changetype: modify` aparece `replace: olcSuffix`, seguida de la línea `olcSuffix: dc=empresa,dc=com`. ¿Qué hace esa instrucción?",
+      "options": [
+        "Borra el atributo `olcSuffix` de la entrada",
+        "Añade un segundo valor y conserva el anterior",
+        "Sustituye el valor actual de `olcSuffix` por el nuevo",
+        "Renombra la entrada que contiene el atributo"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`replace:` cambia los valores que tenga el atributo por los que se escriben a continuación. No se conserva el valor antiguo.",
+      "whyNot": {
+        "0": "Borrar un atributo lo hace `delete:`, no `replace:`.",
+        "1": "Añadir otro valor sin tocar los que hay lo hace `add:`.",
+        "3": "Renombrar una entrada se hace con `changetype: modrdn`, no con `replace:`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t148",
+      "q": "Lanzas en el propio servidor una herramienta de cliente de OpenLDAP con `-H ldapi:///`. ¿Cómo se conecta con `slapd`?",
+      "options": [
+        "Por TCP 389 sin cifrar",
+        "Por TCP 636 con TLS desde el inicio",
+        "Por un socket local de la propia máquina",
+        "Por TCP 389 y subiendo a TLS con STARTTLS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`ldapi://` es LDAP sobre un socket local (un fichero especial de comunicación entre procesos de la misma máquina), sin pasar por la red. `ldap://` iría por TCP 389 y `ldaps://` por el 636.",
+      "whyNot": {
+        "0": "Eso es `ldap://`, que sí va por la red al puerto 389 sin cifrar.",
+        "1": "Eso es `ldaps://`, con TLS desde el primer paquete en el puerto 636.",
+        "3": "STARTTLS se pide sobre `ldap://` con las opciones `-Z` o `-ZZ`; no tiene que ver con `ldapi://`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t149",
+      "q": "Como root, en el servidor OpenLDAP, lanzas `ldapmodify -Y EXTERNAL -H ldapi:///` y no te pide ninguna contraseña. ¿Con qué identidad te reconoce `slapd`?",
+      "options": [
+        "Como usuario anónimo",
+        "Con la contraseña `olcRootPW`",
+        "Con un ticket de Kerberos",
+        "Con tu cuenta del sistema operativo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El mecanismo SASL `EXTERNAL` toma la identidad del proceso que se conecta al socket local, es decir, tu usuario del sistema. Por eso no necesita contraseña y root puede modificar la configuración.",
+      "whyNot": {
+        "0": "Un enlace anónimo no tendría permiso para cambiar la configuración del servidor.",
+        "1": "`olcRootPW` se usa en un enlace simple, con `-x`, `-D` y `-w`; con `EXTERNAL` no interviene.",
+        "2": "Kerberos usa el mecanismo `GSSAPI`, no `EXTERNAL`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t150",
+      "q": "Lanzas `ldapsearch` contra un servidor y quieres autenticarte con DN y contraseña (autenticación simple) en vez de SASL. ¿Qué opción añades?",
+      "options": [
+        "`-Z`",
+        "`-f`",
+        "`-x`",
+        "`-LLL`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-x` pide la autenticación simple: el cliente envía un DN y su contraseña (o entra como anónimo si no se dan). Sin `-x`, las herramientas intentan SASL.",
+      "whyNot": {
+        "0": "`-Z` pide cifrar la conexión con STARTTLS; no cambia el método de autenticación.",
+        "1": "`-f` lee de un fichero lo que hay que hacer, no tiene que ver con cómo te autenticas.",
+        "3": "`-LLL` reduce el formato de la salida, mostrando el LDIF sin comentarios; no cambia la autenticación."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t151",
+      "q": "Vas a crear en OpenLDAP un grupo de Linux con su `gidNumber`. ¿Qué clase de objeto usas en su entrada?",
+      "options": [
+        "`posixAccount`",
+        "`shadowAccount`",
+        "`posixGroup`",
+        "`organizationalUnit`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`posixGroup` es la clase que describe un grupo de Linux: su nombre (`cn`) y su identificador numérico `gidNumber`.",
+      "whyNot": {
+        "0": "`posixAccount` describe una cuenta de usuario; su `gidNumber` solo señala el grupo principal, no define el grupo.",
+        "1": "`shadowAccount` añade a una cuenta los datos de caducidad de la contraseña.",
+        "3": "`organizationalUnit` es un contenedor para agrupar entradas, como `ou=Group`, no un grupo de Linux."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t152",
+      "q": "Con SSSD y OpenLDAP, `ana` ejecuta `passwd` en su puesto Rocky Linux y cambia su clave. ¿Qué atributo de su entrada del directorio se actualiza?",
+      "options": [
+        "`loginShell`",
+        "`uidNumber`",
+        "`olcRootPW`",
+        "`userPassword`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`userPassword` guarda la contraseña de la cuenta, normalmente como hash. Con SSSD el cambio se hace en el servidor LDAP, no en el `/etc/shadow` del equipo.",
+      "whyNot": {
+        "0": "`loginShell` indica el intérprete de órdenes que se abre al entrar, como `/bin/bash`.",
+        "1": "`uidNumber` es el identificador numérico de la cuenta y no cambia al cambiar la clave.",
+        "2": "`olcRootPW` es la contraseña del administrador en la configuración del servidor, no la de un usuario."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap11-t153",
+      "q": "Tu `sssd.conf` activa los servicios `nss` y `pam`. Un equipo Linux tiene que conocer el UID y la shell de `ana`, que solo existe en LDAP. ¿Qué servicio se los da?",
+      "options": [
+        "`pam`",
+        "`sudo`",
+        "`nss`",
+        "`autofs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NSS (Name Service Switch) es el mecanismo con el que el sistema consulta nombres: usuarios, grupos... Con el servicio `nss`, SSSD responde a esas consultas, como `getent passwd ana`, aunque la cuenta no esté en `/etc/passwd`.",
+      "whyNot": {
+        "0": "`pam` es el servicio que comprueba la contraseña al iniciar sesión, no el que da los datos de la cuenta.",
+        "1": "El servicio `sudo` de SSSD sirve reglas de `sudo` guardadas en el directorio, no datos de cuentas.",
+        "3": "El servicio `autofs` de SSSD sirve mapas de montaje automático de directorios, no datos de cuentas."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

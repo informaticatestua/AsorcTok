@@ -2368,6 +2368,1163 @@
       "src": "propia",
       "level": 3,
       "lesson": "cap08-l13"
+    },
+    {
+      "id": "cap08-t33",
+      "q": "Estás documentando un fichero de zona de BIND y quieres dejar una nota que el servidor ignore. ¿Con qué carácter empiezas el comentario?",
+      "options": [
+        "`//`",
+        "`;`",
+        "`#`",
+        "`/*`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En un fichero de zona (la «zone database», donde están los registros) el comentario va desde un `;` hasta el final de la línea. Ojo: en `named.conf` el `;` hace justo lo contrario, cierra cada sentencia.",
+      "whyNot": {
+        "0": "Es un comentario de línea en `named.conf` (estilo C++), pero un fichero de zona no lo reconoce.",
+        "2": "Es un comentario de línea en `named.conf` (estilo shell); en un fichero de zona se leería como un dato y daría error.",
+        "3": "Abre un comentario de bloque en `named.conf`; en un fichero de zona no tiene ese significado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t34",
+      "q": "Un compañero escribe en la zona `ejemplo.com` la línea `@ IN NS ns1.ejemplo.com`, sin punto final. ¿A qué nombre completo apunta realmente ese registro NS?",
+      "options": [
+        "`ns1.ejemplo.com.`",
+        "`ejemplo.com.ns1.ejemplo.com.`",
+        "`ns1.ejemplo.com.ejemplo.com.`",
+        "`ejemplo.com.`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un nombre sin punto final es relativo: BIND le pega detrás el origen de la zona. Así `ns1.ejemplo.com` pasa a ser `ns1.ejemplo.com.ejemplo.com.` Por eso los nombres completos (FQDN) se escriben acabados en punto.",
+      "whyNot": {
+        "0": "Ese sería el resultado si hubiera escrito el punto final: con punto, el nombre se toma tal cual.",
+        "1": "BIND añade el origen detrás del nombre relativo, nunca delante.",
+        "3": "Ese es el origen de la zona, lo que representa la `@` al principio de la línea, no el servidor indicado."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t35",
+      "q": "Quieres que los registros de tu zona que no indican TTL propio se guarden 24 horas en la caché de otros servidores. ¿Qué directiva escribes al principio del fichero, seguida de 86400?",
+      "options": [
+        "`$ORIGIN`",
+        "`$TTL`",
+        "`$INCLUDE`",
+        "`$GENERATE`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`$TTL` fija el tiempo de vida por defecto de los registros, en segundos, es decir, cuánto pueden guardarlos otros servidores en caché. 86400 segundos son 24 horas.",
+      "whyNot": {
+        "0": "Fija el sufijo que BIND añade a los nombres sin punto final; no tiene que ver con el tiempo en caché.",
+        "2": "Inserta en la zona el contenido de otro fichero; no fija ningún tiempo.",
+        "3": "Crea una serie de registros parecidos a partir de un rango de números; no fija ningún tiempo."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t36",
+      "q": "Tu zona arranca con `@ IN SOA ns1.ejemplo.com. hostmaster.ejemplo.com. (` y varios números. ¿Para qué sirve el segundo nombre, `hostmaster.ejemplo.com.`?",
+      "options": [
+        "El servidor de correo de la zona",
+        "El segundo servidor DNS de la zona",
+        "El equipo que puede editar la zona",
+        "El email del responsable de la zona"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El segundo nombre del SOA es la dirección de contacto del administrador. Como la `@` ya tiene otro significado en un fichero de zona, se escribe con un punto: `hostmaster.ejemplo.com.` equivale a `hostmaster@ejemplo.com`.",
+      "whyNot": {
+        "0": "El servidor que recibe el correo de un dominio se indica con un registro MX, no con este campo del SOA.",
+        "1": "Los servidores de la zona se publican con registros NS; en el SOA solo va el primario, que es el primer nombre.",
+        "2": "El SOA no da permisos de edición; las actualizaciones dinámicas se controlan con `allow-update` en `named.conf`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t37",
+      "q": "El secundario de tu zona intenta comprobar el SOA del primario, que está caído, y falla. ¿Qué campo del SOA marca cuánto espera antes de volver a intentarlo?",
+      "options": [
+        "`Refresh`",
+        "`Expire`",
+        "`Retry`",
+        "`Minimum`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Retry` es el tiempo de espera del secundario tras una comprobación fallida, por ejemplo 1800 segundos. Así no bombardea al primario mientras está caído, pero tampoco espera a la siguiente ronda normal.",
+      "whyNot": {
+        "0": "Marca cada cuánto comprueba el secundario si hay cambios cuando todo va bien, no la espera tras un fallo.",
+        "1": "Marca cuánto tiempo puede seguir sirviendo su copia sin lograr contactar con el primario.",
+        "3": "Marca cuánto tiempo se guardan en caché las respuestas negativas, como que un nombre no existe."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l10"
+    },
+    {
+      "id": "cap08-t38",
+      "q": "Quieres que tu servidor secundario compruebe con más frecuencia, en condiciones normales, si el primario ha cambiado la zona. ¿Qué campo del SOA reduces?",
+      "options": [
+        "`Retry`",
+        "`Serial`",
+        "`Expire`",
+        "`Refresh`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Cada vez que se cumple el tiempo de `Refresh`, el secundario pide el serial al primario y, si es mayor que el suyo, descarga la zona. Un valor más bajo significa comprobaciones más frecuentes.",
+      "whyNot": {
+        "0": "Solo se usa cuando la comprobación anterior ha fallado, no en el ritmo normal.",
+        "1": "Es el número de versión de la zona; se compara en cada comprobación, pero no decide cada cuánto se hace.",
+        "2": "Marca cuándo caduca la copia del secundario si no contacta con el primario, no la frecuencia de comprobación."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l10"
+    },
+    {
+      "id": "cap08-t39",
+      "q": "El primario de tu zona lleva días apagado. ¿Qué campo del SOA decide cuándo el secundario deja de responder con su copia por considerarla caducada?",
+      "options": [
+        "`Expire`",
+        "`Serial`",
+        "`Retry`",
+        "`Refresh`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Expire` es el tiempo máximo que un secundario sigue sirviendo su copia sin conseguir contactar con el primario. Pasado ese tiempo, deja de responder para esa zona, porque sus datos podrían ser demasiado viejos.",
+      "whyNot": {
+        "1": "Es el número de versión de la zona; sirve para detectar cambios, no para caducar la copia.",
+        "2": "Solo marca cuánto espera el secundario entre reintentos tras un fallo; no hace caducar nada.",
+        "3": "Marca cada cuánto comprueba el secundario si hay cambios; no decide cuándo la copia deja de valer."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l10"
+    },
+    {
+      "id": "cap08-t40",
+      "q": "Un cliente pregunta por un nombre que no existe y quieres controlar cuánto tiempo guardan en caché los demás servidores esa respuesta negativa (NXDOMAIN). ¿Qué campo del SOA lo fija hoy?",
+      "options": [
+        "`Refresh`",
+        "`Minimum`",
+        "`Expire`",
+        "`Serial`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Minimum` es el último campo del SOA. Antes era el TTL por defecto; hoy se usa como tiempo de caché de las respuestas negativas, por ejemplo «este nombre no existe».",
+      "whyNot": {
+        "0": "Fija cada cuánto comprueba el secundario si hay cambios en la zona.",
+        "2": "Fija cuándo caduca la copia de un secundario que no contacta con el primario.",
+        "3": "Es el número de versión de la zona; no controla ninguna caché."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t41",
+      "q": "Has editado `/etc/named.conf` y ejecutas `named-checkconf /etc/named.conf`. La orden termina sin escribir nada en pantalla. ¿Qué te está diciendo?",
+      "options": [
+        "Que la sintaxis del fichero es correcta",
+        "Que BIND ya ha cargado el fichero nuevo",
+        "Que los ficheros de zona no tienen errores",
+        "Que el servicio `named` está parado"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`named-checkconf` solo escribe algo cuando encuentra un error, y entonces indica el número de línea. Si no dice nada, la sintaxis de `named.conf` es correcta.",
+      "whyNot": {
+        "1": "`named-checkconf` solo revisa el fichero; para aplicar los cambios hay que recargar o reiniciar el servicio.",
+        "2": "Sin opciones extra no revisa los registros de cada zona; para eso existe `named-checkzone`.",
+        "3": "La orden lee el fichero esté o no en marcha el servicio; su estado se ve con `systemctl status named`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t42",
+      "q": "Tienes instalado el paquete `bind` en un Rocky Linux, pero los comandos `dig` y `nslookup` no existen. ¿Qué paquete instalas con `dnf` para tener esas herramientas de consulta?",
+      "options": [
+        "`bind-chroot`",
+        "`dnsmasq`",
+        "`bind-utils`",
+        "`bind-libs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`bind-utils` incluye las herramientas cliente `dig`, `nslookup` y `host`. El paquete `bind` es solo el servidor (el demonio `named`), por eso aparte hay que instalar las utilidades.",
+      "whyNot": {
+        "0": "Sirve para ejecutar `named` encerrado en una jaula chroot; no incluye herramientas de consulta.",
+        "1": "Es otro servidor DNS y DHCP ligero; no aporta `dig` ni `nslookup`.",
+        "3": "Trae las bibliotecas compartidas de BIND, no los comandos de consulta."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t43",
+      "q": "Has abierto en `firewalld` solo UDP 53 para tu servidor DNS primario y las consultas funcionan. Aun así, la transferencia de zona hacia el secundario falla. ¿Qué puerto falta por abrir?",
+      "options": [
+        "`TCP 953`",
+        "`TCP 53`",
+        "`UDP 953`",
+        "`UDP 5353`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Las transferencias de zona usan TCP en el puerto 53, igual que las respuestas demasiado grandes para UDP. Las consultas normales de los clientes viajan por UDP 53, que ya tenías abierto.",
+      "whyNot": {
+        "0": "Es el puerto del canal de control de `rndc`, la herramienta de administración; no se usa para copiar zonas.",
+        "2": "El puerto 953 corresponde al control de BIND con `rndc`, y por TCP, no por UDP.",
+        "3": "Es el puerto de mDNS, un sistema de nombres de red local; no tiene que ver con las transferencias de BIND."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t44",
+      "q": "Tu servidor BIND solo atiende en `127.0.0.1`, aunque la máquina tiene la IPv4 `192.168.1.10` en la LAN y `allow-query { any; };`. ¿En qué directiva de `options` añades esa IP para que escuche en la LAN?",
+      "options": [
+        "`forwarders`",
+        "`listen-on-v6`",
+        "`listen-on`",
+        "`allow-query`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`listen-on` indica las direcciones IPv4 y el puerto donde escucha `named`. Por ejemplo `listen-on port 53 { 127.0.0.1; 192.168.1.10; };`. Mientras la IP de la LAN no esté ahí, nadie de la red podrá llegar.",
+      "whyNot": {
+        "0": "Indica a qué servidores reenvía BIND sus consultas; no cambia en qué direcciones escucha.",
+        "1": "Es la lista de direcciones IPv6; la IP de la LAN es IPv4.",
+        "3": "Decide quién puede consultar, pero no hace que `named` escuche en otra dirección."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l05"
+    },
+    {
+      "id": "cap08-t45",
+      "q": "Tu servidor BIND usa `forwarders` hacia el DNS de la empresa. Si ese DNS cae, quieres que las consultas externas fallen en lugar de que BIND empiece a preguntar a los servidores raíz. ¿Qué sentencia añades?",
+      "options": [
+        "`forward only;`",
+        "`forward first;`",
+        "`recursion no;`",
+        "`dnssec-validation no;`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `forward only;` BIND se limita a su lista de `forwarders`: si no contestan, la consulta falla. Con `forward first;` (el valor por defecto) lo intentaría después por su cuenta desde los servidores raíz.",
+      "whyNot": {
+        "1": "Es el modo por defecto: si los reenviadores no contestan, BIND lo intenta él por su cuenta.",
+        "2": "Desactiva la recursión; el servidor dejaría de resolver nombres externos para los clientes, aunque los reenviadores funcionaran.",
+        "3": "Desactiva la comprobación de firmas DNSSEC; no regula qué pasa cuando fallan los reenviadores."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l02"
+    },
+    {
+      "id": "cap08-t46",
+      "q": "Tu BIND hace de resolutor para la LAN a través de `forwarders`, y quieres que no compruebe las firmas DNSSEC de las respuestas. ¿Qué combinación pones en `options`?",
+      "options": [
+        "`recursion no;` y `dnssec-validation yes;`",
+        "`recursion yes;` y `dnssec-validation yes;`",
+        "`recursion yes;` y `dnssec-validation no;`",
+        "`recursion no;` y `dnssec-validation no;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`recursion yes;` permite que BIND resuelva por los clientes nombres de los que no es autoritativo, aquí a través de los reenviadores. `dnssec-validation no;` apaga la comprobación de firmas DNSSEC.",
+      "whyNot": {
+        "0": "Es lo contrario en las dos: sin recursión no resolvería nombres externos y además validaría las firmas.",
+        "1": "Resuelve nombres externos, pero valida las firmas: una respuesta que no valide llegaría al cliente como SERVFAIL.",
+        "3": "No valida firmas, pero sin recursión el servidor solo contesta de sus propias zonas y la LAN no resolvería Internet."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t47",
+      "q": "Tienes una zona master que solo quieres modificar editando su fichero. ¿Qué línea del bloque `zone` impide las actualizaciones dinámicas (DDNS) de sus registros?",
+      "options": [
+        "`allow-notify { none; };`",
+        "`allow-query { none; };`",
+        "`allow-transfer { none; };`",
+        "`allow-update { none; };`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`allow-update` indica quién puede cambiar los registros de la zona por red (actualización dinámica). Con `{ none; }` nadie puede, y los cambios solo se hacen editando el fichero de zona.",
+      "whyNot": {
+        "0": "Regula de quién acepta avisos de cambio (NOTIFY) un secundario; no impide las actualizaciones dinámicas.",
+        "1": "Impediría que nadie consultara la zona, no que se modificara.",
+        "2": "Impediría copiar la zona a otros servidores, no modificarla."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t48",
+      "q": "Un fichero de zona de BIND debe quedar con permisos `rw-` para el propietario, `r--` para el grupo y `---` para los demás. ¿Qué modo numérico aplicas con `chmod`?",
+      "options": [
+        "`660`",
+        "`600`",
+        "`640`",
+        "`644`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cada cifra es un permiso: 6 = lectura y escritura (`rw-`) para el propietario, 4 = solo lectura (`r--`) para el grupo y 0 = nada para el resto. Así queda `640`.",
+      "whyNot": {
+        "0": "Daría también escritura al grupo.",
+        "1": "Dejaría al grupo sin lectura.",
+        "3": "Daría lectura a cualquier usuario del sistema."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t49",
+      "q": "Ya has pasado `named-checkconf` y quieres validar por separado el fichero de la zona `ejemplo.com`, que está en `/var/named/ejemplo.com.db`. ¿Qué orden ejecutas?",
+      "options": [
+        "`named-checkconf ejemplo.com /var/named/ejemplo.com.db`",
+        "`named-checkzone /var/named/ejemplo.com.db ejemplo.com`",
+        "`named-checkzone ejemplo.com`",
+        "`named-checkzone ejemplo.com /var/named/ejemplo.com.db`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`named-checkzone` recibe primero el nombre de la zona y después el fichero con sus datos. Si todo está bien, termina escribiendo `OK`.",
+      "whyNot": {
+        "0": "`named-checkconf` revisa `named.conf`, no los datos de una zona, y no acepta ese par de argumentos.",
+        "1": "Invierte el orden: primero va el nombre de la zona y después la ruta del fichero.",
+        "2": "Falta el fichero: `named-checkzone` necesita saber qué archivo debe leer."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t50",
+      "q": "Haces `nslookup www.google.com` contra tu BIND, que solo es autoritativo de tu zona local, y la salida marca «Non-authoritative answer». ¿Qué significa?",
+      "options": [
+        "Que tu BIND ha rechazado la consulta",
+        "Que la respuesta viene de caché o reenvío",
+        "Que el nombre no existe en Internet",
+        "Que tu servidor no tiene registro PTR"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "«Non-authoritative» no es un error: significa que el servidor no es el dueño de esa zona y contesta con lo que le dio otro servidor o con lo que tenía guardado en su caché.",
+      "whyNot": {
+        "0": "Un rechazo sería un `REFUSED`; aquí has recibido direcciones válidas.",
+        "2": "Eso lo indicaría un `NXDOMAIN`; aquí sí hay direcciones.",
+        "3": "Eso afecta al nombre mostrado del servidor, no a si la respuesta es autoritativa."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l11"
+    },
+    {
+      "id": "cap08-t51",
+      "q": "Quieres preguntar a tu servidor `192.168.1.10` por `www.ejemplo.com` sin tocar `/etc/resolv.conf`. ¿Qué comando usas con `dig`?",
+      "options": [
+        "`dig @192.168.1.10 www.ejemplo.com`",
+        "`dig +short www.ejemplo.com`",
+        "`dig www.ejemplo.com 192.168.1.10`",
+        "`dig -x 192.168.1.10`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En `dig`, la arroba `@` seguida de una IP o nombre indica a qué servidor se hace la consulta, sin cambiar la configuración del equipo.",
+      "whyNot": {
+        "1": "`+short` solo acorta la salida y sigue preguntando a los servidores de `/etc/resolv.conf`.",
+        "2": "Esa es la forma de `nslookup`; `dig` trataría la IP como otro nombre a consultar.",
+        "3": "`-x` hace una consulta inversa de esa IP; no elige el servidor."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l11"
+    },
+    {
+      "id": "cap08-t52",
+      "q": "Un compañero ejecutó `firewall-cmd --add-service=dns` y funciona, pero al recargar `firewalld` la regla desaparece. ¿Qué pareja de órdenes la deja guardada y activa?",
+      "options": [
+        "`firewall-cmd --add-service=dns` y luego `firewall-cmd --reload`",
+        "`firewall-cmd --permanent --add-service=dns` y luego `firewall-cmd --list-services`",
+        "`firewall-cmd --permanent --add-service=dns` y luego `firewall-cmd --reload`",
+        "`firewall-cmd --add-service=dns` y luego `firewall-cmd --list-services`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--permanent` escribe la regla en la configuración que sobrevive a los reinicios, pero no la activa. `--reload` carga esa configuración guardada, y así la regla es permanente y activa a la vez.",
+      "whyNot": {
+        "0": "La regla solo se añade a la configuración en ejecución; al recargar se pierde, que es justo lo que ocurrió.",
+        "1": "Guarda la regla, pero `--list-services` solo muestra lo activo, no aplica lo guardado.",
+        "3": "Solo muestra la regla en ejecución; sigue sin guardarse y se perdería al recargar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t53",
+      "q": "Montas un DNS en una máquina FreeBSD, cuyo sistema base ya no incluye BIND. Lo traes de los paquetes binarios, eligiendo la serie 9.20. ¿Qué comando lanzas?",
+      "options": [
+        "`pkg install bind-tools`",
+        "`pkg install bind918`",
+        "`pkg install bind920`",
+        "`pkg install unbound`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD el servidor BIND se instala con `pkg`, y el número del paquete indica la serie: `bind920` es la 9.20 (9 punto 20). Las herramientas cliente están en un paquete distinto.",
+      "whyNot": {
+        "0": "Instala solo utilidades cliente como `dig` o `host`, no el servidor.",
+        "1": "Instala la serie 9.18 de BIND, no la 9.20.",
+        "3": "Instala otro resolutor distinto, ajeno a BIND."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t54",
+      "q": "Has instalado BIND en FreeBSD con `pkg` (`bind920`) y quieres pasar `named-checkconf` al fichero de configuración principal. ¿Qué ruta le das?",
+      "options": [
+        "`/etc/namedb/named.conf`",
+        "`/usr/local/etc/namedb/named.conf`",
+        "`/usr/local/etc/namedb/master/named.conf`",
+        "`/usr/local/etc/rc.d/named.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Los paquetes de FreeBSD instalan todo bajo `/usr/local`. La configuración de BIND queda en `/usr/local/etc/namedb/named.conf`, y las zonas en subdirectorios de esa misma carpeta.",
+      "whyNot": {
+        "0": "Era la ubicación cuando BIND venía en el sistema base; con el paquete, la configuración está bajo `/usr/local`.",
+        "2": "El subdirectorio `master` guarda los ficheros de zona maestra, no la configuración.",
+        "3": "`rc.d` contiene scripts para controlar servicios, no la configuración de BIND."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t55",
+      "q": "Un BIND de FreeBSD tiene `directory` apuntando a `working/` y sus zonas master están en `/usr/local/etc/namedb/master/`. ¿Qué valor de `file` carga correctamente una de ellas?",
+      "options": [
+        "`\"/usr/local/etc/namedb/working/ejemplo.com.db\"`",
+        "`\"/usr/local/etc/namedb/master/ejemplo.com.db\"`",
+        "`\"master/ejemplo.com.db\"`",
+        "`\"ejemplo.com.db\"`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Una ruta relativa en `file` se cuenta desde `directory`. Como las zonas master no están en `working/`, hay que escribir la ruta absoluta, que `named` usa tal cual.",
+      "whyNot": {
+        "0": "Es una ruta absoluta, pero apunta al directorio de trabajo, donde no están las zonas master.",
+        "2": "Es relativa a `directory`: `named` buscaría `working/master/ejemplo.com.db`, que no existe.",
+        "3": "Una ruta relativa se resuelve desde `directory`: `named` lo buscaría en `working/`, donde no está."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t56",
+      "q": "BIND está instalado en FreeBSD, pero parado y desactivado. ¿Qué dos órdenes lo dejan activado para los próximos arranques y arrancado ahora?",
+      "options": [
+        "`sysrc named_enable=\"YES\"` y luego `service named start`",
+        "`service named onestart`, sin tocar `rc.conf`",
+        "`sysrc named_enable=\"YES\"` y luego `service named status`",
+        "`sysrc -n named_enable` y luego `service named start`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En FreeBSD, `sysrc` escribe la variable en `/etc/rc.conf` (con `named_enable=\"YES\"` el servicio arranca en cada inicio) y `service named start` lo arranca ahora mismo.",
+      "whyNot": {
+        "1": "Arranca `named` ahora una sola vez, pero no lo activa para los próximos arranques.",
+        "2": "Activa el servicio para los arranques, pero `status` solo comprueba el estado, no lo inicia.",
+        "3": "`sysrc -n` solo muestra el valor de la variable, no la modifica."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t57",
+      "q": "Desde un Windows ejecutas `nslookup ns1.ejemplo.com` para probar tu servidor DNS, que está en otra máquina, pero contesta otro servidor. ¿Qué ajustas para que `nslookup`, sin segundo argumento, pregunte al tuyo?",
+      "options": [
+        "Su IP como puerta de enlace del adaptador",
+        "Los nombres de prueba en el fichero `hosts`",
+        "La IP de tu servidor como DNS del adaptador",
+        "Su IP como servidor DHCP del adaptador"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Sin segundo argumento, `nslookup` pregunta al servidor DNS que tenga configurado el adaptador de red. Si pones ahí la IP de tu servidor como único DNS, las consultas irán a él.",
+      "whyNot": {
+        "0": "La puerta de enlace dirige el tráfico hacia otras redes; no elige el servidor de nombres.",
+        "1": "El fichero `hosts` resuelve nombres localmente, pero no elige a qué servidor pregunta `nslookup`.",
+        "3": "El DHCP reparte direcciones de red; el servidor DNS que se usa es otro ajuste distinto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t58",
+      "q": "En FreeBSD quieres ver los mensajes generales que `named` envía al registro del sistema, como errores al cargar una zona. ¿Qué fichero miras?",
+      "options": [
+        "`/var/log/auth.log`",
+        "`/var/log/messages`",
+        "`/var/dump/named_dump.db`",
+        "`/var/log/maillog`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`/var/log/messages` es el registro general del sistema en FreeBSD y ahí llegan, por syslog, los eventos de `named`: arranque, errores al cargar zonas, etc.",
+      "whyNot": {
+        "0": "Recoge sucesos de autenticación, como inicios de sesión.",
+        "2": "Es el destino del volcado de la base de datos de `named`, no un registro de eventos.",
+        "3": "Es el registro del correo; `named` no escribe ahí."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t59",
+      "q": "Configuras con PowerShell los reenviadores de un DNS de Windows Server. Debe respetar el orden de la lista y, si ninguno responde, no preguntar a los servidores raíz. ¿Qué parámetros usas con `Set-DnsServerForwarder`?",
+      "options": [
+        "`-UseRootHint $true -EnableReordering $true`",
+        "`-UseRootHint $true -EnableReordering $false`",
+        "`-UseRootHint $false -EnableReordering $true`",
+        "`-UseRootHint $false -EnableReordering $false`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-UseRootHint $false` desactiva el recurso a los servidores raíz, y `-EnableReordering $false` impide que el servidor cambie el orden de los reenviadores. Es el equivalente de `forward only;` en BIND.",
+      "whyNot": {
+        "0": "Activa justo las dos conductas que se quieren evitar.",
+        "1": "Respeta el orden, pero permite acudir a los servidores raíz.",
+        "2": "Impide usar la raíz, pero deja que el servidor reordene los reenviadores."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t60",
+      "q": "Vas a crear con `Add-DnsServerPrimaryZone` la zona `ejemplo.local`, guardada en el fichero `ejemplo.local.dns`, sin que los clientes puedan registrar nombres solos. ¿Qué parámetros completan la orden?",
+      "options": [
+        "`-Name ejemplo.local -ZoneFile ejemplo.local.dns -DynamicUpdate NonsecureAndSecure`",
+        "`-NetworkId 192.168.1.0/24 -ZoneFile ejemplo.local.dns -DynamicUpdate None`",
+        "`-Name ejemplo.local -ZoneFile ejemplo.local.dns -DynamicUpdate None`",
+        "`-NetworkId 192.168.1.0/24 -ZoneFile ejemplo.local.dns -DynamicUpdate NonsecureAndSecure`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-Name` indica el nombre de la zona directa, `-ZoneFile` el fichero donde se guarda y `-DynamicUpdate None` desactiva el registro automático de nombres por parte de los clientes.",
+      "whyNot": {
+        "0": "Crea la zona directa, pero permite las actualizaciones dinámicas.",
+        "1": "Con `-NetworkId` se crea una zona inversa de una red, no una zona directa por nombre.",
+        "3": "Crea una zona inversa y además permite actualizaciones dinámicas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t61",
+      "q": "En un script de PowerShell recorres una lista de equipos y para cada uno creas un registro A en la zona directa con `-ZoneName`, `-Name` y `-IPv4Address`. ¿Qué cmdlet usas?",
+      "options": [
+        "`Add-DnsServerResourceRecordAAAA`",
+        "`Add-DnsServerResourceRecordA`",
+        "`Add-DnsServerResourceRecordPtr`",
+        "`Add-DnsServerResourceRecordCName`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El sufijo del cmdlet indica el tipo de registro: `...RecordA` crea un registro A, que asocia un nombre a una dirección IPv4, justo lo que pide el parámetro `-IPv4Address`.",
+      "whyNot": {
+        "0": "Crea registros AAAA, que guardan direcciones IPv6.",
+        "2": "Crea registros PTR, que asocian una dirección a un nombre en la zona inversa.",
+        "3": "Crea un alias que apunta a otro nombre, no guarda una IPv4."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t62",
+      "q": "En Windows Server tienes creada la zona inversa de la red `10.0.0.0/24`. Añades con `Add-DnsServerResourceRecordPtr` el registro de `10.0.0.5` para `pc5.ejemplo.local`. ¿Qué dos parámetros completan la orden?",
+      "options": [
+        "`-Name 5 -PtrDomainName pc5.ejemplo.local.`",
+        "`-Name 5 -PtrDomainName 10.0.0.5`",
+        "`-Name 5.0.0.10 -PtrDomainName pc5.ejemplo.local.`",
+        "`-Name pc5 -PtrDomainName 5.0.0.10.in-addr.arpa.`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En la zona inversa el propietario es solo el último octeto (`5`), porque el resto lo pone el origen de la zona. El destino es el nombre completo del equipo, acabado en punto.",
+      "whyNot": {
+        "1": "El propietario es correcto, pero el destino de un PTR debe ser un nombre DNS, no una IP.",
+        "2": "El destino es correcto, pero invertir los cuatro octetos repetiría la parte de red al añadir el origen de la zona.",
+        "3": "Está al revés: en un PTR el propietario es la IP y el destino es el nombre del equipo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t63",
+      "q": "Defines un canal de `logging` de BIND y quieres que su severidad siga automáticamente el nivel de depuración con que se arrancó `named`. ¿Qué valor de `severity` usas?",
+      "options": [
+        "`severity default;`",
+        "`severity info;`",
+        "`severity dynamic;`",
+        "`severity debug 3;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dynamic` hace que el canal use el nivel de depuración con que se inició `named` (el que se sube con `-d` o `rndc trace`). Las demás severidades fijan un nivel concreto.",
+      "whyNot": {
+        "0": "No es una severidad válida: `named-checkconf` la rechaza. `default_debug` es solo el nombre de un canal.",
+        "1": "Es una severidad válida, pero fija: registra siempre desde el nivel informativo, sin seguir el nivel de depuración.",
+        "3": "Fija el nivel de depuración en 3 siempre, en lugar de seguir el nivel con que arrancó `named`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap08-t64",
+      "q": "Tu `options` tiene `directory \"/var/named\";` y declaras una zona con `file \"ejemplo.com.db\";`. ¿Qué ruta busca `named` para cargar ese fichero?",
+      "options": [
+        "`/var/named/ejemplo.com.db`",
+        "`/var/named/data/ejemplo.com.db`",
+        "`/etc/named/ejemplo.com.db`",
+        "`/etc/ejemplo.com.db`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Una ruta relativa en `file` se resuelve a partir de `directory`. Con `directory \"/var/named\";`, el fichero tiene que estar en `/var/named/ejemplo.com.db`.",
+      "whyNot": {
+        "1": "`data/` es un subdirectorio para volcados y estadísticas; una ruta relativa sin `data/` no se busca ahí.",
+        "2": "No es el directorio indicado en `directory`, así que `named` no lo mira.",
+        "3": "Es el directorio de la configuración principal, no el de trabajo que marca `directory`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t65",
+      "q": "Has validado `named.conf` y las zonas en Rocky Linux. ¿Qué orden deja `named` funcionando ahora y arrancando solo en cada reinicio?",
+      "options": [
+        "`systemctl enable named`",
+        "`systemctl restart named`",
+        "`systemctl enable --now named`",
+        "`systemctl start named`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `systemctl`, `enable` activa el servicio en el arranque, y `--now` además lo inicia al momento. Con esa sola orden consigues las dos cosas.",
+      "whyNot": {
+        "0": "Lo deja activado para los próximos arranques, pero no lo inicia ahora.",
+        "1": "Lo reinicia ahora, pero no lo activa para los próximos arranques.",
+        "3": "Lo arranca ahora, pero tras un reinicio no volvería a levantarse solo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t66",
+      "q": "Ejecutas `nslookup 192.168.1.10 192.168.1.10` y te devuelve `ns1.ejemplo.com`. ¿Qué registro de tu servidor DNS ha hecho posible esa respuesta?",
+      "options": [
+        "Un `A` en la zona directa",
+        "Un `NS` en la zona directa",
+        "Un `PTR` en la zona inversa",
+        "Un `CNAME` en la zona directa"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Al consultar una IP, `nslookup` busca un registro PTR en la zona inversa (`1.168.192.in-addr.arpa`), que traduce la dirección a un nombre. El segundo argumento es el servidor al que se pregunta.",
+      "whyNot": {
+        "0": "Se usa al preguntar por un nombre para obtener su IP, no al revés.",
+        "1": "Anuncia qué servidor tiene autoridad sobre la zona; no traduce una IP a un nombre.",
+        "3": "Es un alias de un nombre a otro; no responde a consultas por IP."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l09"
+    },
+    {
+      "id": "cap08-t67",
+      "q": "Acabas de crear registros A con PowerShell en tu zona DNS de Windows Server y quieres listarlos para comprobarlos. ¿Qué cmdlet usas?",
+      "options": [
+        "`Get-Service DNS | Format-List Name, Status`",
+        "`Get-DnsClientServerAddress -InterfaceAlias Ethernet`",
+        "`Get-DnsServerResourceRecord -RRType A -ZoneName $zona`",
+        "`Get-NetUDPEndpoint -LocalPort 53`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Get-DnsServerResourceRecord` lista los registros de una zona del servidor DNS, y `-RRType A` los filtra para ver solo los de tipo A.",
+      "whyNot": {
+        "0": "Muestra el estado del servicio DNS, no el contenido de las zonas.",
+        "1": "Muestra qué servidores DNS usa un adaptador del cliente, no los registros de una zona.",
+        "3": "Comprueba que algo escucha en UDP 53, pero no lista registros."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t68",
+      "q": "En una oficina pequeña necesitas DNS y DHCP sencillos, sin la complejidad de BIND, y tienes un Rocky Linux libre. ¿Qué paquete instalas para ese servicio ligero?",
+      "options": [
+        "`dnsmasq`",
+        "`bind`",
+        "`bind-chroot`",
+        "`bind-utils`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`dnsmasq` es un servidor DNS y DHCP muy ligero para redes pequeñas: reenvía consultas a otros DNS y guarda una pequeña caché. Se configura con muy pocas líneas.",
+      "whyNot": {
+        "1": "Es el servidor BIND completo, justo la complejidad que se quiere evitar.",
+        "2": "Sirve para ejecutar BIND encerrado en una jaula chroot; no es otro servidor.",
+        "3": "Solo aporta herramientas de consulta (`dig`, `nslookup`, `host`); no es un servidor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t69",
+      "q": "El SOA de tu zona tiene el serial `2026031503`, con el formato `AAAAMMDDNN` (fecha y número de cambio del día). Hoy, 15 de marzo de 2026, la modificas otra vez. ¿Qué serial pones?",
+      "options": [
+        "`2026031404`",
+        "`2026031503`",
+        "`2026031504`",
+        "`2026031600`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El serial debe aumentar en cada cambio para que el secundario sepa que hay datos nuevos. Con este formato se mantiene la fecha de hoy y se suma uno al contador del día: del `03` al `04`.",
+      "whyNot": {
+        "0": "Es menor que el actual: el secundario no lo vería como una versión nueva y no copiaría la zona.",
+        "1": "Es el mismo serial: el secundario no detectaría ningún cambio.",
+        "3": "Es mayor, pero usa la fecha de mañana, así que rompe el formato aunque el secundario sí copiara."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l10"
+    },
+    {
+      "id": "cap08-t70",
+      "q": "Un cliente envía una consulta DNS normal a tu servidor por UDP. ¿A qué puerto de destino la manda?",
+      "options": [
+        "`67`",
+        "`53`",
+        "`123`",
+        "`69`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "DNS usa el puerto 53. Las consultas de los clientes viajan por UDP al puerto 53 y las respuestas grandes o las transferencias de zona usan TCP 53.",
+      "whyNot": {
+        "0": "Es el puerto del servidor DHCP, que reparte direcciones IP.",
+        "2": "Es el puerto de NTP, el protocolo de sincronización de reloj.",
+        "3": "Es el puerto de TFTP, un protocolo sencillo de transferencia de ficheros."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t71",
+      "q": "En `named.conf` quieres un único sitio donde fijar las opciones globales del servidor, como las direcciones de escucha y la recursión. ¿Qué cláusula usas?",
+      "options": [
+        "`zone`",
+        "`controls`",
+        "`logging`",
+        "`options`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`options` es la cláusula (bloque entre llaves) donde van los ajustes generales de `named`: `listen-on`, `allow-query`, `recursion`, `forwarders`, etc.",
+      "whyNot": {
+        "0": "Define una zona concreta y dónde están sus datos, no los ajustes globales.",
+        "1": "Configura el canal de control remoto de `rndc`, no la escucha ni la recursión.",
+        "2": "Configura los canales y categorías de registro de mensajes."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t72",
+      "q": "Dentro de `logging` quieres definir un destino con nombre, por ejemplo un fichero, y cómo se tratan los mensajes que lleguen a él. ¿Qué bloque escribes?",
+      "options": [
+        "`category`",
+        "`channel`",
+        "`options`",
+        "`controls`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un `channel` define dónde se guardan los mensajes (fichero, syslog...) y con qué filtro. Después, una `category` dice qué tipos de mensaje se envían a ese canal.",
+      "whyNot": {
+        "0": "Decide qué tipos de mensaje se registran y a qué canales van, pero no define el destino.",
+        "2": "Agrupa los ajustes generales del servidor, no el destino de los registros.",
+        "3": "Configura el acceso de administración remota con `rndc`, no los registros."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t73",
+      "q": "Un cliente llega a tu BIND y, al preguntar por un nombre de una zona que el servidor sí tiene cargada, recibe `REFUSED`. ¿Qué directiva revisas primero?",
+      "options": [
+        "`allow-update`",
+        "`allow-transfer`",
+        "`allow-query`",
+        "`listen-on`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`REFUSED` significa que el servidor ha recibido la consulta pero se niega a contestar. `allow-query` define qué clientes pueden consultar, y a los demás se les responde así.",
+      "whyNot": {
+        "0": "Controla quién puede modificar los registros de una zona, no quién puede consultarla.",
+        "1": "Limita quién puede pedir transferencias de zona, no las consultas normales.",
+        "3": "Si faltara la dirección adecuada, el cliente no recibiría respuesta alguna; no recibiría un `REFUSED`."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l05"
+    },
+    {
+      "id": "cap08-t74",
+      "q": "Quieres que tu BIND pase a los DNS de tu proveedor las consultas de dominios que no son suyos. ¿En qué directiva escribes las IP de esos DNS?",
+      "options": [
+        "`forwarders`",
+        "`allow-recursion`",
+        "`forward`",
+        "`listen-on`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`forwarders` es la lista de servidores DNS a los que BIND reenvía lo que no sabe resolver. Se complementa con `forward only;` o `forward first;`, que dicen qué hacer si no contestan.",
+      "whyNot": {
+        "1": "Limita qué clientes pueden pedir resolución recursiva; no contiene IP de reenvío.",
+        "2": "Elige el modo de reenvío, `only` o `first`, pero no lleva direcciones.",
+        "3": "Indica en qué direcciones locales escucha el servidor, no a quién reenvía."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t75",
+      "q": "Vas a declarar una zona en la que tu servidor guarda los registros originales, que edita el administrador a mano. ¿Qué tipo pones en su `zone`?",
+      "options": [
+        "`type hint;`",
+        "`type slave;`",
+        "`type master;`",
+        "`type forward;`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`type master;` marca al servidor como primario de la zona: tiene los datos originales en su fichero. Los secundarios (`slave`) copian esos datos de él.",
+      "whyNot": {
+        "0": "Se usa para la zona raíz: declara las pistas para encontrar los servidores raíz.",
+        "1": "Es una zona secundaria: sus datos se copian por transferencia desde un primario.",
+        "3": "Reenvía las consultas de esa zona a otros servidores; no guarda datos propios."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l07"
+    },
+    {
+      "id": "cap08-t76",
+      "q": "En un fichero de zona de BIND ves una línea que empieza por `@ IN A 192.168.1.5`. ¿Qué representa la arroba?",
+      "options": [
+        "Un comodín para cualquier nombre",
+        "El dominio raíz del árbol DNS",
+        "Un comentario hasta fin de línea",
+        "El nombre de origen de la zona"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En un fichero de zona, `@` es una abreviatura del origen vigente, es decir, el nombre de la propia zona. Si el origen es `ejemplo.com.`, esa línea da la IP al dominio `ejemplo.com.`",
+      "whyNot": {
+        "0": "El comodín en un fichero de zona es el asterisco `*`, no la arroba.",
+        "1": "La raíz se representa con un punto solo.",
+        "2": "Los comentarios empiezan por `;` en un fichero de zona."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t77",
+      "q": "Quieres publicar en tu zona qué servidores tienen autoridad sobre ella. ¿Qué tipo de registro añades?",
+      "options": [
+        "`NS`",
+        "`CNAME`",
+        "`PTR`",
+        "`A`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`NS` (name server) indica los servidores DNS autoritativos de una zona. Cada zona debería tener al menos dos registros NS.",
+      "whyNot": {
+        "1": "Es un alias: hace que un nombre apunte a otro nombre.",
+        "2": "Apunta a un nombre, normalmente desde una zona inversa; no anuncia servidores de la zona.",
+        "3": "Asocia un nombre a una dirección IPv4, no declara servidores autoritativos."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t78",
+      "q": "BIND está parado y acabas de tocar `named.conf`. ¿Qué utilidad revisa solo la sintaxis de ese fichero antes de arrancarlo?",
+      "options": [
+        "`named-checkzone`",
+        "`named-compilezone`",
+        "`rndc reconfig`",
+        "`named-checkconf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`named-checkconf` analiza `named.conf` sin necesidad de arrancar el servidor y avisa de errores de sintaxis con el número de línea.",
+      "whyNot": {
+        "0": "Comprueba los datos de una zona concreta, no el fichero de configuración.",
+        "1": "Convierte los datos de una zona a otro formato y los valida; no revisa `named.conf`.",
+        "2": "Pide a un servidor en marcha que relea su configuración; con BIND parado no puede conectar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t79",
+      "q": "Ejecutas `nslookup www.ejemplo.com 192.168.1.10`. ¿Qué es `192.168.1.10`?",
+      "options": [
+        "La IP esperada para el nombre consultado",
+        "El servidor DNS al que preguntas",
+        "La IP de origen que usa tu equipo",
+        "La IP de otro nombre que se quiere resolver"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En `nslookup`, el primer argumento es lo que se consulta y el segundo es el servidor DNS al que se manda la consulta, en lugar de los que haya en `/etc/resolv.conf`.",
+      "whyNot": {
+        "0": "Esa es la respuesta que devuelve el servidor; no se escribe en la orden.",
+        "2": "`nslookup` usa la dirección de tu propio equipo sin que se la indiques.",
+        "3": "El nombre a resolver es el primer argumento, `www.ejemplo.com`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t80",
+      "q": "Tienes delante `@ IN SOA ns1.ejemplo.com. admin.ejemplo.com. (` y los números del SOA. ¿Qué aporta el nombre `ns1.ejemplo.com.`?",
+      "options": [
+        "El email del administrador",
+        "El servidor primario de la zona",
+        "El número de versión de la zona",
+        "El tiempo hasta que caduca la copia"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El primer nombre del SOA es el servidor primario (origen de los datos) de la zona. Después viene el contacto del administrador y luego los números: serial, refresh, retry, expire y minimum.",
+      "whyNot": {
+        "0": "Va en el segundo nombre del SOA, con un punto en lugar de la arroba.",
+        "2": "Es el serial, el primer campo numérico que viene después de los dos nombres.",
+        "3": "Es el campo `Expire`, otro número del SOA, no un nombre."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t81",
+      "q": "Acabas de instalar `bind` en Rocky Linux y quieres abrir su configuración principal para añadir una zona. ¿Qué ruta abres?",
+      "options": [
+        "`/etc/bind/named.conf`",
+        "`/var/named/named.conf`",
+        "`/etc/named/named.conf`",
+        "`/etc/named.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En Rocky Linux y el resto de distribuciones de la familia Red Hat, el fichero principal es `/etc/named.conf`: ahí van las opciones globales y la declaración de cada zona.",
+      "whyNot": {
+        "0": "Es la ruta de Debian y Ubuntu, no la de Rocky Linux.",
+        "1": "`/var/named/` es el directorio de los ficheros de zona, no de la configuración.",
+        "2": "El fichero no está en ese subdirectorio, sino directamente en `/etc/`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap08-t82",
+      "q": "En Rocky Linux quieres instalar el servidor DNS cuyo demonio se llama `named`. ¿Qué paquete pides a `dnf`?",
+      "options": [
+        "`dnsmasq`",
+        "`named`",
+        "`bind-utils`",
+        "`bind`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El paquete se llama `bind` (BIND es el programa que implementa DNS), pero lo que corre después es el demonio `named`. Paquete y demonio tienen nombres distintos.",
+      "whyNot": {
+        "0": "Instala otro servidor ligero de DNS y DHCP, con otro demonio.",
+        "1": "Es el nombre del demonio y de la unidad de systemd, pero no el del paquete.",
+        "2": "Solo aporta las herramientas de consulta `dig`, `nslookup` y `host`."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l03"
+    },
+    {
+      "id": "cap08-t83",
+      "q": "¿Qué distingue a un servidor DNS autoritativo de uno que solo hace de caché o de reenvío?",
+      "options": [
+        "Contesta con los datos oficiales de su zona",
+        "Guarda respuestas que le dieron otros",
+        "Reenvía todas las consultas a otro servidor",
+        "Solo conoce las IP de los servidores raíz"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un servidor autoritativo tiene cargada una zona (como primario o secundario) y responde con sus datos oficiales, sin depender de lo que digan otros servidores.",
+      "whyNot": {
+        "1": "Eso es lo que hace un servidor de caché, y sus respuestas no son autoritativas.",
+        "2": "Eso es lo que hace un servidor de reenvío.",
+        "3": "Esa lista solo sirve para empezar una resolución, no da autoridad sobre ninguna zona."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l02"
+    },
+    {
+      "id": "cap08-t84",
+      "q": "Con un solo servidor BIND quieres atender, como primario, las zonas `ejemplo.com` y `ejemplo.org`. ¿Qué declaras en `named.conf`?",
+      "options": [
+        "Dos bloques `zone`, uno por dominio",
+        "Un único bloque `zone` con los dos nombres",
+        "Dos bloques `options`, uno por dominio",
+        "Dos bloques `acl`, uno por dominio"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cada dominio necesita su propia cláusula `zone`, que apunta a su fichero de zona. Un mismo servidor, con la misma IP, puede ser autoritativo de muchas zonas.",
+      "whyNot": {
+        "1": "Cada bloque `zone` define una sola zona con su propio fichero de datos.",
+        "2": "`options` es único y contiene los ajustes globales del servidor.",
+        "3": "Un `acl` solo da nombre a una lista de direcciones; no declara zonas."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l07"
+    },
+    {
+      "id": "cap08-t85",
+      "q": "Tu servidor DNS contesta con una respuesta que no cabe en un datagrama UDP y llega marcada como truncada. ¿Qué hace el cliente para obtenerla completa?",
+      "options": [
+        "Repite la consulta por UDP 953",
+        "Pide el resto por HTTP, en TCP 80",
+        "Repite la consulta por TCP 53",
+        "Pide el resto con un mensaje ICMP"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cuando una respuesta no cabe en UDP, el servidor la marca como truncada y el cliente repite la consulta por TCP en el puerto 53, que permite recibirla entera.",
+      "whyNot": {
+        "0": "El 953 es el puerto del canal de control de `rndc`, no un puerto de datos DNS.",
+        "1": "DNS no usa HTTP: el puerto 80 es el de las páginas web.",
+        "3": "ICMP transmite avisos y diagnósticos, no datos DNS."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap08-t86",
+      "q": "Quieres que el nombre `www` de tu zona apunte a la IPv4 `192.0.2.10`. ¿Qué tipo de registro escribes?",
+      "options": [
+        "`AAAA`",
+        "`PTR`",
+        "`A`",
+        "`CNAME`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El registro `A` asocia un nombre a una dirección IPv4. Se escribiría `www IN A 192.0.2.10`.",
+      "whyNot": {
+        "0": "Asocia un nombre a una dirección IPv6, no a una IPv4.",
+        "1": "Asocia una dirección a un nombre, en la zona inversa.",
+        "3": "Hace que un nombre sea un alias de otro nombre, no de una IP."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap08-l08"
     }
   ]
 }
