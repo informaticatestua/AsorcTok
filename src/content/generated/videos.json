@@ -203,5 +203,10 @@
   "src": "/video/cap05-l05.mp4?v=ur.bhk",
   "poster": "/video/cap05-l05.jpg?v=ur.bhk",
   "duration": 44.6
+ },
+ "cap05-l06": {
+  "src": "/video/cap05-l06.mp4?v=ny.4pl",
+  "poster": "/video/cap05-l06.jpg?v=ny.4pl",
+  "duration": 42.1
  }
 }
