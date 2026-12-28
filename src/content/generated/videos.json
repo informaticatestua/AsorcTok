@@ -513,5 +513,30 @@
   "src": "/video/cap08-l08.mp4?v=cd.m3r",
   "poster": "/video/cap08-l08.jpg?v=cd.m3r",
   "duration": 36.6
+ },
+ "cap08-l10": {
+  "src": "/video/cap08-l10.mp4?v=y2h.2v",
+  "poster": "/video/cap08-l10.jpg?v=y2h.2v",
+  "duration": 40.7
+ },
+ "cap08-l11": {
+  "src": "/video/cap08-l11.mp4?v=nc.cnm",
+  "poster": "/video/cap08-l11.jpg?v=nc.cnm",
+  "duration": 45.8
+ },
+ "cap08-l09": {
+  "src": "/video/cap08-l09.mp4?v=3j.i7a",
+  "poster": "/video/cap08-l09.jpg?v=3j.i7a",
+  "duration": 38.6
+ },
+ "cap08-l12": {
+  "src": "/video/cap08-l12.mp4?v=40.vlt",
+  "poster": "/video/cap08-l12.jpg?v=40.vlt",
+  "duration": 39.8
+ },
+ "cap08-l13": {
+  "src": "/video/cap08-l13.mp4?v=5ae.us",
+  "poster": "/video/cap08-l13.jpg?v=5ae.us",
+  "duration": 42.4
  }
 }
