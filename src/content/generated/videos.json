@@ -403,5 +403,20 @@
   "src": "/video/cap06-l10.mp4?v=ch8.n3",
   "poster": "/video/cap06-l10.jpg?v=ch8.n3",
   "duration": 38.6
+ },
+ "cap06-l11": {
+  "src": "/video/cap06-l11.mp4?v=c6.pfd",
+  "poster": "/video/cap06-l11.jpg?v=c6.pfd",
+  "duration": 44.2
+ },
+ "cap07-l01": {
+  "src": "/video/cap07-l01.mp4?v=9wv.vx",
+  "poster": "/video/cap07-l01.jpg?v=9wv.vx",
+  "duration": 40.2
+ },
+ "cap06-l12": {
+  "src": "/video/cap06-l12.mp4?v=icw.rc",
+  "poster": "/video/cap06-l12.jpg?v=icw.rc",
+  "duration": 40.2
  }
 }
