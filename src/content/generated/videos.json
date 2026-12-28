@@ -348,5 +348,10 @@
   "src": "/video/cap01-l11.mp4?v=0j.voc",
   "poster": "/video/cap01-l11.jpg?v=0j.voc",
   "duration": 39.2
+ },
+ "cap01-l12": {
+  "src": "/video/cap01-l12.mp4?v=jx1.f6",
+  "poster": "/video/cap01-l12.jpg?v=jx1.f6",
+  "duration": 37.9
  }
 }
