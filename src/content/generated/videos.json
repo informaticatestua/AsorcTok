@@ -638,5 +638,15 @@
   "src": "/video/cap10-l07.mp4?v=32.prp",
   "poster": "/video/cap10-l07.jpg?v=32.prp",
   "duration": 41.4
+ },
+ "cap10-l08": {
+  "src": "/video/cap10-l08.mp4?v=ut.p2p",
+  "poster": "/video/cap10-l08.jpg?v=ut.p2p",
+  "duration": 42.7
+ },
+ "cap10-l10": {
+  "src": "/video/cap10-l10.mp4?v=hfb.s5",
+  "poster": "/video/cap10-l10.jpg?v=hfb.s5",
+  "duration": 48
  }
 }
