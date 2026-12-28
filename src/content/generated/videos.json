@@ -368,5 +368,20 @@
   "src": "/video/cap06-l03.mp4?v=l8.g2e",
   "poster": "/video/cap06-l03.jpg?v=l8.g2e",
   "duration": 43.2
+ },
+ "cap06-l02": {
+  "src": "/video/cap06-l02.mp4?v=6lo.g4",
+  "poster": "/video/cap06-l02.jpg?v=6lo.g4",
+  "duration": 39.8
+ },
+ "cap06-l05": {
+  "src": "/video/cap06-l05.mp4?v=pq.u9e",
+  "poster": "/video/cap06-l05.jpg?v=pq.u9e",
+  "duration": 41.6
+ },
+ "cap06-l07": {
+  "src": "/video/cap06-l07.mp4?v=ez.kvh",
+  "poster": "/video/cap06-l07.jpg?v=ez.kvh",
+  "duration": 41.6
  }
 }
