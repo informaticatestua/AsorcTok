@@ -62,6 +62,8 @@ interface ProgressData {
   settings: Settings
   /** Claves pendientes de subir a Supabase. */
   dirty: Record<DirtyKind, string[]>
+  /** Cuenta a la que pertenece el progreso guardado en este navegador (null = de nadie todavía). */
+  owner: string | null
 }
 
 interface ProgressActions {
@@ -77,6 +79,13 @@ interface ProgressActions {
   mergeRemote: (remote: Pick<ProgressData, 'lessons' | 'questions' | 'attempts' | 'days'>) => void
   clearDirty: (sent: Record<DirtyKind, string[]>) => void
   reset: () => void
+  /**
+   * Deja el navegador listo para esta cuenta: si lo guardado era de otra, se vacía antes
+   * (el progreso de cada persona vive en su cuenta, no se mezcla al compartir ordenador).
+   */
+  claim: (userId: string) => void
+  /** Al cerrar sesión: no queda progreso de nadie en el navegador. Los ajustes se conservan. */
+  release: () => void
 }
 
 export type ProgressStore = ProgressData & ProgressActions
@@ -92,6 +101,7 @@ const initial: ProgressData = {
   cursor: {},
   settings: { sound: true, captions: true, autoAdvance: true, dailyGoal: 6 },
   dirty: emptyDirty(),
+  owner: null,
 }
 
 const mark = (dirty: Record<DirtyKind, string[]>, kind: DirtyKind, key: string) =>
@@ -210,7 +220,10 @@ export const useProgress = create<ProgressStore>()(
           },
         })),
 
-      reset: () => set({ ...initial, dirty: emptyDirty() }),
+      reset: () => set((s) => ({ ...initial, dirty: emptyDirty(), owner: s.owner })),
+      claim: (userId) =>
+        set((s) => (s.owner && s.owner !== userId ? { ...initial, dirty: emptyDirty(), settings: s.settings, owner: userId } : { owner: userId })),
+      release: () => set((s) => ({ ...initial, dirty: emptyDirty(), settings: s.settings })),
     }),
     { name: 'asorctok-progress', version: 1 },
   ),

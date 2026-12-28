@@ -1,5 +1,7 @@
 import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { CircleUserRound, LayoutList, Play, Repeat } from 'lucide-react'
+import { LoginPage } from '@/features/auth/LoginPage'
+import { PrivacyPage, TermsPage } from '@/features/auth/PrivacyPage'
 import { FeedPage, homeUnitId } from '@/features/feed/FeedPage'
 import { ProfilePage } from '@/features/profile/ProfilePage'
 import { MockPage, UnitTestPage } from '@/features/quiz/TestPage'
@@ -9,8 +11,10 @@ import { WatchPage } from '@/features/review/WatchPage'
 import { TopicsPage } from '@/features/topics/TopicsPage'
 import { UnitPage } from '@/features/topics/UnitPage'
 import { openDueIds } from '@/content/catalog'
+import { hasBackend } from '@/lib/supabase'
 import { streakOf, useProgress } from '@/state/progress'
-import { Status } from '@/ui/Status'
+import { useSession } from '@/state/session'
+import { Loading, Status } from '@/ui/Status'
 
 const TABS = [
   { to: '/', label: 'Aprender', icon: Play, match: ['/aprender', '/ver'] },
@@ -22,6 +26,28 @@ const TABS = [
 export function App() {
   return (
     <BrowserRouter>
+      <Routes>
+        {/* La privacidad y las condiciones se pueden leer sin entrar; todo lo demás pide sesión. */}
+        <Route path="/privacidad" element={<PrivacyPage />} />
+        <Route path="/condiciones" element={<TermsPage />} />
+        <Route path="*" element={<Gate />} />
+      </Routes>
+    </BrowserRouter>
+  )
+}
+
+/** El acceso es obligatorio y solo con Google. Sin Supabase configurado (desarrollo en local) se entra sin cuenta. */
+function Gate() {
+  const user = useSession((s) => s.user)
+  const loading = useSession((s) => s.loading)
+  if (hasBackend && loading) return <div className="h-dvh"><Loading /></div>
+  if (hasBackend && !user) return <LoginPage />
+  return <Shell />
+}
+
+function Shell() {
+  return (
+    <>
       <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-amber focus:px-4 focus:py-2 focus:font-semibold focus:text-ink">
         Saltar al contenido
       </a>
@@ -43,7 +69,7 @@ export function App() {
           </Routes>
         </main>
       </div>
-    </BrowserRouter>
+    </>
   )
 }
 

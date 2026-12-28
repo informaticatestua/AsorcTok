@@ -2,7 +2,8 @@
 import { create } from 'zustand'
 import type { User } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
-import { pullAndMerge, startAutoPush } from './sync'
+import { useProgress } from './progress'
+import { pullAndMerge, push, startAutoPush } from './sync'
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error'
 
@@ -27,11 +28,14 @@ export const useSession = create<SessionStore>()((set) => ({
     if (!supabase) return
     await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/perfil` },
+      options: { redirectTo: `${window.location.origin}/` },
     })
   },
   signOut: async () => {
+    // Primero se sube lo que quede pendiente; después el navegador se queda sin progreso de nadie.
+    await push().catch(() => undefined)
     await supabase?.auth.signOut()
+    useProgress.getState().release()
     set({ user: null, sync: 'idle' })
   },
   setSync: (sync) => set({ sync }),
@@ -53,7 +57,11 @@ export function initSession() {
     const user = session?.user ?? null
     useSession.setState({ user, loading: false })
     // Fuera del callback de auth: Supabase no permite llamar a su API desde dentro.
-    if (user && user.id !== prev?.id) setTimeout(() => void pullAndMerge(user.id), 0)
+    if (user && user.id !== prev?.id) {
+      // Lo guardado en este navegador pasa a ser de esta cuenta (o se vacía, si era de otra).
+      useProgress.getState().claim(user.id)
+      setTimeout(() => void pullAndMerge(user.id), 0)
+    }
   })
 }
 

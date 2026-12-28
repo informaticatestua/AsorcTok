@@ -390,3 +390,135 @@
     scroll-behavior: auto;
   }
 }
+
+/* ───────────────────────── Portada (pantalla de entrada) ───────────────────────── */
+
+/* Luz de fondo: cobalto detrás del móvil y un resplandor ámbar que asoma por abajo. */
+.cover {
+  background-image:
+    radial-gradient(60rem 42rem at 78% 18%, color-mix(in oklab, var(--color-cobalt) 42%, transparent), transparent 62%),
+    radial-gradient(38rem 30rem at 8% 96%, color-mix(in oklab, var(--color-amber) 16%, transparent), transparent 65%),
+    radial-gradient(30rem 24rem at 50% 50%, color-mix(in oklab, var(--color-cobalt) 14%, transparent), transparent 70%);
+}
+
+.cover-accent {
+  color: var(--color-amber);
+  text-shadow: 0 0 2.2rem color-mix(in oklab, var(--color-amber) 55%, transparent);
+}
+
+.cover-stage {
+  position: relative;
+  flex: none;
+  width: min(58vw, 15.5rem, calc(46dvh * 9 / 16));
+  aspect-ratio: 9 / 16;
+  margin-block: 0.75rem 0.5rem;
+}
+@media (min-width: 1024px) {
+  .cover-stage {
+    /* Que quepa entero también en pantallas bajas: el alto manda. */
+    width: min(26vw, 21rem, calc((100dvh - 11rem) * 9 / 16));
+    margin-inline: 4.5rem 5.5rem;
+  }
+}
+
+/* El aura: un halo que gira muy despacio y respira detrás del móvil. */
+.cover-aura {
+  position: absolute;
+  inset: -34% -62%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, var(--color-cobalt), #7fe3ff, var(--color-amber), #ff7272, var(--color-cobalt));
+  filter: blur(64px);
+  opacity: 0.5;
+  animation: cover-aura 16s linear infinite;
+}
+@keyframes cover-aura {
+  0% { transform: rotate(0deg) scale(0.94); opacity: 0.42; }
+  50% { transform: rotate(180deg) scale(1.04); opacity: 0.6; }
+  100% { transform: rotate(360deg) scale(0.94); opacity: 0.42; }
+}
+
+.cover-phone {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 1.9rem;
+  border: 5px solid #0b1030;
+  outline: 1px solid color-mix(in oklab, var(--color-paper) 28%, transparent);
+  background: var(--color-cobalt);
+  box-shadow:
+    0 2.5rem 5rem -1rem rgb(0 0 0 / 0.65),
+    0 0 4.5rem color-mix(in oklab, var(--color-cobalt) 55%, transparent);
+  animation: cover-float 7s ease-in-out infinite;
+}
+
+.cover-card {
+  position: absolute;
+  top: 9%;
+  width: 78%;
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  border-radius: 1.5rem;
+  border: 4px solid #0b1030;
+  opacity: 0.72;
+  box-shadow: 0 1.5rem 3rem -0.5rem rgb(0 0 0 / 0.6);
+}
+.cover-card-left { left: -46%; transform: rotate(-11deg); animation: cover-float 9s ease-in-out -2s infinite; }
+.cover-card-right { right: -46%; transform: rotate(10deg); animation: cover-float 8s ease-in-out -5s infinite; }
+
+.cover-chip {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--color-paper) 22%, transparent);
+  background: color-mix(in oklab, #0b1030 78%, transparent);
+  padding: 0.45rem 0.85rem 0.45rem 0.55rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.45);
+}
+.cover-chip-a { left: -30%; top: 58%; animation: cover-float 6s ease-in-out -1s infinite; }
+.cover-chip-b { right: -38%; top: 22%; padding-left: 0.8rem; animation: cover-float 7.5s ease-in-out -3s infinite; }
+.cover-chip-c { right: -26%; bottom: 9%; padding-left: 0.8rem; animation: cover-float 6.5s ease-in-out -4s infinite; }
+
+@keyframes cover-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -0.55rem; }
+}
+
+.cover-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  align-self: flex-start;
+  min-height: 3.4rem;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0 1.9rem;
+  font-size: 1.06rem;
+  font-weight: 600;
+  color: #0b1030;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.5),
+    0 0.9rem 2.6rem color-mix(in oklab, var(--color-cobalt) 70%, transparent);
+  transition: transform 0.18s var(--ease-out), box-shadow 0.18s var(--ease-out);
+}
+.cover-cta:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 0 0 1px #fff,
+    0 1.2rem 3.2rem color-mix(in oklab, var(--color-cobalt) 90%, transparent);
+}
+.cover-cta:active:not(:disabled) { transform: translateY(0); }
+.cover-cta:disabled { opacity: 0.6; cursor: not-allowed; }
+@media (max-width: 480px) {
+  .cover-cta { align-self: stretch; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover-aura, .cover-phone, .cover-card, .cover-chip { animation: none; }
+}

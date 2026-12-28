@@ -1,4 +1,5 @@
 /** Perfil: cuenta, cómo vas y preferencias. */
+import { Link } from 'react-router-dom'
 import { useMemo } from 'react'
 import { catalog, EXAM_DATE } from '@/content/catalog'
 import { hasBackend } from '@/lib/supabase'
@@ -44,6 +45,7 @@ export function ProfilePage() {
                 {sync === 'syncing' ? 'Guardando tu progreso…' : sync === 'error' ? 'No se ha podido guardar en la nube. Tu progreso sigue en este dispositivo y se reintentará solo.' : 'Tu progreso está guardado en tu cuenta y te sigue a cualquier dispositivo.'}
               </p>
               <button type="button" className="btn btn-ghost mt-4" onClick={() => void signOut()}>Cerrar sesión</button>
+              <p className="mt-3 text-sm text-dim"><Link to="/privacidad" className="underline underline-offset-4">Qué datos se guardan</Link> · <Link to="/condiciones" className="underline underline-offset-4">Condiciones de uso</Link></p>
             </>
           ) : hasBackend && googleReady !== false ? (
             <>
