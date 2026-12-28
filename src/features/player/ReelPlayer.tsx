@@ -10,6 +10,12 @@ import type { PlayerProps } from './LessonPlayer'
 /** Una frase de los subtítulos: [inicio, fin, texto], en segundos del vídeo. */
 type Cue = [number, number, string]
 
+/** Velocidades que se van alternando con el botón: x1 → x1.5 → x2 → x1. */
+const SPEEDS = [1, 1.5, 2] as const
+type Speed = (typeof SPEEDS)[number]
+const asSpeed = (value: unknown): Speed => SPEEDS.find((s) => s === value) ?? 1
+const nextSpeed = (s: Speed): Speed => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length]
+
 // Los subtítulos viajan en su propio fichero: se descargan al abrir el primer vídeo, no con la app.
 let cuesPromise: Promise<Record<string, Cue[]>> | null = null
 const loadCues = () => (cuesPromise ??= import('@/content/generated/subtitles.json').then((m) => m.default as unknown as Record<string, Cue[]>))
@@ -23,7 +29,7 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
   const [soundBlocked, setSoundBlocked] = useState(false)
   const sound = useProgress((s) => s.settings.sound)
   const captions = useProgress((s) => s.settings.captions)
-  const speed = useProgress((s) => (s.settings.speed === 2 ? 2 : 1))
+  const speed = useProgress((s) => asSpeed(s.settings.speed))
   const [cues, setCues] = useState<Cue[]>([])
   /** Frase que se está diciendo ahora (-1: ninguna). */
   const [cueIndex, setCueIndex] = useState(-1)
@@ -56,7 +62,7 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
   useEffect(syncCue, [cues])
 
   const start = async (v: HTMLVideoElement) => {
-    v.playbackRate = useProgress.getState().settings.speed === 2 ? 2 : 1
+    v.playbackRate = asSpeed(useProgress.getState().settings.speed)
     try {
       await v.play()
     } catch {
@@ -137,7 +143,7 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
       else if (key === 'r') restart()
       else if (key === 'm') setSetting('sound', !sound)
       else if (key === 'c') setSetting('captions', !captions)
-      else if (key === 'x') setSetting('speed', speed === 1 ? 2 : 1)
+      else if (key === 'x') setSetting('speed', nextSpeed(speed))
       else if (key === 'g') toggleSaved(lesson.id)
     }
     window.addEventListener('keydown', onKey)
@@ -204,8 +210,8 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
         <Rail label="Ver otra vez" onClick={restart}>
           <RotateCcw className="size-6" aria-hidden />
         </Rail>
-        <Rail label={speed === 2 ? 'Velocidad x2: volver a x1' : 'Velocidad x1: poner x2'} onClick={() => setSetting('speed', speed === 1 ? 2 : 1)} pressed={speed === 2}>
-          <span className={`rounded-md px-1.5 py-1 text-[16px] font-extrabold leading-none tabular-nums ${speed === 2 ? 'bg-amber text-ink drop-shadow-none' : ''}`}>x{speed}</span>
+        <Rail label={`Velocidad x${speed}: cambiar a x${nextSpeed(speed)}`} onClick={() => setSetting('speed', nextSpeed(speed))} pressed={speed !== 1}>
+          <span className={`rounded-md px-1.5 py-1 text-[16px] font-extrabold leading-none tabular-nums ${speed !== 1 ? 'bg-amber text-ink drop-shadow-none' : ''}`}>x{speed}</span>
         </Rail>
         <Rail label={captions ? 'Ocultar subtítulos' : 'Mostrar subtítulos'} onClick={() => setSetting('captions', !captions)} pressed={captions}>
           <CaptionsIcon className={`size-6 ${captions ? '' : 'opacity-50'}`} aria-hidden />
