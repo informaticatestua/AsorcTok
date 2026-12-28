@@ -228,5 +228,15 @@
   "src": "/video/cap05-l11.mp4?v=lqb.jn",
   "poster": "/video/cap05-l11.jpg?v=lqb.jn",
   "duration": 40.7
+ },
+ "cap05-l10": {
+  "src": "/video/cap05-l10.mp4?v=rm.hfr",
+  "poster": "/video/cap05-l10.jpg?v=rm.hfr",
+  "duration": 43.6
+ },
+ "cap05-l12": {
+  "src": "/video/cap05-l12.mp4?v=3a.o1p",
+  "poster": "/video/cap05-l12.jpg?v=3a.o1p",
+  "duration": 37.9
  }
 }
