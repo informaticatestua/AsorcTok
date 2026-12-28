@@ -2198,6 +2198,2093 @@
       "src": "libro",
       "level": 2,
       "lesson": "cap02-l12"
+    },
+    {
+      "id": "cap02-t33",
+      "q": "Escribes un script de copias y su primera línea es `#!/bin/bash`. Lo lanzas directamente con `./copias.sh`. ¿Qué papel juega esa primera línea?",
+      "options": [
+        "Concede permiso de ejecución al fichero",
+        "Dice qué programa interpreta el script",
+        "Carga las variables del entorno del usuario",
+        "Lo registra para que `cron` pueda lanzarlo"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Al ejecutar un fichero de texto directamente, el sistema lee sus dos primeros caracteres `#!` (el llamado shebang) y usa el programa que va detrás, aquí `/bin/bash`, para interpretar el resto.",
+      "whyNot": {
+        "0": "El permiso de ejecución se da desde fuera con `chmod +x`; ninguna línea del script puede dárselo.",
+        "2": "Las variables del usuario se cargan con perfiles como `~/.bash_profile`; el shebang solo elige el intérprete.",
+        "3": "`cron` lanza lo que pongas en el `crontab`, tenga o no esa primera línea; no hace falta registrar nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t34",
+      "q": "Terminas de compilar un programa desde su código fuente: `./configure` y `make` acabaron sin errores, pero al escribir su nombre en la terminal el sistema no lo encuentra. ¿Qué paso te falta?",
+      "options": [
+        "`make clean`",
+        "`make check`",
+        "`make install`",
+        "`make all`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`make` solo compila dentro de la carpeta del código. `make install` es el paso que copia ejecutables, librerías y manuales a sus directorios definitivos, como `/usr/local/bin`.",
+      "whyNot": {
+        "0": "`make clean` borra lo generado al compilar; deja la carpeta como antes de compilar, sin instalar nada.",
+        "1": "`make check` ejecuta las pruebas del programa, si el proyecto las incluye; no lo instala.",
+        "3": "`make all` es normalmente lo mismo que `make` a secas: compila, pero no copia nada al sistema."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap02-l10"
+    },
+    {
+      "id": "cap02-t35",
+      "q": "En Rocky Linux ya tienes `cronie` instalado, pero `crond` está parado. Quieres que arranque ahora mismo y también en cada reinicio del servidor. ¿Qué ejecutas?",
+      "options": [
+        "`systemctl start crond`",
+        "`systemctl enable crond`",
+        "`systemctl daemon-reload`",
+        "`systemctl enable --now crond`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`systemctl enable` deja el servicio activado para los próximos arranques y la opción `--now` lo arranca también en este momento. Así cubres las dos cosas con una sola orden.",
+      "whyNot": {
+        "0": "`start` lo arranca ahora, pero tras reiniciar el servidor `crond` volvería a estar parado.",
+        "1": "`enable` solo lo programa para el próximo arranque; ahora seguiría parado hasta que lo inicies a mano.",
+        "2": "`daemon-reload` hace que systemd relea sus ficheros de unidad; no arranca ni habilita ningún servicio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t36",
+      "q": "En `crontab -e` quieres programar un script para los sábados a las 01:00 y dejas con comodín el día del mes y el mes. ¿Qué valores escribes en los otros tres campos, en su orden?",
+      "options": [
+        "Minuto `1`, hora `0`, día de la semana `6`",
+        "Minuto `0`, hora `1`, día de la semana `6`",
+        "Minuto `0`, hora `1`, día de la semana `7`",
+        "Minuto `0`, hora `1`, día de la semana `5`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Los campos de `cron` van en este orden: minuto, hora, día del mes, mes y día de la semana. La hora 01:00 es minuto `0` y hora `1`, y el sábado es el `6` (el domingo es `0` o `7`).",
+      "whyNot": {
+        "0": "Eso sería las 00:01: el primer campo es el minuto y el segundo la hora, no al revés.",
+        "2": "El `7` es domingo, igual que el `0`; la tarea se ejecutaría el día siguiente al pedido.",
+        "3": "El `5` es viernes; el sábado se representa con el `6`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t37",
+      "q": "Tienes `copia.tgz`, una copia comprimida con gzip, y quieres ver qué ficheros contiene sin extraer nada. ¿Qué ejecutas?",
+      "options": [
+        "`tar -zxvf copia.tgz`",
+        "`tar -zcvf copia.tgz`",
+        "`tar -ztvf copia.tgz`",
+        "`tar -zdvf copia.tgz`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La letra `t` de `tar` lista el contenido de un archivo sin tocar el disco. Con `z` se descomprime gzip al vuelo, `v` da el detalle y `f` indica el archivo que se lee.",
+      "whyNot": {
+        "0": "`x` extrae los ficheros al directorio actual, es decir, hace justo lo que querías evitar.",
+        "1": "`c` crea un archivo nuevo y aquí intentaría sobrescribir `copia.tgz` en vez de leerlo.",
+        "3": "`d` compara el archivo con lo que hay en disco y solo informa de diferencias; no muestra el listado."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap02-l07"
+    },
+    {
+      "id": "cap02-t38",
+      "q": "Has restaurado una copia en un directorio de pruebas y quieres confirmar que su contenido es idéntico al del directorio original, subcarpetas incluidas. ¿Qué comando usas?",
+      "options": [
+        "`cmp -r original restaurado`",
+        "`ls -lR original restaurado`",
+        "`diff -r original restaurado`",
+        "`du -sh original restaurado`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`diff -r` recorre los dos directorios y compara el contenido de cada fichero. Si no imprime nada (y termina con código 0), los dos árboles son idénticos.",
+      "whyNot": {
+        "0": "`cmp` compara dos ficheros byte a byte y no tiene opción `-r`; no sirve para recorrer directorios.",
+        "1": "`ls -lR` solo muestra nombres, tamaños y fechas; dos ficheros pueden coincidir en eso y tener contenido distinto.",
+        "3": "`du -sh` suma el espacio ocupado; dos árboles distintos pueden pesar lo mismo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t39",
+      "q": "En FreeBSD quieres comprobar que el demonio de tareas programadas está funcionando. ¿Qué orden usas?",
+      "options": [
+        "`systemctl status crond`",
+        "`service crond status`",
+        "`rcctl check cron`",
+        "`service cron status`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En FreeBSD el demonio se llama `cron` (no `crond`) y los servicios se gestionan con la orden `service`, así que `service cron status` te dice si está en marcha.",
+      "whyNot": {
+        "0": "`systemctl` es de systemd, que FreeBSD no usa; además `crond` es el nombre en Rocky Linux.",
+        "1": "La orden `service` es correcta, pero en FreeBSD el servicio se llama `cron`, no `crond`.",
+        "2": "`rcctl` es la herramienta de servicios de OpenBSD; FreeBSD usa `service`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t40",
+      "q": "Acabas de instalar FreeBSD y `rsync` no está disponible. Quieres instalarlo como paquete binario ya compilado. ¿Qué ejecutas?",
+      "options": [
+        "`dnf install rsync`",
+        "`pkg install rsync`",
+        "`apt install rsync`",
+        "`freebsd-update install rsync`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pkg` es el gestor de paquetes binarios de FreeBSD. `rsync` no viene en el sistema base, así que se instala con `pkg install rsync`.",
+      "whyNot": {
+        "0": "`dnf` es el gestor de Rocky Linux y de la familia Red Hat, no de FreeBSD.",
+        "2": "`apt` es el gestor de Debian y Ubuntu; FreeBSD no lo trae.",
+        "3": "`freebsd-update` actualiza el sistema base y no admite nombres de paquetes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t41",
+      "q": "Ves esta orden en un script: `rsync -av -e 'ssh -i ~/.ssh/id_copias' datos/ usuario@servidor:/copias/`. ¿Para qué sirve la opción `-e`?",
+      "options": [
+        "Para indicar el transporte: SSH con esa clave",
+        "Para excluir ficheros de la copia",
+        "Para comprimir los datos durante el envío",
+        "Para conectar con el demonio `rsync://`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-e` le dice a `rsync` qué programa de shell remota usar para llegar al otro equipo. Aquí es `ssh` con una clave concreta, así que los datos viajan cifrados.",
+      "whyNot": {
+        "1": "Excluir ficheros se hace con `--exclude`; `-e` no filtra nada.",
+        "2": "La compresión durante la transferencia se activa con `-z`.",
+        "3": "Una dirección `rsync://` usa el demonio propio de rsync, sin cifrar; aquí el destino es de tipo `usuario@servidor:` y va por SSH."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t42",
+      "q": "En Windows Server tienes un `copia.zip` y quieres listar su contenido desde PowerShell sin extraerlo y sin instalar nada. ¿Qué usas?",
+      "options": [
+        "`unzip -l copia.zip`",
+        "`Expand-Archive -List copia.zip`",
+        "`Get-ArchiveContent copia.zip`",
+        "`tar.exe -tf copia.zip`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Las versiones recientes de Windows Server incluyen `tar.exe`, que además de `.tar` sabe leer `.zip`. Con `-t` lista el contenido y con `-f` indicas el fichero.",
+      "whyNot": {
+        "0": "`unzip` es una herramienta de Linux y Windows no la trae de serie.",
+        "1": "`Expand-Archive` solo extrae un `.zip`; no tiene ningún modo para listarlo.",
+        "2": "`Get-ArchiveContent` no existe como cmdlet de PowerShell."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t43",
+      "q": "En PowerShell has creado con `New-ScheduledTaskAction` qué hay que ejecutar y con `New-ScheduledTaskTrigger` cuándo. Aún no aparece nada en el Programador de tareas. ¿Qué cmdlet da de alta la tarea?",
+      "options": [
+        "`Start-ScheduledTask`",
+        "`Set-ScheduledTask`",
+        "`Register-ScheduledTask`",
+        "`New-ScheduledTaskSettingsSet`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Register-ScheduledTask` recibe la acción y el desencadenador ya definidos y crea la tarea en el Programador de tareas, que a partir de entonces la lanzará cuando toque.",
+      "whyNot": {
+        "0": "`Start-ScheduledTask` lanza ya una tarea que ya está registrada; aquí todavía no existe ninguna.",
+        "1": "`Set-ScheduledTask` modifica una tarea ya existente; no la crea.",
+        "3": "`New-ScheduledTaskSettingsSet` solo define opciones (reintentos, baterías...), no registra nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t44",
+      "q": "Lanzas `robocopy` cada noche desde una tarea programada y quieres que el registro de todas las noches se acumule en un mismo fichero. ¿Qué opción de registro usas?",
+      "options": [
+        "`/LOG:` con el nombre del fichero",
+        "`/TEE` junto al nombre del fichero",
+        "`/E` junto al nombre del fichero",
+        "`/LOG+:` con el nombre del fichero"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/LOG+:` escribe la salida de `robocopy` al final del fichero indicado, conservando lo que ya hubiera. Así cada noche añade su bloque en lugar de borrar el anterior.",
+      "whyNot": {
+        "0": "`/LOG:` crea el fichero de nuevo en cada ejecución y pierde el registro anterior.",
+        "1": "`/TEE` muestra la salida también en la consola; no decide si se conserva el registro anterior.",
+        "2": "`/E` copia además los subdirectorios, incluso vacíos; no tiene nada que ver con el registro."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t45",
+      "q": "Quieres volcar a un fichero XML la definición de una tarea programada de Windows Server para importarla en otro servidor. ¿Qué cmdlet te da ese XML?",
+      "options": [
+        "`Get-ScheduledTaskInfo`",
+        "`Export-ScheduledTask`",
+        "`Backup-ScheduledTask`",
+        "`schtasks /Query /FO CSV`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Export-ScheduledTask` devuelve la definición completa de la tarea en XML (acciones, desencadenadores y cuenta). Ese XML se puede guardar y luego registrar en otro equipo.",
+      "whyNot": {
+        "0": "`Get-ScheduledTaskInfo` solo da datos de ejecución, como la última vez que corrió y su resultado.",
+        "2": "`Backup-ScheduledTask` no existe como cmdlet de PowerShell.",
+        "3": "Con `/FO CSV`, `schtasks` saca el listado de tareas en formato CSV, no la definición en XML."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t46",
+      "q": "Prefieres no usar paquetes binarios en FreeBSD y quieres tener el editor `nano` compilado desde el árbol de Ports, sin dejar ficheros temporales de la compilación. ¿Cómo procedes?",
+      "options": [
+        "Entras en `/usr/src/editors/nano` y lanzas `./configure && make install`",
+        "Entras en `/usr/ports/editors/nano` y lanzas `make install clean`",
+        "Entras en `/usr/ports/nano` y lanzas `pkg install nano`",
+        "Entras en `/etc/ports/editors/nano` y lanzas `make install clean`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada port vive en `/usr/ports/<categoría>/<programa>`. Dentro, `make install clean` descarga el código, lo compila, lo instala y limpia lo temporal.",
+      "whyNot": {
+        "0": "`/usr/src` guarda el código del sistema base, no el árbol de Ports, y los ports no se instalan con `./configure`.",
+        "2": "Falta el nivel de categoría (`editors/`) en la ruta, y `pkg install` instala binarios, no compila Ports.",
+        "3": "`/etc` guarda configuración; el árbol de Ports está en `/usr/ports`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t47",
+      "q": "Una línea de `crontab` lanza `/root/backup.sh` y quieres guardar en `/var/log/copias.log`, sin borrar lo anterior, la salida normal y también los errores. ¿Cómo acabas la línea?",
+      "options": [
+        "`> /var/log/copias.log 2>&1`",
+        "`>> /var/log/copias.log`",
+        "`2>&1 >> /var/log/copias.log`",
+        "`>> /var/log/copias.log 2>&1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`>>` añade la salida normal al final del fichero y `2>&1` manda el canal de errores (el 2) al mismo sitio que el canal 1. Debe ir después de `>>` para que apunte ya al fichero.",
+      "whyNot": {
+        "0": "Con un solo `>` el fichero se sobrescribe en cada ejecución y se pierde el historial.",
+        "1": "Así solo se guarda la salida normal; los errores seguirían yendo a otro sitio (en `cron`, al correo).",
+        "2": "El orden importa: `2>&1` primero copia el destino anterior de la salida, que aún no es el fichero, y los errores no llegan al log."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t48",
+      "q": "El script `backup.ps1` declara un parámetro `$Modo`. Desde `cmd` quieres ejecutarlo a mano con el valor `Diferencial`. ¿Qué orden es correcta?",
+      "options": [
+        "`powershell.exe -File C:\\copias\\backup.ps1 /Modo:Diferencial`",
+        "`powershell.exe -Command .\\backup.ps1 /Diferencial`",
+        "`powershell.exe -NoProfile -File D:\\scripts\\backup.ps1 -Modo Diferencial`",
+        "`schtasks /Run /TN CopiaDiaria /Modo Diferencial`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con `-File` PowerShell ejecuta el script y enlaza los argumentos que siguen con sus parámetros, que se escriben como `-Nombre valor`, aquí `-Modo Diferencial`.",
+      "whyNot": {
+        "0": "Los parámetros de un script de PowerShell no usan la sintaxis `/Opción:valor`; esa es de otras herramientas.",
+        "1": "`/Diferencial` no se enlaza con `$Modo`: faltan el nombre `-Modo` y su valor.",
+        "3": "`schtasks /Run` solo lanza una tarea ya registrada por su nombre y no admite parámetros del script."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t49",
+      "q": "Quieres que una copia mensual se lance el día 15 de cada mes. En una línea de `crontab` con cinco campos de tiempo, ¿en qué posición escribes el `15`?",
+      "options": [
+        "En el segundo campo",
+        "En el tercer campo",
+        "En el cuarto campo",
+        "En el quinto campo"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Los cinco campos van en este orden: minuto, hora, día del mes, mes y día de la semana. El día del mes es, por tanto, el tercero.",
+      "whyNot": {
+        "0": "El segundo campo es la hora del día, de 0 a 23.",
+        "2": "El cuarto campo es el mes del año, de 1 a 12.",
+        "3": "El quinto campo es el día de la semana, no el día del mes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t50",
+      "q": "Un script ejecuta `tar cvzf copia.tgz datos/` y llena el log con los nombres de todos los ficheros. ¿Qué letra quitas para que no los muestre pero siga creando la copia comprimida?",
+      "options": [
+        "`f`",
+        "`z`",
+        "`v`",
+        "`c`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La `v` es de verbose: hace que `tar` enseñe cada fichero que procesa. Quitándola, `tar czf` sigue creando y comprimiendo igual, pero en silencio.",
+      "whyNot": {
+        "0": "Sin `f` `tar` no sabría cómo se llama el archivo de salida; esa letra es imprescindible.",
+        "1": "Sin `z` el archivo se crearía sin comprimir con gzip, así que cambiarías el resultado.",
+        "3": "Sin `c` no habría operación de crear y `tar` daría error."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap02-l07"
+    },
+    {
+      "id": "cap02-t51",
+      "q": "En Rocky Linux has programado una copia en el `crontab` y no se ha hecho. ¿Qué fichero miras para ver si `crond` llegó a lanzar la orden?",
+      "options": [
+        "`/var/log/secure`",
+        "`/var/log/dnf.log`",
+        "`/var/log/cron`",
+        "`/var/log/boot.log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/var/log/cron` es el registro del demonio: apunta cada tarea que lanza, con la hora y la orden. Allí ves si la tarea llegó a ejecutarse.",
+      "whyNot": {
+        "0": "`/var/log/secure` guarda eventos de autenticación, como inicios de sesión y uso de `sudo`.",
+        "1": "`/var/log/dnf.log` registra lo que hace el gestor de paquetes `dnf`.",
+        "3": "`/var/log/boot.log` recoge los mensajes del arranque del sistema."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t52",
+      "q": "Tu usuario ya tiene tareas en `cron` y necesitas añadir una más. ¿Qué comando abre tu tabla de tareas en el editor?",
+      "options": [
+        "`crontab -r`",
+        "`crontab -e`",
+        "`crontab -l`",
+        "`crontab -T`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`crontab -e` (de edit) abre en tu editor la tabla de tareas de tu usuario; al guardar y salir, `cron` la instala.",
+      "whyNot": {
+        "0": "`crontab -r` elimina la tabla entera de tu usuario, sin pedir confirmación.",
+        "2": "`crontab -l` solo muestra por pantalla la tabla; no permite modificarla.",
+        "3": "`crontab -T` comprueba la sintaxis de un fichero sin instalarlo (en Cronie); no abre el editor."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t53",
+      "q": "Quieres ver, sin cambiar nada, qué tareas de `cron` tiene programadas tu usuario. ¿Qué comando las muestra por pantalla?",
+      "options": [
+        "`crontab -e`",
+        "`cat /etc/crontab`",
+        "`crontab -r`",
+        "`crontab -l`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`crontab -l` (de list) imprime la tabla de tareas de tu usuario tal como está instalada, sin abrir ningún editor ni modificarla.",
+      "whyNot": {
+        "0": "`crontab -e` abre la tabla en el editor para cambiarla; con un despiste puedes modificarla.",
+        "1": "`/etc/crontab` es la tabla del sistema, con otra columna para el usuario; no es la de tu cuenta.",
+        "2": "`crontab -r` borra la tabla de tu usuario entera, sin pedir confirmación."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t54",
+      "q": "Las tareas de tu `crontab` escriben mensajes al terminar y quieres que `cron` los mande por correo a `admin@ejemplo.org`. ¿Qué variable defines al principio del crontab?",
+      "options": [
+        "`MAILTO`",
+        "`MAILADDR`",
+        "`MAILFROM`",
+        "`CRON_TZ`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`MAILTO` indica a qué dirección envía `cron` la salida de las tareas. Si la dejas vacía (`MAILTO=\"\"`), no se manda ningún correo.",
+      "whyNot": {
+        "1": "`MAILADDR` no es una variable de `cron`: es una directiva del fichero de configuración de `mdadm` para avisos de RAID.",
+        "2": "En Cronie `MAILFROM` fija el remitente del mensaje, no a quién llega.",
+        "3": "`CRON_TZ` define la zona horaria con la que se interpretan las horas del crontab."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t55",
+      "q": "Necesitas que una tarea de `cron` se ejecute únicamente durante diciembre. Contando desde el minuto como primer campo, ¿en cuál escribes el `12`?",
+      "options": [
+        "En el tercero",
+        "En el cuarto",
+        "En el segundo",
+        "En el quinto"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Los campos de `cron` son minuto, hora, día del mes, mes y día de la semana. El mes es el cuarto y admite valores de 1 a 12.",
+      "whyNot": {
+        "0": "El tercer campo es el día del mes, que solo llega hasta 31.",
+        "2": "El segundo campo es la hora, de 0 a 23; un `12` ahí significaría las doce del mediodía.",
+        "3": "El quinto campo es el día de la semana, de 0 a 7."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t56",
+      "q": "Un compañero ha escrito un `7` en el campo del día de la semana de una tarea de `cron`. ¿Cuándo se ejecutará?",
+      "options": [
+        "Los sábados",
+        "Ningún día, `7` no es un valor válido",
+        "Los lunes",
+        "Los domingos"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `cron` el domingo se puede escribir como `0` o como `7`. Los demás días van de `1` (lunes) a `6` (sábado).",
+      "whyNot": {
+        "0": "El sábado es el `6`; el `7` ya es el domingo.",
+        "1": "El `7` sí es válido en Cronie: es otra forma de escribir el domingo.",
+        "2": "El lunes es el `1`; la cuenta empieza en domingo (`0`) y el `7` cierra el ciclo en domingo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t57",
+      "q": "Quieres que `tar` guarde solo los ficheros modificados después de una fecha concreta, por ejemplo la de la última copia completa. ¿Qué opción de GNU `tar` usas?",
+      "options": [
+        "`-g`",
+        "`-W`",
+        "`-z`",
+        "`-N`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-N` (o `--newer`) recibe una fecha y selecciona solo los ficheros cuyo contenido o estado ha cambiado después de ella. Sirve para copias diferenciales.",
+      "whyNot": {
+        "0": "`-g` usa un fichero de instantánea `.snar` para llevar los incrementales; no recibe una fecha.",
+        "1": "`-W` verifica el archivo justo después de crearlo; no filtra ficheros.",
+        "2": "`-z` comprime con gzip; no elige qué ficheros entran."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t58",
+      "q": "Haces la copia completa los sábados y la diferencial el resto de días. El script necesita la fecha del último sábado como `AAAAMMDD`, sea cual sea el día en que corra. ¿Qué orden de GNU `date` la da?",
+      "options": [
+        "`date -d \"7 days ago\" +%Y%m%d`",
+        "`date -d \"last sat\" +%Y%m%d`",
+        "`date -d \"yesterday\" +%Y%m%d`",
+        "`date -d \"14 days ago\" +%Y%m%d`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "GNU `date -d` entiende fechas escritas en inglés. `last sat` devuelve el sábado más reciente ya pasado y `+%Y%m%d` lo da como año, mes y día pegados.",
+      "whyNot": {
+        "0": "Hace 7 días solo cae en sábado si hoy es sábado; de domingo a viernes sale otro día.",
+        "2": "Ayer solo es sábado si hoy es domingo; el resto de días da otra fecha.",
+        "3": "Hace 14 días vale para localizar la copia antigua que se borra, no el último sábado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t59",
+      "q": "En Windows Server ejecutas `Get-Service` para consultar el servicio que lanza las tareas programadas. ¿Con qué nombre interno lo buscas?",
+      "options": [
+        "`TaskScheduler`",
+        "`taskschd`",
+        "`schtasks`",
+        "`Schedule`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El servicio del Programador de tareas tiene el nombre interno `Schedule` (el que se ve en la consola de servicios es «Programador de tareas»). Con `Get-Service Schedule` ves su estado.",
+      "whyNot": {
+        "0": "Se parece al nombre en inglés de la herramienta, pero no es el nombre interno del servicio.",
+        "1": "`taskschd` aparece en `taskschd.msc`, la consola gráfica, no en el nombre del servicio.",
+        "2": "`schtasks` es la utilidad de línea de comandos para gestionar tareas, no un servicio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t60",
+      "q": "Una tarea de `cron` termina en `>/dev/null`. Si el programa escribe un mensaje de error por la salida de error, ¿qué pasa con ese mensaje?",
+      "options": [
+        "Se descarta junto a la salida normal",
+        "Se guarda en un fichero llamado `null`",
+        "Sigue saliendo: solo se descartó la estándar",
+        "Se redirige a la estándar y se descarta"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`>` sin número redirige solo la salida estándar (canal 1). Los errores van por el canal 2 y no se ven afectados; para descartarlos también habría que añadir `2>&1`.",
+      "whyNot": {
+        "0": "Eso solo ocurriría con `>/dev/null 2>&1`, que manda también los errores al mismo sitio.",
+        "1": "`/dev/null` es un dispositivo especial que descarta todo lo que recibe; no crea ningún fichero.",
+        "3": "Los errores no se desvían solos al canal 1; hace falta `2>&1` para eso."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t61",
+      "q": "Llevas a FreeBSD un script de copias de Linux que usaba `tar -N fecha` y `date -d`. ¿Qué equivalentes usas con `bsdtar` y con el `date` de BSD?",
+      "options": [
+        "`--newer-than fecha` y `date -r`",
+        "`-g fichero` y `date --date`",
+        "`--newer fecha` y `date -v`",
+        "`-u fecha` y `date -j`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`bsdtar` filtra por fecha con `--newer`, y el `date` de BSD calcula fechas relativas con `-v` (por ejemplo `date -v-14d`). Son los equivalentes de `-N` y `-d` de GNU.",
+      "whyNot": {
+        "0": "`--newer-than` espera un fichero de referencia, no una fecha, y `date -r` parte de una marca de tiempo o de un fichero.",
+        "1": "`-g` es de GNU `tar`, y `--date` es sintaxis de GNU `date`; BSD no las admite.",
+        "3": "`-u` de `tar` actualiza un archivo existente sin filtrar por fecha, y `date -j` solo evita cambiar el reloj."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t62",
+      "q": "Estás en un `cmd` de Windows Server, sin cmdlets de PowerShell, y necesitas crear y consultar tareas programadas. ¿Qué utilidad usas?",
+      "options": [
+        "`sc.exe`",
+        "`schtasks`",
+        "`wevtutil`",
+        "`robocopy`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`schtasks` es la utilidad clásica de línea de comandos del Programador de tareas: con ella creas, consultas, ejecutas y borras tareas.",
+      "whyNot": {
+        "0": "`sc.exe` administra servicios de Windows, no tareas programadas.",
+        "2": "`wevtutil` consulta y gestiona los registros de eventos.",
+        "3": "`robocopy` copia árboles de ficheros; no gestiona tareas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t63",
+      "q": "El lunes haces una copia completa; el martes y el miércoles, una incremental cada día. ¿Qué guarda la incremental del miércoles?",
+      "options": [
+        "Lo cambiado desde la completa del lunes",
+        "Todos los ficheros seleccionados",
+        "Lo cambiado desde la copia del martes",
+        "Los ficheros que llevan meses sin tocarse"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Una incremental toma como referencia la última copia hecha, sea del tipo que sea. La del miércoles guarda lo que cambió desde la incremental del martes.",
+      "whyNot": {
+        "0": "Eso es lo que guardaría una diferencial, que siempre mira a la última completa.",
+        "1": "Guardar todo lo seleccionado es lo propio de una copia completa.",
+        "3": "Apartar lo más antiguo es archivar, no copiar; la incremental guarda lo que ha cambiado."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t64",
+      "q": "El domingo haces una copia completa y de lunes a jueves, una diferencial cada día. ¿Qué guarda la diferencial del jueves?",
+      "options": [
+        "Lo cambiado desde la diferencial del miércoles",
+        "Lo cambiado desde la completa del domingo",
+        "Todos los ficheros seleccionados",
+        "Lo cambiado desde la última restauración"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Una diferencial siempre compara con la última copia completa. Por eso la del jueves incluye todo lo cambiado de lunes a jueves, y crece un poco cada día.",
+      "whyNot": {
+        "0": "Tomar como referencia la copia parcial anterior es lo que hace una incremental.",
+        "2": "Guardar todo, cambiado o no, es propio de la copia completa.",
+        "3": "Ningún tipo de copia usa la restauración como punto de referencia."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t65",
+      "q": "Tras una copia completa vas a copiar cada día durante una semana y lo que más te importa es ocupar el mínimo espacio en total. ¿Qué tipo de copia diaria eliges?",
+      "options": [
+        "Diferencial",
+        "Completa",
+        "Imagen del disco con `dd`",
+        "Incremental"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La incremental solo guarda lo cambiado desde la copia del día anterior, así que cada día ocupa poco. A cambio, restaurar es más lento porque necesitas encadenar todas.",
+      "whyNot": {
+        "0": "La diferencial repite cada día todo lo cambiado desde la completa, y va creciendo.",
+        "1": "La completa vuelve a guardar todos los ficheros a diario: es la que más ocupa.",
+        "2": "`dd` copia el disco bit a bit, con los datos cambiados y sin cambiar, e incluso el espacio vacío."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t66",
+      "q": "En Rocky Linux quieres programar tareas con `cron`, pero no existe el demonio `crond`. ¿Qué paquete instalas con `dnf`?",
+      "options": [
+        "`cron`",
+        "`cronie`",
+        "`crontabs`",
+        "`at`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`cronie` es la implementación de `cron` que usa la familia Red Hat: trae el demonio `crond` y el comando `crontab`.",
+      "whyNot": {
+        "0": "`cron` es el nombre del paquete en Debian y Ubuntu, no en Rocky Linux.",
+        "2": "`crontabs` aporta ficheros como `/etc/crontab`, pero no el demonio.",
+        "3": "`at` instala `atd`, que lanza tareas una sola vez, no periódicas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t67",
+      "q": "En una línea de `crontab` dejas el campo del mes con un asterisco (`*`). ¿Qué efecto tiene?",
+      "options": [
+        "Se ejecuta solo en enero",
+        "Se ejecuta una vez al año",
+        "Se ejecuta en todos los meses",
+        "La línea se ignora por estar incompleta"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El asterisco es un comodín que significa «cualquier valor posible» del campo. En el mes, la tarea se ejecuta en los doce meses del año.",
+      "whyNot": {
+        "0": "Para limitarlo a enero habría que escribir `1` en ese campo.",
+        "1": "Para una vez al año hay que fijar un mes concreto, además del día y la hora.",
+        "3": "La línea es válida: el asterisco es un valor normal en `cron`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t68",
+      "q": "Una tarea de `cron` debe ejecutarse únicamente esos dos días de la semana: lunes y jueves. ¿Qué valor pones en el campo semanal del `crontab`?",
+      "options": [
+        "`1-4`",
+        "`2,5`",
+        "`*/4`",
+        "`1,4`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La coma separa valores sueltos y el lunes es el `1` y el jueves el `4`, así que `1,4` es justo lunes y jueves.",
+      "whyNot": {
+        "0": "El guion indica un intervalo: `1-4` es de lunes a jueves, los cuatro días.",
+        "1": "`2,5` son martes y viernes; el lunes es el `1`, no el `2`.",
+        "2": "`*/4` indica un paso de cuatro en cuatro: domingo y jueves (0 y 4)."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t69",
+      "q": "Lanzas `/root/backup.sh -d`. Dentro del script, ¿qué variable contiene el valor `-d` para decidir qué tipo de copia hacer?",
+      "options": [
+        "`$0`",
+        "`$#`",
+        "`$1`",
+        "`$?`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`$1` es el primer argumento que recibe el script (`$2` sería el segundo, y así). Con `-d` en `$1`, el script puede elegir entre copia diferencial o completa.",
+      "whyNot": {
+        "0": "`$0` contiene el nombre con el que se ha llamado al script, no sus argumentos.",
+        "1": "`$#` cuenta cuántos argumentos se han pasado; aquí valdría 1.",
+        "3": "`$?` guarda el código de salida de la última orden ejecutada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t70",
+      "q": "Quieres que el nombre de una copia lleve la fecha de hoy, por ejemplo `20270305` para el 5 de marzo de 2027. ¿Qué orden de `date` en Linux da ese formato?",
+      "options": [
+        "`date +%Y-%m-%d`",
+        "`date +%Y%m%d`",
+        "`date +%d%m%Y`",
+        "`date +%Y%b%d`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En `date`, `%Y` es el año con cuatro cifras, `%m` el mes y `%d` el día. Juntos, `date +%Y%m%d` produce `20270305`.",
+      "whyNot": {
+        "0": "Con guiones saldría `2027-03-05`; el formato pedido va todo pegado.",
+        "2": "Pone el día delante: sale `05032027`.",
+        "3": "`%b` da el mes abreviado en letras (`mar`), no en número; el mes numérico es `%m`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t71",
+      "q": "Un script en Rocky Linux debe borrar la copia de hace dos semanas y necesita calcular esa fecha como `AAAAMMDD`. ¿Qué orden usa?",
+      "options": [
+        "`date --date=\"14 days ago\" +%Y%m%d`",
+        "`date -v-14d +%Y%m%d`",
+        "`date --date=\"14 days\" +%Y%m%d`",
+        "`date --set=\"14 days ago\" +%Y%m%d`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "GNU `date`, el de Linux, acepta con `--date` (o `-d`) fechas relativas en inglés. `14 days ago` es dos semanas atrás.",
+      "whyNot": {
+        "1": "`-v` es la opción del `date` de FreeBSD; el GNU `date` de Rocky Linux no la admite.",
+        "2": "Sin `ago` calcula la fecha dentro de 14 días, no hace 14.",
+        "3": "`--set` intenta cambiar la hora del sistema, no calcular una fecha."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t72",
+      "q": "En `tar cvzf copia.tgz /datos`, el nombre `copia.tgz` va pegado a las letras porque una de ellas lo pide. ¿Cuál es y qué le dice a `tar`?",
+      "options": [
+        "`c`: crea el archivo y fija su nombre",
+        "`z`: comprime y nombra el resultado",
+        "`v`: muestra por pantalla el nombre del archivo",
+        "`f`: lo que sigue es el nombre del archivo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La `f` (de file) avisa a `tar` de que el siguiente argumento es el nombre del archivo que se crea o se lee. Por eso debe ir justo antes de `copia.tgz`.",
+      "whyNot": {
+        "0": "La `c` solo indica la operación, crear; no recibe ningún nombre.",
+        "1": "La `z` activa la compresión con gzip; el nombre lo da la `f`.",
+        "2": "La `v` hace que `tar` enseñe los ficheros que procesa, pero no pide ningún argumento."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap02-l07"
+    },
+    {
+      "id": "cap02-t73",
+      "q": "Dos servidores Rocky Linux tienen `/var` ocupado en el mismo porcentaje y conoces el espacio libre de cada uno. ¿Qué dato te dice cuál habrá que ampliar antes?",
+      "options": [
+        "El caudal máximo de lectura del disco",
+        "Cuántos GB nuevos se escriben al día",
+        "Cuántos procesos tienen ficheros abiertos",
+        "La latencia media de escritura"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Si divides el espacio libre entre lo que crece cada día, sale cuántos días quedan antes de llenarse. Esa previsión, para ampliar a tiempo, es la base de la planificación de capacidad; el porcentaje de hoy es solo una foto fija.",
+      "whyNot": {
+        "0": "Mide la velocidad de transferencia del disco, es decir, su rendimiento, no cuánto tarda en llenarse.",
+        "2": "Un proceso puede tener un fichero abierto sin que este crezca, así que no indica el ritmo de llenado.",
+        "3": "La latencia es lo que tarda cada operación; puede ser la misma con el disco casi vacío o casi lleno."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t74",
+      "q": "Nagios Core está instalado, pero al definir un servicio que vigila el SSH de otro equipo dice que no encuentra `check_ssh`. ¿Qué te falta?",
+      "options": [
+        "Nagios XI, la edición de pago",
+        "PNP4Nagios para dibujar gráficas",
+        "El paquete de plugins de Nagios",
+        "El agente NRPE en el equipo vigilado"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El motor de Nagios solo programa las comprobaciones y procesa sus resultados. Quienes las ejecutan son los plugins, programas pequeños como `check_ssh` o `check_http`. Sin ellos no hay nada que lanzar.",
+      "whyNot": {
+        "0": "Es la edición comercial; Nagios Core puede comprobar el SSH sin ella, siempre que tenga los plugins.",
+        "1": "Dibuja gráficas con los datos que Nagios ya recogió; no hace comprobaciones.",
+        "3": "NRPE sirve para medir datos internos del equipo remoto (carga, disco). El SSH se comprueba desde fuera, sin agente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t75",
+      "q": "`uptime` muestra `load average: 0.50, 1.20, 4.80`. ¿A qué periodo corresponde el `0.50`?",
+      "options": [
+        "A todo el tiempo desde el arranque",
+        "A los últimos 15 minutos",
+        "Al último minuto",
+        "A los últimos 5 minutos"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los tres números son medias de carga de 1, 5 y 15 minutos, siempre en ese orden. Aquí el primero es el más bajo, así que la carga lleva un rato bajando.",
+      "whyNot": {
+        "0": "Ningún valor cubre todo el tiempo encendido; ese tiempo sale al principio de la línea, tras `up`.",
+        "1": "La media de 15 minutos es el tercer número (4.80).",
+        "3": "La media de 5 minutos es el segundo número (1.20)."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t76",
+      "q": "En un Linux, el `load average` es 8 y la CPU está al 5 % de uso. ¿Qué cuenta la carga para que pase esto?",
+      "options": [
+        "Peticiones de red a la espera de respuesta",
+        "El porcentaje de tiempo que la CPU está ocupada",
+        "Procesos ejecutables o bloqueados esperando disco",
+        "Procesos zombis pendientes de recoger"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En Linux la carga media suma los procesos que están listos para usar la CPU y los que esperan una operación de entrada/salida, como leer del disco. Un disco saturado sube la carga sin gastar CPU.",
+      "whyNot": {
+        "0": "Eso se mira con herramientas de red como `ss`; la carga solo cuenta procesos.",
+        "1": "Eso lo dan `top` o `mpstat`; la carga no es un porcentaje, es una cuenta de procesos.",
+        "3": "Un zombi ya terminó y solo ocupa una entrada en la tabla de procesos; no suma carga."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t77",
+      "q": "Un servidor Rocky Linux con 2 núcleos físicos muestra `load average: 5.10, 5.00, 4.90` desde hace horas. ¿Qué conclusión sacas?",
+      "options": [
+        "Hay unos 5 usuarios con sesión abierta",
+        "Hay cuello de botella: la carga supera los núcleos",
+        "Es un pico del último minuto que pasará solo",
+        "Va sobrado: equivale a un 5 % de uso de CPU"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El `load average` es el número medio de procesos que quieren CPU o esperan disco. Si de forma sostenida es muy superior al número de núcleos, los procesos hacen cola y falta capacidad. Los tres valores casi iguales indican que no es algo puntual.",
+      "whyNot": {
+        "0": "Las sesiones abiertas las da `who` o el campo `users` de `uptime`, no la carga.",
+        "2": "Un pico se vería como un primer valor muy distinto de los otros; aquí los tres son casi iguales.",
+        "3": "No es un porcentaje; es el número medio de procesos esperando CPU o disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t78",
+      "q": "Tu Nagios en Rocky Linux ya vigila el HTTP y el SSH de un servidor remoto. Ahora quieres vigilar también su espacio en disco y su carga. ¿Qué hace falta?",
+      "options": [
+        "Abrir el puerto 80 del servidor remoto",
+        "Añadir `check_disk` apuntando a la IP remota",
+        "Pasarle más argumentos a `check_ssh`",
+        "Instalar el agente NRPE en el servidor remoto"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Disco y carga son datos internos que la máquina no ofrece por la red como un servicio. El agente NRPE, instalado en el equipo vigilado y a la escucha en el TCP 5666, ejecuta allí los plugins locales y devuelve el resultado al servidor Nagios.",
+      "whyNot": {
+        "0": "El puerto 80 es el de HTTP; la consola web está en el servidor Nagios y no extrae métricas del remoto.",
+        "1": "`check_disk` mide el disco de la máquina donde se ejecuta; lanzado en el servidor Nagios mediría el del propio servidor.",
+        "2": "`check_ssh` solo comprueba desde fuera que SSH responde en el puerto 22; no mide nada dentro del equipo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t79",
+      "q": "Un plugin casero de Nagios mide el uso de disco: está al 85 %, por encima del umbral de aviso pero por debajo del crítico. ¿Con qué código de salida termina?",
+      "options": [
+        "`exit 2`",
+        "`exit 3`",
+        "`exit 1`",
+        "`exit 0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Nagios traduce el código con el que acaba el plugin: 0 es OK, 1 es WARNING (aviso), 2 es CRITICAL y 3 es UNKNOWN. Superar solo el umbral de aviso con el servicio aún funcionando corresponde al 1.",
+      "whyNot": {
+        "0": "El 2 es CRITICAL: umbral crítico superado o servicio caído; aquí solo se superó el de aviso.",
+        "1": "El 3 es UNKNOWN: el plugin no pudo determinar el estado, por ejemplo por un error.",
+        "3": "El 0 es OK: todo dentro de lo normal, no se genera aviso."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t80",
+      "q": "Un plugin de Nagios comprueba una web y esta no responde en absoluto. ¿Qué código de salida devuelve para que Nagios la marque como CRITICAL?",
+      "options": [
+        "`1`",
+        "`2`",
+        "`3`",
+        "`0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El código de salida de un plugin es su forma de hablar con Nagios: 0 OK, 1 WARNING, 2 CRITICAL, 3 UNKNOWN. Un servicio caído o un umbral crítico superado se comunica con el 2.",
+      "whyNot": {
+        "0": "El 1 significa WARNING: un aviso, no un fallo grave.",
+        "2": "El 3 significa UNKNOWN: el plugin no ha podido decidir el estado.",
+        "3": "El 0 significa OK, el servicio funciona con normalidad."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t81",
+      "q": "Un plugin de Nagios recibe argumentos mal escritos y no es capaz de evaluar el servicio. ¿Qué código de salida debe devolver?",
+      "options": [
+        "`1`",
+        "`3`",
+        "`2`",
+        "`0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cuando el plugin no puede determinar el estado (argumentos incorrectos, error interno, tiempo agotado) devuelve 3, UNKNOWN. Así Nagios distingue entre servicio en mal estado y comprobación fallida.",
+      "whyNot": {
+        "0": "El 1 significa WARNING: se superó un umbral de aviso, cosa que aquí ni se midió.",
+        "2": "El 2 significa CRITICAL: el servicio falla o supera el umbral crítico; aquí no se sabe.",
+        "3": "El 0 significa OK; no se ha podido comprobar nada, así que no puede darse por bueno."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t82",
+      "q": "Un plugin de Nagios comprueba un servicio y todo está dentro de los valores normales. ¿Con qué código termina?",
+      "options": [
+        "`1`",
+        "`3`",
+        "`0`",
+        "`2`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Nagios lee el código de salida del plugin: 0 es OK, 1 WARNING, 2 CRITICAL y 3 UNKNOWN. Como en Unix, el 0 es el \"todo ha ido bien\" habitual.",
+      "whyNot": {
+        "0": "El 1 significa WARNING, un aviso por umbral superado.",
+        "1": "El 3 significa UNKNOWN, estado no determinado.",
+        "3": "El 2 significa CRITICAL, un fallo grave."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t83",
+      "q": "En Nagios, un servicio falla una vez y no llega ningún correo. Minutos después sigue fallando y entonces sí llega. ¿Qué lo explica?",
+      "options": [
+        "El `notification_interval` retrasó el primer aviso",
+        "Pasó de estado `SOFT` a `HARD`, y solo `HARD` notifica",
+        "El plugin cambió su código de salida a 3",
+        "El primer fallo era un `WARNING`, que no se notifica"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Tras un fallo, Nagios repite la comprobación hasta `max_check_attempts` veces en estado `SOFT`, sin avisar, por si fue un microcorte. Si persiste, pasa a `HARD`: se confirma el incidente, se notifica y se lanzan los event handlers.",
+      "whyNot": {
+        "0": "Esa directiva fija cada cuánto se repite un aviso ya enviado; no retrasa el primero.",
+        "2": "El 3 es UNKNOWN y no tiene que ver con cuándo se avisa.",
+        "3": "Tanto WARNING como CRITICAL pasan primero por `SOFT`; no avisar no depende de la gravedad."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t84",
+      "q": "En un Rocky Linux recién instalado, `dnf` no encuentra el paquete `nagios`. ¿Qué repositorio extra activas?",
+      "options": [
+        "Instalar `epel-release`",
+        "Ejecutar `dnf makecache --refresh`",
+        "Instalar `rpmfusion-free-release`",
+        "Activar CRB con `dnf config-manager`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Nagios Core, sus plugins y NRPE no vienen en los repositorios base de Rocky, sino en EPEL (Extra Packages for Enterprise Linux), un repositorio extra mantenido por la comunidad. El paquete `epel-release` lo activa.",
+      "whyNot": {
+        "1": "Solo vuelve a bajar los metadatos de los repositorios ya activos; si el paquete no está en ellos, sigue sin salir.",
+        "2": "RPM Fusion es un repositorio de terceros pensado sobre todo para multimedia, no el que aporta Nagios.",
+        "3": "CRB (CodeReady Builder) trae bibliotecas y herramientas de desarrollo de Rocky; Nagios no está ahí."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t85",
+      "q": "Tu servidor Nagios con Rocky Linux debe consultar agentes NRPE, pero al lanzar `check_nrpe` el sistema dice que no existe. ¿Qué paquete trae ese plugin?",
+      "options": [
+        "`nagios-plugins-nrpe`",
+        "`nrpe`",
+        "`nagios`",
+        "`httpd`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`check_nrpe` es el plugin cliente con el que el servidor Nagios pregunta a los agentes NRPE. En Rocky (repositorio EPEL) lo aporta `nagios-plugins-nrpe`, que se instala en el servidor; el agente, en cambio, va en cada equipo vigilado.",
+      "whyNot": {
+        "1": "Es el agente: se instala en el equipo vigilado para que responda a las consultas.",
+        "2": "Es el motor que programa las comprobaciones y avisa; no incluye este plugin.",
+        "3": "Es Apache, que sirve la consola web de Nagios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t86",
+      "q": "Necesitas crear la primera cuenta de la consola web de Nagios con `htpasswd` y el fichero de claves todavía no está creado. ¿Qué opción añades?",
+      "options": [
+        "`-b`",
+        "`-c`",
+        "`-n`",
+        "`-D`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`htpasswd -c fichero usuario` crea el fichero de contraseñas y añade al usuario. Solo se usa la primera vez: con un fichero que ya existe, `-c` lo volvería a crear y borraría a los usuarios anteriores.",
+      "whyNot": {
+        "0": "Toma la contraseña de la línea de comandos en vez de pedirla; no crea el fichero.",
+        "2": "Muestra el resultado por pantalla sin escribir ningún fichero.",
+        "3": "Borra del fichero al usuario indicado."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t87",
+      "q": "Guardas un fichero `.cfg` por equipo en `/etc/nagios/servers/` y quieres que Nagios los lea todos sin nombrarlos uno a uno. ¿Qué línea añades a `nagios.cfg`?",
+      "options": [
+        "`cfg_dir=/etc/nagios/servers`",
+        "`resource_file=/etc/nagios/servers`",
+        "`include_dir=/etc/nagios/servers`",
+        "`cfg_file=/etc/nagios/servers`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`cfg_dir` hace que Nagios cargue todos los ficheros `.cfg` de un directorio (y sus subdirectorios). Así basta con dejar un fichero nuevo en esa carpeta para dar de alta un equipo, sin tocar `nagios.cfg` cada vez.",
+      "whyNot": {
+        "1": "`resource_file` apunta al fichero de macros como `$USER1$`, no a definiciones de equipos.",
+        "2": "`include_dir` es una directiva de `nrpe.cfg` (el agente), no de la configuración principal del motor.",
+        "3": "`cfg_file` carga un único fichero de objetos; para un directorio entero habría que listar cada fichero."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t88",
+      "q": "Un servicio de Nagios usa `check_command check_ping!80.0,10%!200.0,40%`. ¿Qué significa esa línea?",
+      "options": [
+        "El `!` separa argumentos: aviso a 80 ms o 10 % de pérdida, crítico a 200 ms o 40 %",
+        "El `!` indica paquetes: envía 80 paquetes y, si falla, 200 en un segundo intento",
+        "El `!` separa puertos: comprueba el TCP 80 y después el TCP 200",
+        "El `!` niega el resultado: OK si el retardo supera 80 ms y CRITICAL bajo 200 ms"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En `check_command`, el `!` separa el comando de sus argumentos (`$ARG1$`, `$ARG2$`). Para `check_ping`, el primero es el umbral de WARNING (retardo y porcentaje de pérdida) y el segundo el de CRITICAL.",
+      "whyNot": {
+        "1": "80.0 y 200.0 son umbrales de tiempo de respuesta en milisegundos, no cantidades de paquetes.",
+        "2": "`check_ping` usa ICMP contra la dirección del host; no mira puertos TCP.",
+        "3": "El `!` de `check_command` no niega nada: solo separa el nombre del comando de sus argumentos."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t89",
+      "q": "En `commands.cfg` hay `command_line $USER1$/check_nrpe -H $HOSTADDRESS$ -c $ARG1$` y un servicio usa `check_command check_nrpe!check_load`. ¿En qué se convierten las tres macros?",
+      "options": [
+        "El usuario `nagios`, la IP del servidor Nagios y el puerto 5666",
+        "El usuario `nagiosadmin`, la IP del equipo vigilado y `check_load`",
+        "El directorio de plugins, la IP del equipo vigilado y `check_load`",
+        "El directorio de plugins, el nombre del servicio y el puerto 5666"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`$USER1$` está definida en `resource.cfg` y apunta al directorio de los plugins. `$HOSTADDRESS$` toma la `address` del host al que pertenece el servicio, y `$ARG1$` es lo que va tras el primer `!` del `check_command`, aquí `check_load`.",
+      "whyNot": {
+        "0": "`$USER1$` no es un usuario: es una macro de ruta; y `-H` recibe la dirección del equipo vigilado, no la del servidor.",
+        "1": "`nagiosadmin` es el usuario de la consola web; `$USER1$` es una macro con la ruta de los plugins.",
+        "3": "`$HOSTADDRESS$` se sustituye por la dirección (`address`) del host, no por un nombre de servicio; `$ARG1$` es el primer argumento tras `!`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t90",
+      "q": "El agente NRPE está en marcha en un equipo y el cortafuegos deja pasar el TCP 5666, pero rechaza las consultas de tu servidor Nagios (`192.168.26.10`). ¿Qué revisas y dónde?",
+      "options": [
+        "`allowed_hosts` en `nrpe.cfg` del equipo vigilado",
+        "`server_port` en `nrpe.cfg` del servidor Nagios",
+        "`cfg_dir` en `nagios.cfg` del equipo vigilado",
+        "`command[check_load]` en `commands.cfg`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`allowed_hosts` es la lista de IP de servidores Nagios a las que el agente responde, y se escribe en `nrpe.cfg` del equipo vigilado. Si la IP del servidor no está en esa lista, el agente rechaza sus consultas aunque la red funcione.",
+      "whyNot": {
+        "1": "`server_port` fija el puerto de escucha del agente; ya escucha en el 5666, así que el puerto no es el problema.",
+        "2": "`cfg_dir` es una directiva del motor Nagios, en el servidor; el agente no la usa.",
+        "3": "`command[...]` define qué órdenes locales puede ejecutar el agente; la consulta se rechaza antes, por la IP de origen."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t91",
+      "q": "`check_nrpe -H 192.168.26.11` devuelve `NRPE v4.1.0`. Con `-c check_load` la salida acaba en `| load1=0.20;5.00;10.00;0`. ¿Qué te dice cada cosa?",
+      "options": [
+        "La versión indica que el agente se ha reiniciado; tras `|` van los errores",
+        "La versión es la del kernel del equipo; tras `|` va la lista de procesos",
+        "La versión confirma conexión y permiso; tras `|` van datos de rendimiento",
+        "La versión añade tu IP a `allowed_hosts`; tras `|` van las particiones"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Si el agente contesta con su versión, hay conexión de red y tu IP está autorizada. Lo que sale tras `|` en un plugin son los datos de rendimiento (`etiqueta=valor;aviso;crítico;mínimo`), pensados para dibujar gráficas.",
+      "whyNot": {
+        "0": "`check_nrpe` solo consulta; nunca reinicia el agente, y tras `|` no van errores sino medidas.",
+        "1": "Lo que devuelve es la versión del protocolo NRPE, no la del kernel; y tras `|` van valores numéricos.",
+        "3": "`allowed_hosts` se edita a mano en `nrpe.cfg`; y `check_load` mide carga, no particiones."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t92",
+      "q": "Has editado varios `.cfg` de Nagios en Rocky Linux y quieres detectar errores de sintaxis antes de reiniciar el servicio. ¿Qué ejecutas?",
+      "options": [
+        "`httpd -t`",
+        "`nagios -v /etc/nagios/nagios.cfg`",
+        "`systemctl status nagios`",
+        "`check_nrpe -H localhost`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`nagios -v` (verify) lee toda la configuración sin arrancar el servicio y cuenta avisos y errores. Si acaba con `Total Errors: 0`, puedes reiniciar tranquilo; si no, te dice el fichero y la línea con el problema.",
+      "whyNot": {
+        "0": "Comprueba la sintaxis de la configuración de Apache, no la de Nagios.",
+        "2": "Enseña el estado del servicio en marcha, pero no revisa la sintaxis de los ficheros de objetos.",
+        "3": "Consulta a un agente NRPE; no valida las definiciones de equipos y servicios."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t93",
+      "q": "Quieres abrir en `firewalld` la consola web de Nagios y el agente NRPE, y que las reglas sigan ahí tras reiniciar. ¿Qué haces?",
+      "options": [
+        "`--permanent` con `http` y `5666/udp`, y luego `--reload`",
+        "`--permanent` con `http` y `5666/tcp`, y luego `--reload`",
+        "`http` y `5666/udp`, sin `--permanent`",
+        "`http` y `5666/tcp`, sin `--permanent`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`--permanent` guarda la regla en la configuración que se carga al arrancar, y `--reload` la aplica ya. `http` abre el TCP 80 de la consola web (Apache) y `5666/tcp` el puerto del agente NRPE.",
+      "whyNot": {
+        "0": "Persisten, pero abren el 5666 en UDP y NRPE usa TCP: las consultas seguirían bloqueadas.",
+        "2": "Falla dos veces: se pierde al reiniciar y el protocolo es UDP, cuando NRPE usa TCP.",
+        "3": "Los puertos son correctos, pero sin `--permanent` las reglas solo valen en ejecución y se pierden al reiniciar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t94",
+      "q": "Nagios está instalado con `pkg` en un FreeBSD y no tiene consola web. ¿En qué registro ves los cambios `SOFT`/`HARD` de los servicios?",
+      "options": [
+        "`/var/log/nagios/nagios.log`",
+        "`/var/spool/nagios/nagios.log`",
+        "`/var/log/messages`",
+        "`/usr/local/etc/nagios/nagios.cfg`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Sin consola web, el historial se lee en el registro propio de Nagios. En el paquete de FreeBSD está en `/var/spool/nagios/nagios.log` (en Rocky es `/var/log/nagios/nagios.log`). Ahí quedan las líneas `SERVICE ALERT` con su estado y su tipo, `SOFT` o `HARD`.",
+      "whyNot": {
+        "0": "Es la ruta del registro en Rocky Linux; el paquete de FreeBSD lo guarda en otro sitio.",
+        "2": "Es el registro general del sistema (syslog); Nagios escribe sus alertas en su propio fichero.",
+        "3": "Es la configuración principal del motor, no un registro de alertas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t95",
+      "q": "En FreeBSD has activado el agente NRPE y quieres confirmar que escucha en el TCP 5666 por IPv4. ¿Qué comando usas?",
+      "options": [
+        "`ss -tlnp`",
+        "`ip -4 addr show`",
+        "`systemctl status nrpe`",
+        "`sockstat -4l`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`sockstat -4l` lista los sockets IPv4 en escucha con el proceso que los abre. Si `nrpe` aparece en el 5666, el agente está activo. Para ver si arranca con el sistema, `sysrc nrpe_enable` debe devolver `YES`.",
+      "whyNot": {
+        "0": "`ss` es la herramienta habitual de Linux; no forma parte del sistema base de FreeBSD.",
+        "1": "Enseña las direcciones IPv4 de las interfaces, no los puertos en escucha.",
+        "2": "FreeBSD no usa `systemd`; allí el estado se mira con `service nrpe status`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t96",
+      "q": "Con `max_check_attempts` a 3, el registro de Nagios muestra para un mismo servicio `CRITICAL;SOFT;1`, `CRITICAL;SOFT;2` y `CRITICAL;HARD;3`. ¿Cuándo se envía el primer aviso?",
+      "options": [
+        "Nunca: solo el estado `OK` genera avisos",
+        "Al registrarse `CRITICAL;SOFT;2`",
+        "Al registrarse `CRITICAL;SOFT;1`",
+        "Al registrarse `CRITICAL;HARD;3`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `SERVICE ALERT`, tras el estado vienen el tipo (`SOFT` o `HARD`) y el número de intento. Los intentos en `SOFT` no notifican; al agotar `max_check_attempts` el fallo pasa a `HARD` y es entonces cuando se envía el aviso.",
+      "whyNot": {
+        "0": "Las notificaciones de problema se envían al confirmarse el fallo (`HARD`); el `OK` solo avisa de la recuperación.",
+        "1": "El segundo intento sigue en `SOFT`, así que tampoco se notifica.",
+        "2": "`SOFT` es un fallo aún sin confirmar: Nagios reintenta en silencio por si es pasajero."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap02-t97",
+      "q": "Has instalado `nrpe` con `pkg` en FreeBSD y quieres lanzar `check_nrpe` a mano. ¿En qué directorio está?",
+      "options": [
+        "`/usr/local/sbin/`",
+        "`/usr/local/etc/nagios/`",
+        "`/usr/local/libexec/nagios/`",
+        "`/usr/lib64/nagios/plugins/`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "FreeBSD instala el software de terceros bajo `/usr/local`: configuración en `etc`, demonios en `sbin` y plugins de Nagios, incluido `check_nrpe`, en `libexec/nagios`. La ruta de Rocky Linux (`/usr/lib64/nagios/plugins`) no vale aquí.",
+      "whyNot": {
+        "0": "Es para programas de administración, como los demonios; los plugins de Nagios no se instalan ahí.",
+        "1": "Ahí va la configuración, no los ejecutables de los plugins.",
+        "3": "Es el directorio de plugins en Rocky Linux; en FreeBSD todo lo de `pkg` cuelga de `/usr/local`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t98",
+      "q": "En Windows Server tienes un programa cuyos servicios empiezan por `PRTG`. ¿Qué orden de PowerShell muestra si están en ejecución y su tipo de arranque?",
+      "options": [
+        "`Get-NetTCPConnection -State Listen`",
+        "`Get-WinEvent -LogName System -MaxEvents 20`",
+        "`Get-Process -Name 'PRTG*'`",
+        "`Get-CimInstance -ClassName Win32_Service -Filter \"Name LIKE 'PRTG%'\"`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La clase `Win32_Service` de CIM describe cada servicio de Windows, con su estado actual (`State`, por ejemplo `Running`) y su tipo de inicio (`StartMode`, por ejemplo `Auto`). `-Filter` limita la lista a los nombres que empiezan por `PRTG`.",
+      "whyNot": {
+        "0": "Muestra los puertos TCP en escucha, no el estado ni el arranque de los servicios.",
+        "1": "Lee los últimos eventos del registro del sistema, no el estado actual de los servicios.",
+        "2": "Lista procesos en marcha, pero no dice nada del tipo de arranque de los servicios."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t99",
+      "q": "En PRTG quieres ver la gráfica del último año de un sensor de espacio libre en disco para decidir cuándo ampliar. ¿Qué pestaña abres en el sensor?",
+      "options": [
+        "`Log`",
+        "`365 days`",
+        "`Notification Triggers`",
+        "`Settings`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada sensor de PRTG tiene pestañas de histórico (`2 days`, `30 days`, `365 days`) que dibujan cómo han evolucionado sus canales. La de 365 días enseña la tendencia del año, útil para prever cuándo se llenará un disco.",
+      "whyNot": {
+        "0": "Lista eventos y cambios de estado, no una gráfica de la evolución de los valores.",
+        "2": "Define cuándo y a quién se avisa; no muestra históricos.",
+        "3": "Contiene la configuración del sensor (intervalo, credenciales, prioridad), no sus datos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t100",
+      "q": "PRTG corre en Windows Server y quieres leer la carga y el disco de un Linux remoto sin instalarle NRPE ni ningún otro agente. ¿Qué mecanismo usas?",
+      "options": [
+        "El agente NRPE por el TCP 5666",
+        "WMI, el protocolo de gestión de Windows",
+        "Una carpeta compartida por SMB",
+        "SSH, con un usuario del equipo Linux"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "PRTG puede abrir una sesión SSH (TCP 22) en el Linux con las credenciales de un usuario y ejecutar allí comandos de lectura mediante sensores como `SSH Load Average v2` o `SSH Disk Free v2`. Solo necesita que el SSH esté activo.",
+      "whyNot": {
+        "0": "NRPE es justo un agente que habría que instalar en el Linux, y PRTG no lo usa.",
+        "1": "WMI solo está disponible en Windows; un Linux remoto no lo ofrece.",
+        "2": "SMB es el protocolo de compartir ficheros de Windows; no da carga ni disco de un Linux."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t101",
+      "q": "Con PRTG quieres vigilar por SSH la carga media y el espacio libre en disco de un Linux. ¿Qué dos sensores añades al dispositivo?",
+      "options": [
+        "`check_load` y `check_disk`",
+        "`Core Health` y `Probe Health`",
+        "`Ping` y `HTTP v2`",
+        "`SSH Load Average v2` y `SSH Disk Free v2`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "PRTG llama sensores a sus comprobaciones. Para un Linux sin agente existen sensores SSH como `SSH Load Average v2` (carga) y `SSH Disk Free v2` (espacio libre), que se añaden sobre el dispositivo y usan sus credenciales SSH.",
+      "whyNot": {
+        "0": "Son plugins de Nagios que se ejecutan con NRPE, no sensores de PRTG.",
+        "1": "Vigilan la salud del propio servidor PRTG, no la de un Linux remoto.",
+        "2": "Comprueban si el equipo responde y si una web funciona; no leen carga ni disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t102",
+      "q": "En `hosts.cfg` de un Nagios en Rocky Linux hay varios servicios para el mismo host. ¿Cuál se mide dentro del equipo remoto por medio del agente NRPE?",
+      "options": [
+        "`check_ping!200.0,20%!600.0,60%`",
+        "`check_nrpe!check_disk`",
+        "`check_tcp!22`",
+        "`check_http`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En `check_nrpe!check_disk`, `check_nrpe` es el comando y lo que va tras el `!` es el nombre de la orden que el agente NRPE del equipo remoto debe ejecutar allí. El resto son comprobaciones de red hechas directamente desde el servidor.",
+      "whyNot": {
+        "0": "Mide conectividad y latencia desde el servidor Nagios, sin agente.",
+        "2": "Abre una conexión al puerto 22 desde el servidor Nagios; es una comprobación directa, sin agente.",
+        "3": "Pide una página web al equipo desde el servidor Nagios; no usa agente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t103",
+      "q": "¿Qué es la planificación de capacidad y por qué es crucial?",
+      "options": [
+        "Asegurar que los recursos bastan para la demanda actual y futura",
+        "Avisar al administrador cuando una métrica pasa un umbral",
+        "Averiguar con los registros por qué se cayó un servicio",
+        "Repartir las peticiones entre varios servidores"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Planificar la capacidad es asegurar que CPU, RAM, disco, red y E/S bastan para la demanda de hoy y de mañana, y ampliar antes de que el servicio falle. Es crucial porque evita caídas y gastos de emergencia.",
+      "whyNot": {
+        "1": "Eso son las alertas de un programa de monitorización como Nagios: reaccionan, no proyectan la demanda.",
+        "2": "Eso es resolver problemas (troubleshooting): mira atrás, a un incidente, no a la demanda futura.",
+        "3": "Eso es el balanceo de carga: reparte en el momento, pero no estima si habrá recursos suficientes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t104",
+      "q": "En Rocky Linux el sistema intercambia páginas con la swap sin parar y el rendimiento se desploma. ¿Qué recurso revisas primero?",
+      "options": [
+        "El número de núcleos físicos",
+        "El espacio libre de `/home`",
+        "El ancho de banda de red",
+        "La memoria RAM disponible"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Cuando falta RAM, Linux copia páginas de procesos inactivos a la swap, en disco. Si ese ir y venir no para, la causa suele ser memoria física insuficiente, y el disco, mucho más lento, frena todo.",
+      "whyNot": {
+        "0": "Los núcleos se comparan con la carga media para ver cuellos de botella de CPU, no de memoria.",
+        "1": "Sirve para prever ampliaciones de disco, pero no explica por sí solo el intercambio de páginas.",
+        "2": "La saturación de red se estudia con el tráfico de las interfaces, no con el uso de la swap."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap02-l11"
+    },
+    {
+      "id": "cap02-t105",
+      "q": "En un Nagios sobre Rocky Linux, ¿qué parte decide cuándo se lanza cada comprobación y recoge el resultado?",
+      "options": [
+        "El demonio `nagios`",
+        "El plugin `check_load`",
+        "El servidor `httpd`",
+        "El agente `nrpe`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El demonio `nagios` es el motor: programa las comprobaciones, interpreta los códigos que devuelven los plugins y gestiona las notificaciones. El resto de piezas colaboran con él.",
+      "whyNot": {
+        "1": "Solo mide la carga y devuelve un código de salida al motor.",
+        "2": "Apache ofrece la consola web donde se consultan los resultados, pero no lanza nada.",
+        "3": "Ejecuta en el equipo remoto las comprobaciones que le piden; no las programa."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t106",
+      "q": "Nagios vigila un host las 24 horas. Un fallo dura horas y quieres que el aviso se repita con menos frecuencia. ¿Qué directiva del host subes?",
+      "options": [
+        "`notification_interval`",
+        "`notification_period`",
+        "`max_check_attempts`",
+        "`check_period`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`notification_interval` es el tiempo entre avisos sucesivos de un mismo problema, en unidades de tiempo del motor (con el valor típico 30, cada 30 minutos). Subirlo reduce la frecuencia de los recordatorios sin tocar las comprobaciones.",
+      "whyNot": {
+        "1": "Define en qué horario se pueden enviar avisos, no cada cuánto se repiten.",
+        "2": "Marca cuántos fallos seguidos hacen falta para confirmar el problema.",
+        "3": "Fija el horario de las comprobaciones, que debe seguir siendo 24x7."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t107",
+      "q": "¿Qué línea de `nrpe.cfg` en Rocky Linux define una comprobación que avisa cuando hay demasiados procesos zombi?",
+      "options": [
+        "`command[check_users]=/usr/lib64/nagios/plugins/check_users -w 3 -c 8`",
+        "`command[check_total_procs]=/usr/lib64/nagios/plugins/check_procs -w 120 -c 180`",
+        "`command[check_zombie_procs]=/usr/lib64/nagios/plugins/check_procs -w 2 -c 5 -s Z`",
+        "`command[check_zombie_procs]=/usr/lib64/nagios/plugins/check_procs -w 2 -c 5 -s T`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`check_procs` cuenta procesos, y `-s Z` los filtra por estado zombi (procesos que ya terminaron pero cuyo padre no los ha recogido). `-w 2` da WARNING a partir de 2 y `-c 5` CRITICAL a partir de 5.",
+      "whyNot": {
+        "0": "Cuenta usuarios conectados, no procesos.",
+        "1": "Cuenta todos los procesos, sin filtrar por estado.",
+        "3": "`-s T` cuenta procesos detenidos, no zombis; el estado zombi se escribe con `Z`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t108",
+      "q": "En Rocky Linux, Nagios Core falla y quieres leer su fichero de registro y lo que `systemd` ha anotado de su servicio. ¿Dónde miras?",
+      "options": [
+        "El fichero `/var/log/nagios/nagios.log` y la salida de `journalctl -u nrpe`",
+        "El fichero `/var/spool/nagios/nagios.log` y la salida de `journalctl -u nrpe`",
+        "El fichero `/var/log/nagios/nagios.log` y la salida de `journalctl -u nagios`",
+        "El fichero `/var/spool/nagios/nagios.log` y la salida de `journalctl -u nagios`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En Rocky, Nagios escribe sus alertas y cambios de estado en `/var/log/nagios/nagios.log`. Los mensajes del servicio que recoge `systemd` se leen con `journalctl -u nagios`, donde `-u` indica la unidad.",
+      "whyNot": {
+        "0": "La ruta es correcta, pero `nrpe` es la unidad del agente, no la del motor.",
+        "1": "Ruta de FreeBSD y, además, unidad del agente en lugar de la del motor.",
+        "3": "Esa es la ruta del registro en FreeBSD, no en Rocky Linux."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t109",
+      "q": "Quieres que Nagios compruebe un host a todas horas pero que solo mande avisos en horario de oficina. ¿Qué directiva limita el horario de los avisos?",
+      "options": [
+        "`max_check_attempts`",
+        "`notification_interval`",
+        "`notification_period`",
+        "`check_period`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`notification_period` apunta a un periodo de tiempo (`timeperiod`) fuera del cual Nagios no envía avisos. Se puede seguir comprobando 24x7 con `check_period` y solo avisar de 9 a 18.",
+      "whyNot": {
+        "0": "Marca cuántos fallos seguidos confirman el problema.",
+        "1": "Fija cada cuánto se repite un aviso ya enviado.",
+        "3": "Fija el horario en que se ejecutan las comprobaciones, no el de los avisos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t110",
+      "q": "Quieres que un host de Nagios herede las propiedades de una plantilla. ¿Qué directiva pones en su definición?",
+      "options": [
+        "`check_command`",
+        "`host_name`",
+        "`use`",
+        "`service_description`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`use nombre-plantilla` hace que el objeto copie las propiedades de la plantilla (un objeto con `register 0`) y solo tengas que escribir lo que cambia. Así se evita repetir las mismas directivas en cada host.",
+      "whyNot": {
+        "0": "Indica qué orden se ejecuta para medir el estado, no de dónde se heredan las propiedades.",
+        "1": "Da nombre al equipo al que pertenece la definición; no hereda nada.",
+        "3": "Da nombre a un servicio dentro de un host."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t111",
+      "q": "Dentro de `define command`, ¿qué campo contiene el programa que se lanza y sus argumentos?",
+      "options": [
+        "`check_command`",
+        "`service_description`",
+        "`command_name`",
+        "`command_line`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un `define command` tiene dos campos clave: `command_name`, el nombre que otros objetos usan, y `command_line`, lo que Nagios ejecuta de verdad: el plugin y sus argumentos, normalmente con macros como `$USER1$` o `$HOSTADDRESS$`.",
+      "whyNot": {
+        "0": "Elige una orden ya definida desde un host o servicio; no va dentro de `define command`.",
+        "1": "Identifica un servicio dentro de un equipo; no es un campo de `define command`.",
+        "2": "Es el nombre con el que se invocará la orden desde `check_command`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t112",
+      "q": "Quieres que `check_nrpe` pida al agente remoto que ejecute la orden `check_disk` que tiene definida. ¿Qué opción lleva su nombre?",
+      "options": [
+        "`-t`",
+        "`-H`",
+        "`-p`",
+        "`-c`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`check_nrpe -H equipo -c orden`: `-H` dice a qué máquina conectar y `-c` el nombre de la orden definida en el `nrpe.cfg` del agente. Sin `-c`, el agente solo responde con su versión.",
+      "whyNot": {
+        "0": "Fija el tiempo máximo de espera de la respuesta.",
+        "1": "Indica el equipo donde escucha el agente, no la orden que debe ejecutar.",
+        "2": "Cambia el puerto de conexión al agente."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t113",
+      "q": "El agente NRPE de un equipo debe escuchar en el TCP 5667 y no en el 5666 de siempre. ¿Qué línea cambias en `nrpe.cfg`?",
+      "options": [
+        "`Port 5667`",
+        "`Listen 5667`",
+        "`port=5667`",
+        "`server_port=5667`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En `nrpe.cfg`, `server_port` fija el puerto TCP donde escucha el agente (5666 por defecto). Si lo cambias, el servidor Nagios tendrá que usar el nuevo con `check_nrpe -p 5667`.",
+      "whyNot": {
+        "0": "`Port` es la directiva de `sshd_config`, no de NRPE.",
+        "1": "`Listen` es la directiva de Apache.",
+        "2": "`port` es un parámetro de otros servicios, como `xrdp.ini`, no de NRPE."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t114",
+      "q": "Un equipo vigilado ejecuta `check_disk -w 20% -c 10% -p /` y en `/` quedan 12 GB libres de 100 GB. ¿Qué estado reporta Nagios?",
+      "options": [
+        "CRITICAL",
+        "UNKNOWN",
+        "WARNING",
+        "OK"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `check_disk`, `-w` y `-c` son porcentajes de espacio libre. Con un 12 % libre se ha bajado del 20 % de aviso (WARNING) pero no del 10 % crítico (CRITICAL).",
+      "whyNot": {
+        "0": "Se daría con menos del 10 % libre, el umbral de `-c`.",
+        "1": "Indica que el plugin no pudo determinar el estado, y aquí lo ha medido.",
+        "3": "Para OK tendría que quedar libre al menos el 20 %."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t115",
+      "q": "En FreeBSD quieres instalar con `pkg` el motor de Nagios Core. ¿Qué paquete eliges?",
+      "options": [
+        "`nagios4`",
+        "`nagios-plugins`",
+        "`nrpe`",
+        "`nagios`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En FreeBSD el motor Nagios Core de la rama 4 se llama `nagios4`: `pkg install nagios4`. Los nombres de paquete cambian de un sistema a otro, aunque el programa sea el mismo.",
+      "whyNot": {
+        "1": "Instala los programas de comprobación, no el motor.",
+        "2": "Instala el agente que ejecuta plugins de forma remota.",
+        "3": "Es el nombre del paquete del motor en Rocky Linux, no en FreeBSD."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t116",
+      "q": "En el servidor Nagios (Rocky Linux) vas a declarar el comando `check_nrpe` para usarlo después en servicios. ¿En qué fichero se escribe por costumbre?",
+      "options": [
+        "`nrpe.cfg`",
+        "`resource.cfg`",
+        "`templates.cfg`",
+        "`commands.cfg`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Por convenio, los bloques `define command` van en `commands.cfg` (en Rocky, dentro de `/etc/nagios/objects/`). Así hosts y servicios pueden invocarlos por su nombre desde `check_command`.",
+      "whyNot": {
+        "0": "Configura el agente del equipo vigilado, no el motor del servidor.",
+        "1": "Guarda macros de recurso, como `$USER1$`, no definiciones de comandos.",
+        "2": "Reúne las plantillas que otros objetos heredan con `use`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t117",
+      "q": "El servidor Nagios va a consultar un agente NRPE que no se ha reconfigurado. ¿A qué puerto TCP conecta?",
+      "options": [
+        "10050",
+        "161",
+        "5666",
+        "5901"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El agente NRPE escucha por defecto en el TCP 5666, y `check_nrpe` se conecta a él. Es el puerto que hay que abrir en el cortafuegos del equipo vigilado.",
+      "whyNot": {
+        "0": "Es el puerto del agente de Zabbix, otro programa de monitorización.",
+        "1": "Es el puerto de SNMP, que además usa UDP.",
+        "3": "Es el puerto de VNC para la pantalla `:1`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t118",
+      "q": "Quieres que Nagios espere 4 fallos seguidos antes de dar un problema por confirmado (estado `HARD`). ¿Qué directiva del host ajustas?",
+      "options": [
+        "`notification_interval`",
+        "`check_period`",
+        "`notification_period`",
+        "`max_check_attempts`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`max_check_attempts` es el número de comprobaciones fallidas seguidas que hacen falta para pasar de `SOFT` a `HARD`. Con valor 4, los tres primeros fallos son `SOFT` y el cuarto confirma el problema.",
+      "whyNot": {
+        "0": "Fija cada cuánto se repite un aviso, no cuántos fallos confirman el problema.",
+        "1": "Fija el horario de las comprobaciones.",
+        "2": "Fija el horario en que se envían avisos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t119",
+      "q": "Quieres lanzar `check_disk` a mano en un Rocky Linux con Nagios instalado. ¿En qué directorio está?",
+      "options": [
+        "`/etc/nagios/objects/`",
+        "`/usr/local/libexec/nagios/`",
+        "`/usr/lib64/nagios/plugins/`",
+        "`/var/spool/nagios/`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los plugins de Nagios (`check_ping`, `check_disk`, ...) son ejecutables. En Rocky Linux los instala EPEL en `/usr/lib64/nagios/plugins/`, y es el directorio que representa la macro `$USER1$`.",
+      "whyNot": {
+        "0": "Contiene definiciones de objetos (hosts, comandos), no ejecutables.",
+        "1": "Es la ruta de los plugins en FreeBSD.",
+        "3": "Guarda datos de trabajo de Nagios, no programas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t120",
+      "q": "Un sistema pasa casi todo su tiempo llevando páginas de la RAM al disco y de vuelta porque no le cabe todo en memoria. ¿Cómo se llama ese fenómeno?",
+      "options": [
+        "Thrashing",
+        "Overcommit",
+        "Memory leak",
+        "Throttling"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En el thrashing, el sistema dedica más tiempo a pasar páginas entre RAM y swap que a trabajar. Como el disco es mucho más lento que la memoria, el rendimiento se hunde.",
+      "whyNot": {
+        "1": "Es prometer a los procesos más memoria de la que hay; puede no provocar intercambio.",
+        "2": "Es un programa que no libera la memoria que ya no usa.",
+        "3": "Es limitar a propósito la velocidad de un recurso, como la CPU."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t121",
+      "q": "Nagios consulta la carga de otro equipo con `check_nrpe -c check_load`. ¿En qué máquina se ejecuta realmente el plugin `check_load`?",
+      "options": [
+        "En el servidor web de la consola",
+        "En el equipo vigilado, por su agente NRPE",
+        "En el servidor Nagios",
+        "En el navegador del administrador"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El servidor solo manda la petición. El agente NRPE ejecuta `check_load` en local y devuelve el resultado. Por eso puede medir datos internos, como carga, RAM o disco, que desde fuera no se ven.",
+      "whyNot": {
+        "0": "Apache solo muestra la consola; no ejecuta comprobaciones.",
+        "2": "Allí solo se ejecuta `check_nrpe`, que hace la petición al agente.",
+        "3": "El navegador solo enseña los resultados."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t122",
+      "q": "El agente NRPE de un equipo escucha en el TCP 5666. En una consulta normal, ¿quién inicia la conexión?",
+      "options": [
+        "El navegador del administrador",
+        "El servidor Nagios",
+        "El servidor web Apache",
+        "El propio equipo vigilado"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Es el servidor Nagios quien, con `check_nrpe`, abre la conexión hacia el agente cuando toca hacer una comprobación. Por eso el cortafuegos del equipo vigilado debe permitir el TCP 5666 de entrada.",
+      "whyNot": {
+        "0": "Se conecta a la consola web, no al agente.",
+        "2": "Sirve la consola web por los puertos 80 o 443.",
+        "3": "Su agente solo escucha y espera a que le pregunten."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t123",
+      "q": "Quieres que, cuando un servicio de Nagios caiga, se ejecute solo un script que intente reiniciarlo. ¿Qué mecanismo usas?",
+      "options": [
+        "Un `event handler`",
+        "Un `timeperiod`",
+        "Un plugin `check_*`",
+        "Un comando de notificación"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un event handler es un comando que Nagios lanza cuando cambia el estado de un host o servicio. Permite intentar una reparación automática, como reiniciar el servicio caído.",
+      "whyNot": {
+        "1": "Define un horario, como `24x7`, no una acción.",
+        "2": "Mide el estado de un servicio; no actúa sobre él.",
+        "3": "Envía avisos (correo, SMS) a los contactos; no repara nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t124",
+      "q": "Quieres saber qué fichero hace que Apache publique la consola web de Nagios en Rocky Linux. ¿Cuál es?",
+      "options": [
+        "`/etc/httpd/conf/httpd.conf`",
+        "`/etc/nagios/nagios.cfg`",
+        "`/etc/httpd/conf.d/nagios.conf`",
+        "`/etc/nagios/cgi.cfg`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El paquete de Nagios deja `nagios.conf` en `/etc/httpd/conf.d/`, y Apache carga todos los `.conf` de ese directorio al arrancar. Así la consola queda publicada sin tocar `httpd.conf`.",
+      "whyNot": {
+        "0": "Es la configuración general de Apache; ya incluye los `.conf` de `conf.d`.",
+        "1": "Es la configuración principal del motor de Nagios, no la de Apache.",
+        "3": "Configura los programas CGI de la consola, como los usuarios autorizados; Apache no lo carga."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t125",
+      "q": "Alguien escribe usuario y contraseña en la consola web de Nagios Core en una instalación habitual de Rocky Linux. ¿Quién comprueba esas credenciales?",
+      "options": [
+        "PAM, con las cuentas de `/etc/shadow`",
+        "Apache, con autenticación HTTP básica",
+        "El agente NRPE, con `allowed_hosts`",
+        "El demonio `nagios`, con sus contactos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La consola es un conjunto de programas CGI servidos por Apache, y es Apache quien pide la contraseña (autenticación HTTP básica) y la compara con el fichero creado con `htpasswd`.",
+      "whyNot": {
+        "0": "Valida las cuentas del sistema; la consola usa un fichero de contraseñas aparte.",
+        "2": "Esa lista solo filtra qué IP pueden consultar al agente.",
+        "3": "Los contactos sirven para enviar avisos; no guardan contraseñas de la consola."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t126",
+      "q": "Acabas de instalar Nagios Core en Rocky Linux y vas a entrar en su consola web. ¿Qué usuario viene ya autorizado en la configuración?",
+      "options": [
+        "`apache`",
+        "`root`",
+        "`nagios`",
+        "`nagiosadmin`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La configuración de la consola ya da permisos al usuario `nagiosadmin`. Solo falta crearle una contraseña con `htpasswd`.",
+      "whyNot": {
+        "0": "Es la cuenta con la que corre el servidor web, no un usuario de la consola.",
+        "1": "Es el administrador del sistema; la consola no usa esa cuenta.",
+        "2": "Es la cuenta del sistema con la que se ejecuta el demonio, no un usuario de la consola."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t127",
+      "q": "El fichero de contraseñas de la consola de Nagios (`/etc/nagios/passwd`) tiene propietario `nagios:apache` y permisos `640`. ¿Qué puede hacer el servidor web con él?",
+      "options": [
+        "Leerlo y modificarlo",
+        "Nada: solo el propietario accede",
+        "Solo modificarlo, sin leerlo",
+        "Leerlo, pero no modificarlo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los permisos `640` son propietario 6 (leer y escribir), grupo 4 (solo leer) y resto 0 (nada). Apache corre como `apache`, así que lee el fichero para comprobar contraseñas, pero no puede cambiarlo ni lo ve nadie más.",
+      "whyNot": {
+        "0": "Para escribir, el grupo necesitaría el permiso 6, y tiene 4.",
+        "1": "El grupo `apache` tiene permiso de lectura; es justo la razón de ponerlo.",
+        "2": "El 4 del grupo es lectura; no hay permiso de escritura."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap02-t128",
+      "q": "En Nagios quieres dar de alta a la persona que recibirá los avisos por correo. ¿Qué tipo de objeto defines?",
+      "options": [
+        "`contact`",
+        "`command`",
+        "`service`",
+        "`host`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un objeto `contact` representa a quien recibe avisos: guarda su nombre, su correo y cuándo y para qué estados quiere notificaciones.",
+      "whyNot": {
+        "1": "Define la orden que ejecuta un plugin o un aviso.",
+        "2": "Define qué se comprueba en un equipo.",
+        "3": "Define un equipo que se vigila."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t129",
+      "q": "Ya tienes el host definido en Nagios y ahora quieres comprobar además su servidor web. ¿Qué objeto creas?",
+      "options": [
+        "`service`",
+        "`contact`",
+        "`host`",
+        "`timeperiod`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un `host` es la máquina y un `service` es una comprobación sobre ella: el servidor web, el SSH, el disco... Cada cosa que vigilas en un equipo es un objeto `service` enlazado a ese host.",
+      "whyNot": {
+        "1": "Define a quién se avisa, no qué se comprueba.",
+        "2": "Define el equipo, y ese ya existe.",
+        "3": "Define un horario, como `24x7`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t130",
+      "q": "Quieres fijar el horario en el que Nagios hace las comprobaciones de un host, por ejemplo a todas horas. ¿Qué directiva usas?",
+      "options": [
+        "`max_check_attempts`",
+        "`check_period`",
+        "`notification_interval`",
+        "`notification_period`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`check_period` apunta al periodo en que se hacen las comprobaciones; con `24x7` se vigila a todas horas. No lo confundas con `notification_period`, que solo limita cuándo se avisa.",
+      "whyNot": {
+        "0": "Indica cuántas comprobaciones fallidas confirman el problema.",
+        "2": "Indica cada cuánto se repite el aviso de un problema.",
+        "3": "Indica en qué horario se envían avisos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap02-t131",
+      "q": "Un comando de `nrpe.cfg` lleva `-w 5.0,4.0,3.0` en `check_load`. ¿Por qué hay tres valores y no uno?",
+      "options": [
+        "Al umbral de aviso de tres núcleos distintos",
+        "A los umbrales OK, WARNING y CRITICAL",
+        "Cada uno avisa para una media: 1, 5 y 15 minutos",
+        "A los umbrales de CPU, memoria y disco"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`check_load` mira las tres medias de carga (1, 5 y 15 minutos). Con `-w a,b,c` das un umbral de WARNING para cada una, en ese orden; con `-c` se dan los críticos igual.",
+      "whyNot": {
+        "0": "`check_load` no separa la carga por núcleos.",
+        "1": "`-w` fija solo el umbral de WARNING; el de CRITICAL se indica con `-c`.",
+        "3": "La memoria y el disco se miden con otros plugins, como `check_disk`."
+      },
+      "src": "banco",
+      "level": 2
     }
   ]
 }

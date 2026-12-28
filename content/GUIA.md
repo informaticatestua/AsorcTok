@@ -79,7 +79,7 @@ Cada vídeo lleva una pregunta (`check`) y cada tema un banco (`test`, mínimo 2
 - Todas las opciones con una longitud y un tono parecidos; reparte la posición de la correcta.
 - `why` explica por qué la correcta lo es. `whyNot` explica, por índice, por qué falla cada una de las demás. Es lo que se lee al fallar: es donde más se aprende.
 - `level`: 1 recordar un dato · 2 aplicarlo a un caso · 3 trampa o caso límite. Dentro del tema, la dificultad sube poco a poco.
-- `src`: `libro` (el concepto lo pregunta el libro en sus *review questions*), `practica` (sale de las Unidades Didácticas), `clase` (de las diapositivas) o `propia`.
+- `src`: `libro` (el concepto lo pregunta el libro en sus *review questions*), `practica` (sale de las Unidades Didácticas), `clase` (de las diapositivas), `propia` o `banco` (pregunta nueva sobre un dato que pregunta el banco de test de los compañeros; no lleva etiqueta en la app y puede ir sin `lesson`).
 - `lesson`: el id del vídeo que lo explica. Así, al fallar, la app ofrece volver a verlo.
 - En el banco del test, cubre **todos** los vídeos del tema y todos los conceptos que el libro pregunta al final del capítulo.
 

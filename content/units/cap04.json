@@ -2160,6 +2160,1504 @@
       },
       "src": "libro",
       "level": 2
+    },
+    {
+      "id": "cap04-t33",
+      "q": "Un compañero te dibuja cómo se apilan las capas de almacenamiento de un servidor. Contadas desde el propio disco hacia arriba, ¿cuál es el orden correcto?",
+      "options": [
+        "Disco físico, sistema de ficheros, tabla de particiones, sistema operativo",
+        "Disco físico, tabla de particiones, sistema de ficheros, sistema operativo",
+        "Tabla de particiones, disco físico, sistema de ficheros, sistema operativo",
+        "Disco físico, sistema operativo, tabla de particiones, sistema de ficheros"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Primero está el disco; sobre él se graba la tabla de particiones (MBR o GPT), que lo divide en trozos; cada partición se formatea con un sistema de ficheros (ext4, XFS, NTFS...) y el sistema operativo usa esos sistemas de ficheros para guardar datos.",
+      "whyNot": {
+        "0": "No se puede formatear nada antes de particionar: el sistema de ficheros se crea dentro de cada partición, así que la tabla de particiones va debajo.",
+        "2": "La tabla de particiones es una estructura que se escribe dentro del disco, no puede estar por debajo de él.",
+        "3": "El sistema operativo es la capa más alta: necesita tener ya particiones y sistemas de ficheros para poder guardar nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t34",
+      "q": "En FreeBSD una aplicación de escritorio necesita el sistema de ficheros de procesos montado en `/proc` en cada arranque. ¿Qué línea escribes en `/etc/fstab`?",
+      "options": [
+        "`procfs /proc proc rw 0 0`",
+        "`proc /proc procfs rw 0 0`",
+        "`proc /proc sysfs rw 0 0`",
+        "`none /proc/sys procfs ro 0 0`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada línea de fstab tiene seis campos: origen (`proc`, un nombre simbólico porque no hay disco real), punto de montaje (`/proc`), tipo (`procfs`), opciones (`rw`), dump (`0`) y orden de fsck (`0`, un pseudo-sistema de ficheros no se revisa).",
+      "whyNot": {
+        "0": "Pone el tipo y el origen cambiados: el tercer campo debe ser el tipo (`procfs`), no `proc`.",
+        "2": "`sysfs` es un pseudo-sistema de ficheros de Linux para el hardware; el tipo de `/proc` en FreeBSD es `procfs`.",
+        "3": "Monta sobre `/proc/sys`, que no es el punto pedido, y en solo lectura (`ro`), cuando el programa necesita lectura y escritura."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t35",
+      "q": "Necesitas guardar un único fichero de 20 TiB en un volumen Linux formateado con bloques de 4 KiB. ¿Cuál de estos sistemas de ficheros no admite un fichero tan grande?",
+      "options": [
+        "XFS",
+        "Btrfs",
+        "ext4",
+        "ZFS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En ext4 un solo fichero puede medir como máximo 16 TiB con bloques de 4 KiB, aunque el volumen entero pueda ser bastante mayor. Para ficheros más grandes hay que usar otro sistema de ficheros.",
+      "whyNot": {
+        "0": "XFS admite ficheros de hasta 8 EiB (millones de TiB), así que 20 TiB le caben de sobra.",
+        "1": "Btrfs permite ficheros de hasta 16 EiB, muy por encima de 20 TiB.",
+        "3": "ZFS admite ficheros de hasta 16 EiB; un fichero de 20 TiB no le supone ningún problema."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t36",
+      "q": "Añades a `/etc/fstab` la línea `UUID=<uuid> /mnt/datos xfs defaults 0 0` y reinicias. ¿Qué ocurre con ese sistema de ficheros?",
+      "options": [
+        "Se monta al arrancar, solo en lectura",
+        "Se monta al arrancar, en lectura y escritura",
+        "Se monta cuando alguien entra en `/mnt/datos`",
+        "Lo monta un usuario normal cuando lo pide"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`defaults` es un atajo que equivale a `rw,suid,dev,exec,auto,nouser,async`. Lo que nos importa: `rw` (lectura y escritura) y `auto` (se monta al arrancar o con `mount -a`); `nouser` significa que solo root puede montarlo.",
+      "whyNot": {
+        "0": "El solo lectura se pide con la opción `ro`; `defaults` incluye `rw`, justo lo contrario.",
+        "2": "Montar solo al acceder lo hace AutoFS o la opción `x-systemd.automount`, no `defaults`.",
+        "3": "Para que un usuario normal pueda montar hace falta `user` o `users`; `defaults` lleva `nouser`, así que solo monta root."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t37",
+      "q": "Un servidor monta `/srv/web` desde fstab con una línea que usa `UUID=…`. Reformateas esa partición con `mkfs.xfs -f` y quieres que siga montándose en el mismo sitio. ¿Qué tienes que actualizar en la línea?",
+      "options": [
+        "El punto de montaje",
+        "El UUID",
+        "El tipo de sistema de ficheros",
+        "Los campos de `dump` y `fsck`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El UUID es un identificador que se genera al crear el sistema de ficheros. Al formatear de nuevo se crea uno distinto, así que la línea antigua ya no encuentra la partición: hay que leer el nuevo con `blkid` y ponerlo en fstab.",
+      "whyNot": {
+        "0": "El directorio `/srv/web` es el mismo de antes, por lo que ese campo no cambia.",
+        "2": "Se vuelve a formatear como XFS, así que el tipo sigue siendo `xfs`.",
+        "3": "Siguen valiendo los mismos valores (en XFS el de `fsck` es `0`); no dependen del UUID."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t38",
+      "q": "Un administrador de Rocky Linux necesita liberar espacio de `/home`, que vive en un volumen lógico con XFS, para dárselo a otro volumen. ¿Qué opción describe lo que puede hacer?",
+      "options": [
+        "Se encoge en caliente con `xfs_growfs` indicando un tamaño menor",
+        "Se desmonta y se encoge con `resize2fs`, como un ext4",
+        "No se puede encoger: hay que copiar, recrearlo más pequeño y restaurar",
+        "Basta con reducir el volumen lógico con `lvreduce`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un XFS solo puede ampliarse, nunca reducirse, ni montado ni desmontado. A diferencia de ext4, que sí se puede reducir, la única salida es copiar los datos, crear un XFS más pequeño y restaurarlos.",
+      "whyNot": {
+        "0": "`xfs_growfs` solo sirve para hacer crecer un XFS hasta el tamaño de su dispositivo; no admite tamaños menores.",
+        "1": "`resize2fs` es la herramienta de la familia ext2/3/4 y no sabe trabajar con XFS.",
+        "3": "`lvreduce` recortaría el volumen por debajo del tamaño que cree tener el XFS y estropearía los datos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t39",
+      "q": "Eliges el sistema de ficheros de un servidor de datos y necesitas, todo integrado, copy-on-write, sumas de comprobación, compresión transparente y snapshots atómicos. ¿Cuál encaja?",
+      "options": [
+        "XFS",
+        "NTFS",
+        "UFS2 con Soft Updates",
+        "OpenZFS"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "OpenZFS junta gestor de volúmenes y sistema de ficheros. Es copy-on-write (no pisa los bloques viejos al escribir), calcula checksums de todos los bloques, comprime con `lz4` o `zstd` y permite snapshots atómicos.",
+      "whyNot": {
+        "0": "XFS usa journaling y está pensado para rendimiento con volúmenes grandes; no es copy-on-write ni comprime.",
+        "1": "NTFS usa journaling y permite comprimir ficheros, pero no es copy-on-write ni verifica los datos con checksums.",
+        "2": "Soft Updates solo ordena las escrituras de metadatos para mantener la coherencia; UFS2 no es copy-on-write ni comprime."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap04-l02"
+    },
+    {
+      "id": "cap04-t40",
+      "q": "En FreeBSD acabas de añadir un disco nuevo `da1` y quieres darle una tabla GPT con una partición UFS2 con Soft Updates. ¿Qué secuencia usas?",
+      "options": [
+        "`gpart create -s GPT da1`, `gpart add -t freebsd-ufs da1`, `mkfs.ufs -U /dev/da1p1`",
+        "`gpart create -s GPT da1`, `gpart add -t freebsd-ufs da1`, `newfs -U /dev/da1p1`",
+        "`gpart add -t freebsd-ufs da1`, `gpart create -s GPT da1`, `newfs -U /dev/da1p1`",
+        "`gpart create -s MBR da1`, `gpart add -t freebsd-zfs da1`, `newfs -J /dev/da1s1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Primero se crea la tabla de particiones (`gpart create -s GPT`), luego se añade la partición (`gpart add -t freebsd-ufs`, que aparece como `da1p1`) y por último se formatea con `newfs`; la opción `-U` activa Soft Updates.",
+      "whyNot": {
+        "0": "Los dos primeros pasos valen, pero `mkfs.ufs` no existe en FreeBSD: el formateador de UFS se llama `newfs`.",
+        "2": "Tiene el orden invertido: no puedes añadir una partición a un disco que todavía no tiene tabla de particiones.",
+        "3": "Crea una tabla MBR con una partición para ZFS, y `newfs -J` activa el journaling de gjournal, no Soft Updates."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t41",
+      "q": "En FreeBSD acabas de formatear `/dev/da1p1` con `newfs -U`. Al terminar, `newfs` imprime una lista de números de bloque. ¿Para qué sirven?",
+      "options": [
+        "Son sectores defectuosos que UFS2 evitará usar",
+        "Son copias del superbloque, útiles con `fsck_ffs -b`",
+        "Son bloques del registro de Soft Updates",
+        "Son copias de la tabla GPT del disco"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El superbloque es la estructura donde UFS2 guarda su geometría (tamaño, bloques, grupos de cilindros). `newfs` crea copias de respaldo y muestra dónde están; si el principal se daña, `fsck_ffs -b <bloque>` puede usar una de ellas para reparar.",
+      "whyNot": {
+        "0": "`newfs` no analiza la superficie del disco en busca de sectores malos, así que no puede listarlos.",
+        "2": "Soft Updates no lleva un registro en bloques propios; la lista que ves son posiciones de superbloques.",
+        "3": "La copia de la tabla GPT la mantiene `gpart` al final del disco y no se muestra al formatear una partición."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t42",
+      "q": "Terminas de usar un recurso NFS que tenías enganchado en `/mnt/pruebas` desde tu cliente Linux. ¿Cómo lo sueltas del árbol de directorios sin tocar nada en el servidor?",
+      "options": [
+        "`rm -r /mnt/pruebas`",
+        "`umount /mnt/pruebas`",
+        "`exportfs -u /mnt/pruebas`",
+        "`mount -o remount,ro /mnt/pruebas`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`umount` con el punto de montaje desengancha el recurso: la carpeta `/mnt/pruebas` vuelve a ser un directorio local normal y los datos del servidor no se tocan.",
+      "whyNot": {
+        "0": "`rm -r` borra los ficheros de la carpeta compartida en el servidor, que es justo lo que no quieres.",
+        "2": "`exportfs -u` se ejecuta en el servidor para dejar de exportar un directorio; no actúa en el cliente.",
+        "3": "`remount,ro` vuelve a montar el recurso en solo lectura, pero sigue montado."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap04-l06"
+    },
+    {
+      "id": "cap04-t43",
+      "q": "En Rocky Linux acabas de crear una partición GPT con `parted /dev/sdb mkpart datos xfs 1MiB 100%`. ¿Qué te falta hacer antes de montarla por primera vez?",
+      "options": [
+        "`blkid /dev/sdb1`",
+        "`lsblk -f /dev/sdb`",
+        "`udevadm settle`",
+        "`mkfs.xfs /dev/sdb1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El `xfs` de `mkpart` solo anota un tipo orientativo en la tabla de particiones: no formatea. La partición está vacía hasta que creas el sistema de ficheros con `mkfs.xfs`; el orden es particionar, formatear y montar.",
+      "whyNot": {
+        "0": "`blkid` solo lee el tipo y el UUID que ya existan; no crea ningún sistema de ficheros.",
+        "1": "`lsblk -f` muestra los sistemas de ficheros detectados, pero la partición nueva no tiene ninguno todavía.",
+        "2": "`udevadm settle` solo espera a que el sistema termine de procesar eventos de dispositivos."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap04-l03"
+    },
+    {
+      "id": "cap04-t44",
+      "q": "Un script ejecuta `mount /dev/sdb1 /srv/datos 2>/dev/null || true`, así que no ves si el montaje falló. ¿Qué comando te dice qué dispositivo está montado ahora mismo en `/srv/datos`?",
+      "options": [
+        "`findmnt --fstab -M /srv/datos`",
+        "`blkid /dev/sdb1`",
+        "`findmnt -M /srv/datos`",
+        "`stat /srv/datos`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`findmnt -M` busca ese directorio en la tabla de montajes activa del kernel y muestra origen, tipo y destino reales. Si no hay nada montado, no devuelve ninguna fila, lo que delata el fallo que el script escondía.",
+      "whyNot": {
+        "0": "Con `--fstab` consulta lo que está escrito en `/etc/fstab`, o sea lo previsto, que puede no coincidir con lo montado ahora.",
+        "1": "`blkid` identifica el dispositivo (tipo y UUID) pero no dice si está montado ni dónde.",
+        "3": "`stat` da dueño y permisos del directorio, y los da igual esté montado el disco o no."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t45",
+      "q": "Antes de añadir una línea a `/etc/fstab` para `/srv/datos`, quieres saber si ya hay una entrada para ese directorio, aunque ahora esté desmontado. ¿Qué consulta lo hace?",
+      "options": [
+        "`findmnt --fstab -M /srv/datos`",
+        "`mountpoint -q /srv/datos`",
+        "`findmnt -M /srv/datos`",
+        "`df -hT /srv/datos`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La opción `--fstab` hace que `findmnt` mire en `/etc/fstab`, la configuración persistente, en lugar de en lo montado ahora. Así detectas una entrada ya escrita aunque el volumen esté desmontado y evitas duplicarla.",
+      "whyNot": {
+        "1": "`mountpoint -q` solo responde si la ruta es ahora un punto de montaje activo; si está desmontado dice que no.",
+        "2": "Sin `--fstab` examina la tabla de montajes actual, que está vacía para ese directorio si el volumen está desmontado.",
+        "3": "`df -hT` muestra el sistema de ficheros que contiene hoy la ruta, que si está desmontado es el de la raíz."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t46",
+      "q": "Acabas de añadir a `/etc/fstab` una línea con UUID y quieres comprobar si la tabla tiene errores, sin montar nada. ¿Qué comando usas en Rocky Linux?",
+      "options": [
+        "`mount -a`",
+        "`findmnt --verify`",
+        "`lsblk -f`",
+        "`systemctl daemon-reload`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`findmnt --verify` analiza `/etc/fstab` y avisa de errores y advertencias (campos mal escritos, UUID que no existen, tipos desconocidos) sin intentar montar nada, por lo que es seguro probarlo antes de reiniciar.",
+      "whyNot": {
+        "0": "`mount -a` sí intenta montar todas las entradas automáticas, justo lo que querías evitar.",
+        "2": "`lsblk -f` lista dispositivos con su tipo y UUID, pero no valida el contenido de fstab.",
+        "3": "`systemctl daemon-reload` recarga las unidades de systemd generadas desde fstab, sin comprobar si son correctas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t47",
+      "q": "En Rocky Linux has creado el directorio y añadido la línea a `/etc/fstab`. Quieres que el sistema monte esas entradas ya, sin reiniciar. ¿Qué ejecutas?",
+      "options": [
+        "`df -h`",
+        "`blkid`",
+        "`systemctl daemon-reload`",
+        "`mount -a`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mount -a` lee `/etc/fstab` y monta todas las entradas que se montan automáticamente y aún no lo están. Después puedes comprobar con `df -h` sobre el directorio que ha funcionado.",
+      "whyNot": {
+        "0": "`df -h` solo muestra el espacio de lo que ya está montado; no monta nada.",
+        "1": "`blkid` muestra el tipo y el UUID de los dispositivos, pero no monta ninguno.",
+        "2": "`systemctl daemon-reload` hace que systemd vuelva a leer su configuración, no ejecuta los montajes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t48",
+      "q": "Quieres ver, en unidades fáciles de leer (MB, GB), cuánto espacio total y libre tiene el sistema de ficheros donde está `/var/www`. ¿Qué comando usas?",
+      "options": [
+        "`du -sh /var/www`",
+        "`ls -lh /var/www`",
+        "`df -h /var/www`",
+        "`blkid /var/www`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`df` (disk free) informa del espacio total, usado y libre del sistema de ficheros que contiene la ruta, y con `-h` lo muestra en unidades legibles (human-readable).",
+      "whyNot": {
+        "0": "`du -sh` suma lo que ocupan los ficheros de esa ruta, pero no dice la capacidad ni el espacio libre.",
+        "1": "`ls -lh` lista las entradas del directorio con el tamaño de cada una, sin datos del sistema de ficheros.",
+        "3": "`blkid` muestra identificadores (tipo, UUID) de dispositivos, no el espacio libre de un sistema de ficheros."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t49",
+      "q": "En Rocky Linux te asignan una LUN nueva y vacía y quieres montarla desde fstab por UUID, para no depender de la letra `sdX`. ¿Qué orden de pasos sigues?",
+      "options": [
+        "Consultar el tipo con `blkid` y después formatear con `mkfs.xfs`",
+        "Consultar el UUID con `blkid` y después formatear con `mkfs.xfs`",
+        "Formatear con `mkfs.xfs` y después consultar el tipo con `blkid`",
+        "Formatear con `mkfs.xfs` y después consultar el UUID con `blkid`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El UUID se genera cuando se crea el sistema de ficheros, así que antes de formatear el disco no tiene ninguno. Primero `mkfs.xfs` y después `blkid` te enseña el UUID recién creado, que ya puedes copiar a fstab.",
+      "whyNot": {
+        "0": "En un disco vacío `blkid` no encuentra nada que mostrar, y el tipo tampoco es el identificador que necesita fstab.",
+        "1": "Antes de formatear no existe UUID que consultar: lo crea el propio `mkfs.xfs`.",
+        "2": "El orden es bueno, pero el tipo (`xfs`) solo dice qué formato tiene; es igual en todos los XFS y no identifica este volumen."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t50",
+      "q": "En FreeBSD has formateado un UFS con `newfs -U -L datos` en una partición GPT de un disco iSCSI. Quieres montarlo desde fstab por su etiqueta y en una fase tardía del arranque. ¿Qué dispositivo y opción usas?",
+      "options": [
+        "`/dev/ufs/datos` con `late`",
+        "`/dev/ufs/datos` con `_netdev`",
+        "`/dev/da0` con `late`",
+        "`/dev/da0` con `_netdev`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`newfs -L` crea la etiqueta y FreeBSD la expone como `/dev/ufs/<etiqueta>`, que no cambia aunque el disco pase a llamarse de otra forma. La opción `late` retrasa el montaje hasta que el resto del arranque, red incluida, está listo.",
+      "whyNot": {
+        "1": "La etiqueta está bien, pero `_netdev` es una opción de Linux: en FreeBSD el aplazamiento se pide con `late`.",
+        "2": "`late` es correcta, pero `/dev/da0` es el disco entero y su nombre puede cambiar; la etiqueta es más fiable.",
+        "3": "Mezcla las dos equivocaciones: apunta al disco con un nombre que puede variar y usa una opción de Linux."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t51",
+      "q": "Tienes la ruta de un fichero en Rocky Linux, `/srv/nube/doc.odt`, y quieres saber en qué montaje (destino, origen y tipo) está guardado, aunque la ruta no sea un punto de montaje. ¿Qué comando usas?",
+      "options": [
+        "`findmnt --verify`",
+        "`ls -ld /srv/nube`",
+        "`blkid -s UUID -o value /dev/sdb1`",
+        "`findmnt -T /srv/nube/doc.odt`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`findmnt -T` (target) toma una ruta cualquiera, sube por sus carpetas hasta encontrar el montaje que la contiene y lo muestra con su origen y tipo. Con `-o TARGET,SOURCE,FSTYPE` eliges las columnas.",
+      "whyNot": {
+        "0": "`findmnt --verify` revisa si `/etc/fstab` tiene errores; no resuelve ninguna ruta.",
+        "1": "`ls -ld` muestra dueño y permisos del directorio, no el dispositivo donde está.",
+        "2": "Devuelve el UUID de un dispositivo que ya le dices tú, sin relacionarlo con el fichero."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t52",
+      "q": "Una aplicación escribe muchos datos en un ext4: el sistema los mantiene primero en memoria y decide más tarde en qué bloques del disco colocarlos, agrupándolos mejor. ¿Cómo se llama ese mecanismo?",
+      "options": [
+        "Desfragmentación en línea",
+        "Registro de transacciones (journal)",
+        "Comprobación con `e2fsck`",
+        "Asignación retrasada"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En la asignación retrasada (delayed allocation) ext4 aplaza elegir los bloques físicos hasta el momento de volcar los datos. Con más información sobre cuánto se ha escrito, puede reservar bloques contiguos y reducir la fragmentación.",
+      "whyNot": {
+        "0": "La desfragmentación reordena datos que ya tienen bloques asignados; no decide dónde ponerlos al escribir.",
+        "1": "El journal apunta los cambios pendientes para poder recuperarse tras un apagón; no elige bloques.",
+        "2": "`e2fsck` comprueba y repara el sistema de ficheros con el volumen desmontado; no interviene al escribir."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t53",
+      "q": "Con un ext4 desmontado en Debian, ¿qué utilidad específica de la familia ext usas para comprobar que sus estructuras internas son coherentes?",
+      "options": [
+        "`tune2fs`",
+        "`e2fsck`",
+        "`resize2fs`",
+        "`mke2fs`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`e2fsck` es el comprobador de la familia ext (ext2, ext3 y ext4): revisa inodos, bloques y directorios y repara lo que encuentra. Es lo que `fsck` ejecuta por detrás cuando el volumen es ext, y debe usarse con el volumen desmontado.",
+      "whyNot": {
+        "0": "`tune2fs` consulta y cambia parámetros del sistema de ficheros (UUID, etiqueta, reservas), no lo comprueba.",
+        "2": "`resize2fs` solo cambia el tamaño de un sistema de ficheros ext.",
+        "3": "`mke2fs` crea un sistema de ficheros ext nuevo, y borraría lo que hubiera."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t54",
+      "q": "Montas un servidor Windows Server para guardar datos sobre Storage Spaces y quieres un sistema de ficheros con clonación de bloques y comprobaciones de integridad. ¿Cuál eliges?",
+      "options": [
+        "NTFS",
+        "ReFS",
+        "exFAT",
+        "FAT32"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "ReFS (Resilient File System) está pensado para volúmenes de datos: comprueba la integridad de lo que guarda, clona bloques de forma muy rápida y se integra con Storage Spaces, el sistema de agrupación de discos de Windows.",
+      "whyNot": {
+        "0": "NTFS es el formato habitual del volumen del sistema y admite funciones como EFS, pero no es el pensado para clonación de bloques.",
+        "2": "exFAT se usa sobre todo en medios extraíbles, para intercambiar ficheros entre equipos.",
+        "3": "FAT32 es muy antiguo y limitado; se ve, por ejemplo, en la partición de arranque EFI."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t55",
+      "q": "Instalas Debian aceptando el particionado que propone el instalador. ¿Con qué sistema de ficheros queda formateada la raíz?",
+      "options": [
+        "`ext4`",
+        "Btrfs",
+        "XFS",
+        "ZFS"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Debian (igual que Ubuntu) usa ext4 por defecto para la raíz, por su madurez y estabilidad: lleva años probado y tiene herramientas muy conocidas.",
+      "whyNot": {
+        "1": "Debian permite elegir Btrfs al instalar, pero no es la opción por defecto.",
+        "2": "XFS es el sistema de ficheros por defecto de Red Hat y Rocky Linux, no de Debian.",
+        "3": "ZFS es el habitual en FreeBSD; Debian no lo trae por defecto en el instalador."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t56",
+      "q": "Terminas una instalación estándar de Rocky Linux sin tocar el particionado. ¿Qué sistema de ficheros tiene la raíz?",
+      "options": [
+        "Btrfs",
+        "ZFS",
+        "`ext4`",
+        "XFS"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Rocky Linux, como el resto de la familia Red Hat, usa XFS por defecto, un sistema de ficheros de 64 bits pensado para ficheros y volúmenes muy grandes.",
+      "whyNot": {
+        "0": "Btrfs no es el sistema por defecto en la familia Red Hat Enterprise Linux.",
+        "1": "ZFS es el habitual en FreeBSD y no viene incluido en el kernel de Rocky Linux.",
+        "2": "ext4 es el que usan por defecto Debian y Ubuntu, no Rocky."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t57",
+      "q": "Un servidor FreeBSD con ZFS guarda muchas copias casi idénticas de imágenes de máquinas virtuales y quieres que los bloques repetidos ocupen espacio una sola vez. ¿Qué función de ZFS activas?",
+      "options": [
+        "La compresión",
+        "La cuota",
+        "La deduplicación",
+        "La instantánea"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La deduplicación detecta bloques idénticos y guarda una única copia, a la que apuntan todas las repeticiones. Ahorra espacio cuando hay mucho contenido repetido, a costa de usar bastante memoria.",
+      "whyNot": {
+        "0": "La compresión encoge cada bloque con algoritmos como `lz4` o `zstd`, pero no busca bloques repetidos entre sí.",
+        "1": "La cuota limita el espacio máximo que puede ocupar un dataset; no reduce lo que ocupan los datos.",
+        "3": "La instantánea conserva el estado de un dataset en un momento dado, no elimina repeticiones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t58",
+      "q": "ZFS calcula una suma de comprobación (checksum) de cada bloque que escribe. ¿Para qué la usa cuando después lee ese bloque?",
+      "options": [
+        "Para limitar el espacio de cada usuario",
+        "Para cifrar el contenido con una clave",
+        "Para detectar que el bloque se ha dañado",
+        "Para volver a una versión anterior del fichero"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Al leer, ZFS recalcula la suma del bloque y la compara con la que guardó al escribir. Si no coinciden, sabe que el bloque se ha corrompido, y con redundancia puede incluso repararlo con otra copia.",
+      "whyNot": {
+        "0": "Limitar el espacio por usuario o grupo se hace con cuotas, que no tienen que ver con las sumas de comprobación.",
+        "1": "Cifrar es otra función distinta; un checksum no oculta el contenido, solo sirve para verificarlo.",
+        "3": "Volver a una versión anterior se hace con una instantánea y `zfs rollback`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t59",
+      "q": "En FreeBSD, además de ZFS, existe el sistema de ficheros clásico de UNIX, más ligero y habitual en instalaciones mínimas. ¿Cuál es?",
+      "options": [
+        "ReFS",
+        "`ext4`",
+        "XFS",
+        "UFS2"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "UFS2 (Unix File System) es el sistema de ficheros tradicional de FreeBSD: sencillo y ligero, pensado para instalaciones pequeñas, frente a ZFS, que es más potente pero también más pesado.",
+      "whyNot": {
+        "0": "ReFS es un sistema de ficheros de Windows Server para grandes volúmenes de datos.",
+        "1": "ext4 es el sistema habitual de Debian y Ubuntu en Linux.",
+        "2": "XFS es el sistema habitual de Rocky Linux y de la familia Red Hat."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t60",
+      "q": "En un Windows Server con volúmenes NTFS quieres que solo cierto usuario pueda abrir unos documentos concretos, cifrándolos sin cifrar el resto del disco. ¿Qué función usas?",
+      "options": [
+        "BitLocker",
+        "EFS",
+        "VSS",
+        "DFS"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "EFS (Encrypting File System) es una función de NTFS que cifra de forma transparente los ficheros o carpetas que elijas; solo los abre quien tiene la clave asociada a su cuenta.",
+      "whyNot": {
+        "0": "BitLocker cifra el volumen entero, no ficheros o carpetas sueltos.",
+        "2": "VSS (Volume Shadow Copy Service) crea instantáneas de un volumen; no cifra nada.",
+        "3": "DFS agrupa carpetas compartidas de varios servidores bajo un mismo nombre; no cifra."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t61",
+      "q": "En un equipo con BIOS clásica, el instalador de Debian te ofrece el particionado guiado sobre todo el disco con todos los ficheros en una sola partición. Además de la raíz `/`, ¿qué crea?",
+      "options": [
+        "Una partición para `/home`",
+        "Una partición para `/var`",
+        "Un área de intercambio (swap)",
+        "Un volumen lógico para `/srv`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Este esquema deja la raíz `/` en ext4 con todo dentro y reserva además una zona de intercambio (swap), que el sistema usa como memoria de reserva cuando se llena la RAM.",
+      "whyNot": {
+        "0": "Separar `/home` en su propia partición corresponde a otro esquema del instalador, no a este.",
+        "1": "Separar `/var` y `/tmp` también es de otro esquema; aquí todo va en la raíz.",
+        "3": "Este esquema no usa LVM ni crea volúmenes lógicos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t62",
+      "q": "Un compañero monta su disco en fstab con `/dev/sdb1` y tú con `UUID=…`. Añadís un segundo disco, reiniciáis y a él se le monta el disco equivocado, pero a ti no. ¿Por qué?",
+      "options": [
+        "Porque el UUID hace que el disco se lea más deprisa",
+        "Porque el UUID se conserva aunque se vuelva a formatear",
+        "Porque el UUID acompaña al sistema de ficheros, no a la letra",
+        "Porque `/etc/fstab` ya no admite nombres como `/dev/sdb1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Nombres como `sdb` o `sdc` los asigna el kernel según el orden en que detecta los discos, y pueden cambiar al reiniciar. El UUID se guarda dentro del sistema de ficheros, así que lo localiza aunque el disco cambie de letra.",
+      "whyNot": {
+        "0": "El UUID solo sirve para localizar el disco; no tiene ningún efecto en la velocidad de lectura.",
+        "1": "Al formatear se crea un UUID nuevo, así que no se conserva; y eso no explica lo que ocurre aquí.",
+        "3": "fstab sí admite rutas `/dev`; funcionan, pero son menos fiables porque la letra puede cambiar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t63",
+      "q": "Tu servidor Rocky Linux tiene todo el sistema en una sola partición y un usuario acaba de llenar el disco copiando vídeos a su carpeta personal. ¿Qué cambio evita que vuelva a pasar?",
+      "options": [
+        "Cambiar los permisos de `/home` a `700`",
+        "Poner `/home` en su propia partición, aparte de `/`",
+        "Montar `/home` con la opción `noexec` en `/etc/fstab`",
+        "Mover solo `/var/log` a otra partición"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Si `/home` es una partición propia, lo que escriban los usuarios solo llena esa partición y `/` conserva su espacio. Es el particionado preventivo: separar lo que puede crecer sin control para que un fallo no tumbe el sistema.",
+      "whyNot": {
+        "0": "Los permisos controlan quién puede entrar, no cuánto espacio se gasta.",
+        "2": "`noexec` impide ejecutar programas desde esa partición; no limita cuánto espacio se ocupa, así que `/` se llenaría igual.",
+        "3": "Separar `/var/log` protege frente a logs desbocados, pero aquí quien llena el disco es `/home`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t64",
+      "q": "En FreeBSD con ZFS quieres que `zroot/home` no pase de 50 GB sin crear ninguna partición nueva. ¿Qué ejecutas para fijarlo y para comprobarlo después?",
+      "options": [
+        "`zpool set quota=50G zroot` y `zpool get quota zroot`",
+        "`zfs set reservation=50G zroot/home` y `zfs get reservation zroot/home`",
+        "`zfs set quota=50G zroot/home` y `zfs get quota zroot/home`",
+        "`tunefs -m 50 /home` y `tunefs -p /home`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En ZFS cada zona importante puede ser un dataset (un sistema de ficheros dentro del pool de discos) y la propiedad `quota` le pone un tope de tamaño. Con `zfs get quota` ves el valor fijado; no hace falta ninguna partición aparte.",
+      "whyNot": {
+        "0": "`quota` es una propiedad de los datasets (`zfs`), no del pool (`zpool`); además limitaría todo el pool, no solo `/home`.",
+        "1": "`reservation` garantiza un mínimo de espacio al dataset; no le pone techo, así que los usuarios podrían seguir creciendo.",
+        "3": "`tunefs` ajusta parámetros de UFS, no de ZFS, y `-m` cambia el porcentaje de espacio reservado, no un tope en GB."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t65",
+      "q": "Un cliente sube ficheros sin parar a su carpeta de datos en Windows Server. Quieres que, al llegar a un límite, la escritura se corte y el servidor siga funcionando. ¿Qué configuras?",
+      "options": [
+        "Una cuota de aviso de FSRM que notifica al pasar el límite",
+        "Un volumen RAID 5 de discos dinámicos para los datos",
+        "Una cuota estricta de FSRM sobre esa carpeta",
+        "Mover los datos a `D:\\` y revisar el espacio libre cada día"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "FSRM (File Server Resource Manager) es el rol de Windows Server que gestiona cuotas por carpeta. Una cuota estricta (hard quota) corta la escritura al llegar al tamaño fijado, así que el cliente no puede llenar el volumen.",
+      "whyNot": {
+        "0": "Una cuota de aviso (soft quota) solo notifica o registra el evento al pasar el límite; no corta la escritura.",
+        "1": "RAID 5 da tolerancia a que falle un disco, pero no limita lo que ocupa cada cliente; el volumen se podría llenar igual.",
+        "3": "Mover los datos solo cambia el sitio donde se llena el disco, y mirar el espacio a mano no impide que se siga escribiendo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t66",
+      "q": "Ya tienes FSRM instalado y quieres crear en `E:\\datos\\nfs` una cuota de 20 GB que bloquee las escrituras al llegar al límite. ¿Qué ejecutas?",
+      "options": [
+        "`Resize-Partition -DriveLetter E -Size 20GB`",
+        "`New-FsrmQuota -Path E:\\datos\\nfs -Size 20GB -SoftLimit:$true`",
+        "`Set-FsrmQuota -Path E:\\datos\\nfs -Size 20GB -SoftLimit:$false`",
+        "`New-FsrmQuota -Path E:\\datos\\nfs -Size 20GB -SoftLimit:$false`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`New-FsrmQuota` crea una cuota nueva sobre una carpeta. Con `-SoftLimit:$false` la cuota es estricta (hard quota): bloquea las escrituras cuando se alcanzan los 20 GB.",
+      "whyNot": {
+        "0": "`Resize-Partition` cambia el tamaño de una partición del disco; no pone límite a una carpeta.",
+        "1": "`-SoftLimit:$true` crea una cuota blanda: avisa al pasar el límite pero deja seguir escribiendo.",
+        "2": "`Set-FsrmQuota` modifica una cuota que ya existe; aquí todavía no hay ninguna que cambiar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t67",
+      "q": "La carpeta `E:\\datos\\oracle` ya tiene una cuota FSRM de 20 GB y la base de datos necesita 30 GB. ¿Qué ejecutas para subir el límite sin crear otra cuota?",
+      "options": [
+        "`New-FsrmQuota -Path E:\\datos\\oracle -Size 30GB`",
+        "`Resize-Partition -DriveLetter E -Size 30GB`",
+        "`Get-FsrmQuota -Path E:\\datos\\oracle`",
+        "`Set-FsrmQuota -Path E:\\datos\\oracle -Size 30GB`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Set-FsrmQuota` modifica las propiedades de una cuota que ya existe, como su `-Size`, identificándola por la ruta. La carpeta conserva su cuota y solo cambia el tope.",
+      "whyNot": {
+        "0": "`New-FsrmQuota` intenta crear una cuota nueva en una ruta que ya tiene una; no sirve para cambiar el tamaño.",
+        "1": "`Resize-Partition` cambia el tamaño de la partición entera, no el tope de una carpeta.",
+        "2": "`Get-FsrmQuota` solo consulta la cuota actual; no la modifica."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t68",
+      "q": "Al revisar una carpeta con `Get-FsrmQuota`, ¿qué combinación de valores indica que la cuota está activa y bloquea las escrituras al superar su tamaño?",
+      "options": [
+        "`SoftLimit = False` y `Disabled = True`",
+        "`SoftLimit = False` y `Disabled = False`",
+        "`SoftLimit = True` y `Disabled = True`",
+        "`SoftLimit = True` y `Disabled = False`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`SoftLimit = False` significa cuota estricta (corta la escritura al llegar al tamaño) y `Disabled = False` que la cuota está habilitada. Hacen falta las dos cosas a la vez: estricta y activa.",
+      "whyNot": {
+        "0": "Es estricta, pero está deshabilitada (`Disabled = True`), así que no se aplica.",
+        "2": "Es blanda y además está deshabilitada: ni avisa ni bloquea.",
+        "3": "Está activa, pero es blanda: solo avisa al superar el tamaño y no impide escribir."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t69",
+      "q": "En Windows Server quieres poder crear cuotas por carpeta. ¿Qué característica instalas con `Install-WindowsFeature`?",
+      "options": [
+        "`FS-DFS-Namespace`",
+        "`FS-Data-Deduplication`",
+        "`FS-Resource-Manager`",
+        "`FS-BranchCache`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "FSRM (File Server Resource Manager) es la función de Windows Server que permite crear cuotas por carpeta, filtros de ficheros e informes. Se instala con `Install-WindowsFeature FS-Resource-Manager`.",
+      "whyNot": {
+        "0": "`FS-DFS-Namespace` agrupa carpetas compartidas de varios servidores bajo una sola ruta; no limita su tamaño.",
+        "1": "`FS-Data-Deduplication` elimina datos duplicados para ahorrar espacio, pero no fija un máximo por carpeta.",
+        "3": "`FS-BranchCache` guarda contenido en caché para oficinas remotas y ahorrar ancho de banda; no pone cuotas."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t70",
+      "q": "En Windows Server has puesto una cuota estricta de 5 GB a `E:\\clientes`, un volumen distinto del sistema `C:`. Un cliente intenta copiar 8 GB. ¿Qué resultado demuestra que la protección funciona?",
+      "options": [
+        "La copia se corta a los 5 GB y el servidor deja de dar servicio",
+        "La copia termina y FSRM solo anota un aviso en el registro",
+        "La copia sigue y el exceso se guarda automáticamente en `C:`",
+        "La copia se corta al llegar a 5 GB y `C:` conserva su espacio libre"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Una cuota estricta corta la escritura justo al llegar al límite. Como los datos están en otro volumen, `C:` no se llena y el servidor sigue funcionando con normalidad.",
+      "whyNot": {
+        "0": "Una cuota solo bloquea escrituras en esa carpeta; el servidor y sus servicios siguen funcionando.",
+        "1": "Si la copia completa los 8 GB, la cuota no ha bloqueado nada: eso es lo que hace una cuota blanda, que solo avisa.",
+        "2": "FSRM no redirige el exceso a otro volumen: rechaza la escritura que superaría el tamaño."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t71",
+      "q": "Has llevado los datos de tus servicios a un volumen `E:` y has puesto una cuota estricta de FSRM en la carpeta de cada servicio. ¿De qué riesgo protege cada medida?",
+      "options": [
+        "`E:` protege `C:` y la cuota de cada carpeta aísla un servicio de otro",
+        "`E:` y las cuotas protegen solo `C:`; los servicios no se aíslan entre sí",
+        "`E:` y las cuotas aíslan cada servicio; `C:` queda sin protección",
+        "`E:` aísla a los servicios entre sí y la cuota de carpeta protege `C:`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Son dos barreras distintas. Tener los datos en otro volumen impide que lleguen a llenar `C:`. Pero dentro de `E:` conviven varios servicios, y lo que evita que uno se coma el espacio de los demás es la cuota de su carpeta.",
+      "whyNot": {
+        "1": "Sin cuota por carpeta, un servicio podría llenar `E:` y dejar sin espacio a los demás; la cuota sí los aísla.",
+        "2": "Tener los datos fuera de `C:` es justo lo que protege el volumen del sistema.",
+        "3": "Está invertido: los servicios comparten `E:`, así que el volumen no los separa; lo que protege `C:` es que los datos estén fuera de él."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t72",
+      "q": "Un programa de Windows Server escribe siempre en `C:\\app\\logs` y no puedes cambiarle la ruta. Quieres que esos datos acaben en `E:\\app\\logs`, que tiene cuota estricta. ¿Qué haces?",
+      "options": [
+        "Borrar `C:\\app\\logs` y esperar a que el programa use `E:` solo",
+        "Mapear `E:\\app\\logs` como unidad de red con `net use`",
+        "Crear en `C:\\app\\logs` una Directory Junction que apunte a `E:\\app\\logs`",
+        "Crear un acceso directo `.lnk` de `C:\\app\\logs` hacia `E:\\app\\logs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Una Directory Junction es un enlace del sistema NTFS que hace que una carpeta apunte a otra ubicación, incluso en otro volumen, sin que el programa lo note. Sigue escribiendo en `C:\\app\\logs`, pero los datos acaban en `E:`, donde actúa la cuota.",
+      "whyNot": {
+        "0": "El programa tiene la ruta fija: si no existe, la volverá a crear en `C:` o dará error.",
+        "1": "`net use` asigna letras de unidad a recursos de red; no redirige una ruta concreta de `C:`.",
+        "3": "Un `.lnk` es un acceso directo para el Explorador; un programa que abre `C:\\app\\logs` no lo sigue como si fuera una carpeta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t73",
+      "q": "Has creado una Directory Junction en `C:\\app\\db` que apunta a `E:\\app\\db`. ¿Qué propiedades de `Get-Item C:\\app\\db` confirman que es una unión y adónde apunta?",
+      "options": [
+        "`LinkType` y `Target`",
+        "`Mode` y `Parent`",
+        "`FullName` y `PSDrive`",
+        "`Attributes` y `LastWriteTime`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Get-Item` muestra `LinkType`, que vale `Junction` si la carpeta es una unión NTFS, y `Target`, que indica la carpeta a la que apunta. Con esas dos compruebas el tipo de enlace y el destino.",
+      "whyNot": {
+        "1": "`Mode` incluye una `l` en los enlaces, pero no su destino, y `Parent` es la carpeta que contiene el enlace.",
+        "2": "`FullName` es la ruta de la propia carpeta y `PSDrive` la unidad en que está; ninguna dice adónde redirige un enlace.",
+        "3": "`Attributes` puede mostrar `ReparsePoint`, pero no el destino, y `LastWriteTime` es una fecha de modificación."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t74",
+      "q": "El disco del sistema de un Windows Server está totalmente asignado, pero `C:` tiene mucho espacio libre. Quieres crear un volumen NTFS nuevo sin borrar `C:`. ¿Qué cmdlet ejecutas primero?",
+      "options": [
+        "`New-Partition`",
+        "`Resize-Partition`",
+        "`Remove-Partition`",
+        "`Format-Volume`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Resize-Partition` con un `-Size` menor reduce la partición existente sin borrarla y deja espacio sin asignar. Después ya puedes crear la partición nueva con `New-Partition` y darle formato con `Format-Volume`.",
+      "whyNot": {
+        "0": "`New-Partition` necesita espacio sin asignar en el disco, y ahora mismo no lo hay.",
+        "2": "`Remove-Partition` elimina la partición con todos sus datos, justo lo que quieres evitar.",
+        "3": "`Format-Volume` crea el sistema de ficheros en un volumen y borra lo que tenga; no libera espacio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t75",
+      "q": "En Windows Server instalas un servicio de ficheros y llevas a `E:\\datos`, con cuota, todo lo que crece con el uso. ¿Qué puedes dejar sin problema en `C:`?",
+      "options": [
+        "Los ficheros que suben los usuarios",
+        "El registro de actividad (logs)",
+        "La base de datos SQLite de usuarios",
+        "El ejecutable del programa"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El ejecutable tiene un tamaño fijo y no crece con el uso, así que puede quedarse en `C:`. Lo que crece (usuarios, bases de datos, logs) es lo que interesa aislar en un volumen con cuota.",
+      "whyNot": {
+        "0": "Los ficheros que suben los usuarios son lo que más espacio ocupa; deben ir al volumen limitado.",
+        "1": "Los logs crecen con cada operación y pueden llenar el disco; conviene limitarlos.",
+        "2": "La base de datos crece con cada usuario y cada operación; hay que llevarla al volumen con cuota."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t76",
+      "q": "En Rocky Linux acabas de preparar `/home` y ejecutas `df -h / /home`. ¿Qué verás en la salida si `/home` es una partición independiente de `/`?",
+      "options": [
+        "Las dos líneas muestran un porcentaje de uso bajo",
+        "Las dos líneas muestran el mismo dispositivo y el mismo espacio libre",
+        "La línea de `/home` muestra `/` como punto de montaje",
+        "Cada línea tiene un dispositivo distinto y su propio punto de montaje"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`df` indica en cada línea el dispositivo (`Filesystem`) y el punto de montaje (`Mounted on`). Si `/home` tiene su propia partición verás un dispositivo distinto al de `/`, cada uno con su espacio; llenar `/home` no agota `/`.",
+      "whyNot": {
+        "0": "Que ahora haya poco uso no dice si están separadas; describe el estado de hoy, no la estructura.",
+        "1": "Si ambas rutas dan el mismo dispositivo, `/home` es un directorio dentro de `/` y comparten espacio.",
+        "2": "Si `df` dice que `/home` está montado en `/`, significa que `/home` es parte de la raíz."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t77",
+      "q": "En un servidor Rocky Linux alojas un servicio de repositorios Git y otro de subidas por FTP. Quieres que, si uno crece sin control, no deje sin espacio ni al otro ni a `/`. ¿Qué haces?",
+      "options": [
+        "Montar el mismo volumen XFS en los dos directorios de datos",
+        "Dar a cada servicio su propio volumen montado en su directorio de datos",
+        "Crear un directorio por servicio dentro de `/`, con propietarios distintos",
+        "Poner los dos servicios en una sola partición aparte, sin cuotas"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada volumen tiene su propia capacidad: si el de un servicio se llena, los demás servicios y `/` siguen con espacio. Es el particionado preventivo aplicado servicio a servicio.",
+      "whyNot": {
+        "0": "Montar el mismo volumen dos veces hace que ambos servicios usen los mismos bloques, así que se pisarían el espacio.",
+        "2": "Un directorio dentro de `/` comparte los bloques de la raíz; el propietario controla el acceso, no el espacio.",
+        "3": "Protege `/`, pero los dos servicios comparten esa partición y uno podría dejar sin espacio al otro."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t78",
+      "q": "Los ficheros subidos por FTP van a una partición XFS propia y no has activado cuotas. Si los usuarios suben sin parar, ¿qué límite tiene el espacio que pueden ocupar?",
+      "options": [
+        "La capacidad de esa partición",
+        "Los permisos `755` de los directorios personales",
+        "La suma de todos los discos del servidor",
+        "El espacio libre de `/`, que se va gastando también"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Sin cuotas, el único tope es el tamaño del sistema de ficheros donde se escribe. Como el FTP está en su partición, al llenarse solo falla esa; `/` no se toca.",
+      "whyNot": {
+        "1": "Los permisos deciden quién puede leer o escribir, no cuántos bloques se pueden ocupar.",
+        "2": "Una partición no se amplía con espacio de otros discos al llenarse; tiene un tamaño fijo.",
+        "3": "`/` no interviene: los datos van a la otra partición, que tiene su propio espacio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t79",
+      "q": "En Rocky Linux quieres que el crecimiento de las bases de datos de MariaDB no pueda llenar `/var` ni `/`. ¿Qué directorio montas en un volumen aparte?",
+      "options": [
+        "`/var/lib/mysql`",
+        "`/usr/lib64/mysql`",
+        "`/etc/my.cnf.d`",
+        "`/var/log/mariadb`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "MariaDB guarda por defecto sus bases de datos en `/var/lib/mysql`. Si ese directorio es un volumen propio, aunque las bases crezcan sin parar solo se llena ese volumen y `/var` y `/` quedan a salvo.",
+      "whyNot": {
+        "1": "`/usr/lib64/mysql` contiene bibliotecas del programa, que tienen tamaño fijo.",
+        "2": "`/etc/my.cnf.d` guarda ficheros de configuración, que apenas ocupan.",
+        "3": "`/var/log/mariadb` contiene los registros, no las bases de datos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t80",
+      "q": "Vas a instalar Squid en Rocky Linux y quieres que su caché de objetos no pueda llenar `/`. ¿Qué directorio montas en un volumen XFS propio?",
+      "options": [
+        "`/var/log/squid`",
+        "`/var/spool/squid`",
+        "`/etc/squid`",
+        "`/usr/share/squid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Rocky Linux Squid guarda su caché de objetos en `/var/spool/squid`, y esa caché va creciendo. Montar ahí un volumen propio impide que llene la raíz.",
+      "whyNot": {
+        "0": "`/var/log/squid` guarda los registros de actividad, no los objetos en caché.",
+        "2": "`/etc/squid` contiene la configuración, que apenas ocupa.",
+        "3": "`/usr/share/squid` contiene ficheros fijos del programa, como las páginas de error."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t81",
+      "q": "El proxy FreeBSD ya tiene Squid instalado desde `pkg`. Para que su caché no pueda ocupar más de lo previsto, crearás un dataset ZFS con `quota`. ¿Qué punto de montaje le das?",
+      "options": [
+        "`/usr/local/etc/squid`",
+        "`/var/log/squid`",
+        "`/var/squid/cache`",
+        "`/var/spool/squid`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El paquete de Squid en FreeBSD guarda la caché en `/var/squid/cache`. El dataset con `quota` se monta ahí para que la caché no pase del tamaño fijado.",
+      "whyNot": {
+        "0": "`/usr/local/etc/squid` es donde está `squid.conf`, la configuración.",
+        "1": "`/var/log/squid` guarda los registros, no los objetos en caché.",
+        "3": "`/var/spool/squid` es la ruta de la caché en Linux (por ejemplo Rocky), no en FreeBSD."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t82",
+      "q": "En FreeBSD vas a poner la base de datos de OpenLDAP (`slapd`) en un dataset ZFS con `quota`. ¿Qué directorio es el que montas?",
+      "options": [
+        "`/var/lib/ldap`",
+        "`/usr/local/etc/openldap`",
+        "`/var/db/openldap-data`",
+        "`/var/run/openldap`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En FreeBSD `slapd` guarda su base de datos en `/var/db/openldap-data`. Un dataset con `quota` montado ahí limita su crecimiento sin afectar al resto del sistema.",
+      "whyNot": {
+        "0": "`/var/lib/ldap` es la ruta de la base en distribuciones Linux como Rocky, no en FreeBSD.",
+        "1": "`/usr/local/etc/openldap` contiene los ficheros de configuración.",
+        "3": "`/var/run/openldap` guarda ficheros temporales como el PID, no la base de datos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t83",
+      "q": "En FreeBSD quieres fijar el máximo de espacio que pueden usar un dataset ZFS y todos los datasets que cuelgan de él. ¿Qué propiedad usas?",
+      "options": [
+        "`compression`",
+        "`reservation`",
+        "`refquota`",
+        "`quota`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`quota` es el techo de espacio de un dataset, contando también los datasets que cuelgan de él. Se fija con `zfs set quota=<tamaño>` o al crearlo con `-o quota=`.",
+      "whyNot": {
+        "0": "`compression` comprime los datos al escribirlos; no limita el espacio.",
+        "1": "`reservation` garantiza un mínimo de espacio reservado para el dataset; no limita cuánto puede crecer.",
+        "2": "`refquota` también pone un tope, pero cuenta solo los datos del propio dataset, sin descendientes ni snapshots."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t84",
+      "q": "En FreeBSD quieres crear el dataset `zroot/datos`, montado automáticamente en `/srv/datos`, que no pueda pasar de 10 GB. ¿Qué orden usas?",
+      "options": [
+        "`zfs create -o mountpoint=/srv/datos -o reservation=10G zroot/datos`",
+        "`zpool create -o mountpoint=/srv/datos -o quota=10G zroot/datos`",
+        "`zfs create -o mountpoint=/srv/datos -o quota=10G zroot/datos`",
+        "`mount -o quota=10G zroot/datos /srv/datos`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`zfs create` crea un dataset dentro de un pool existente. `-o mountpoint=` fija dónde se monta automáticamente, sin tocar `/etc/fstab`, y `-o quota=` el tope de espacio.",
+      "whyNot": {
+        "0": "`reservation` garantiza un mínimo de espacio; no limita el máximo, así que el dataset podría seguir creciendo.",
+        "1": "`zpool create` crea un pool nuevo a partir de discos; no sirve para añadir un dataset a un pool que ya existe.",
+        "3": "`quota` no es una opción de `mount`; en ZFS los límites son propiedades del dataset."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t85",
+      "q": "En FreeBSD, `zroot/home` tiene `quota=50G`, ya los ha alcanzado y el pool aún tiene 200 GB libres. Un usuario intenta guardar otro fichero. ¿Qué pasa?",
+      "options": [
+        "El fichero se guarda en el dataset de la raíz",
+        "ZFS rechaza la escritura porque superaría la cuota",
+        "Todos los datasets del pool pasan a solo lectura",
+        "El dataset crece automáticamente con el espacio libre del pool"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La cuota es un tope firme para el dataset: aunque el pool tenga espacio libre, ZFS rechaza las escrituras que harían superar ese límite y el programa recibe un error de falta de espacio.",
+      "whyNot": {
+        "0": "ZFS no redirige datos a otro dataset; cada dataset tiene su propio espacio.",
+        "2": "Llegar al límite de un dataset no afecta a los demás datasets del pool.",
+        "3": "El dataset no crece por encima de su `quota`, por mucho espacio que quede en el pool."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t86",
+      "q": "Ejecutas `zfs get quota zroot/home` y la columna `SOURCE` muestra `local`. ¿Qué significa?",
+      "options": [
+        "La cuota se calcula con el espacio libre que hay en ese momento",
+        "El valor se fijó explícitamente en ese dataset",
+        "La cuota solo afecta a los usuarios locales, no a los de red",
+        "El dataset está en un disco conectado a la propia máquina"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La columna `SOURCE` indica de dónde sale el valor de la propiedad. `local` quiere decir que se fijó expresamente en ese dataset (por ejemplo con `zfs set quota=`) y no es el valor por defecto.",
+      "whyNot": {
+        "0": "La cuota es un número fijado por el administrador; el espacio libre actual se ve aparte, en la columna `avail`.",
+        "2": "La cuota se aplica a todo lo que se escriba en el dataset, sea cual sea el usuario.",
+        "3": "`SOURCE` habla del origen del valor de la propiedad, no de cómo está conectado el disco."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t87",
+      "q": "Con `zfs list -o name,used,avail,quota,mountpoint`, ¿qué columna te dice cuánto espacio puede seguir escribiéndose en cada dataset?",
+      "options": [
+        "`avail`",
+        "`name`",
+        "`quota`",
+        "`used`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En `zfs list`, `avail` muestra el espacio que aún se puede escribir, teniendo en cuenta los límites del dataset (como su quota) y los del pool.",
+      "whyNot": {
+        "1": "`name` es solo el nombre del dataset.",
+        "2": "`quota` es el tope configurado, no lo que queda libre.",
+        "3": "`used` es el espacio que ya está ocupado, no lo que queda."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t88",
+      "q": "En FreeBSD, la exportación NFS de `zroot/nfs` permite escritura y el dataset tiene espacio, pero los clientes no pueden escribir. ¿Qué ejecutas para ver si ZFS lo tiene en solo lectura?",
+      "options": [
+        "`zfs get mountpoint zroot/nfs`",
+        "`zpool status zroot`",
+        "`zfs get readonly zroot/nfs`",
+        "`zfs get quota zroot/nfs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La propiedad `readonly` decide si se puede escribir en el dataset. `zfs get readonly` muestra `on` (solo lectura) u `off`; si es `off`, el bloqueo viene de otro sitio, como los permisos o la exportación.",
+      "whyNot": {
+        "0": "`mountpoint` dice dónde se monta el dataset, no si es de solo lectura.",
+        "1": "`zpool status` informa de la salud del pool y sus discos, no de propiedades de un dataset.",
+        "3": "`quota` informa del tope de tamaño, no de si se puede escribir."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t89",
+      "q": "En un servidor FreeBSD con ZFS conviven un gestor de contenidos web y una base de datos PostgreSQL. ¿Qué diseño hace que las subidas de la web no consuman el espacio de la base de datos, ni al revés?",
+      "options": [
+        "Un solo dataset con una quota común para la web y la base de datos",
+        "Un dataset con quota para la web y otro con quota para la base",
+        "Un dataset solo para la base de datos y la web directamente en `/`",
+        "Un dataset para los logs de la web y otro para los de la base de datos"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Si cada servicio que crece tiene su propio dataset con su `quota`, el límite de uno no afecta al otro: las subidas solo pueden llenar su dataset y la base de datos el suyo.",
+      "whyNot": {
+        "0": "Con una quota común compiten: las subidas podrían gastar todo el límite y dejar sin espacio a la base.",
+        "2": "La base queda limitada, pero la web sigue escribiendo en `/` y podría llenarla.",
+        "3": "Separar los logs no limita el crecimiento de las subidas ni de los datos de la base."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t90",
+      "q": "Un directorio `/srv/app` ya contiene ficheros, algunos ocultos como `.env`, y vas a montar un volumen nuevo encima. ¿Cómo conservas ese contenido?",
+      "options": [
+        "Montar el volumen y buscar después los ficheros originales dentro de él",
+        "Moverlo antes con `mv /srv/app/* /tmp/copia/`, montar y devolverlo",
+        "Montar el volumen: el sistema mezcla el contenido viejo con el nuevo",
+        "Copiarlo antes con `cp -a /srv/app/. /tmp/copia/`, montar y devolverlo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Al montar un volumen sobre un directorio, lo que había debajo queda oculto mientras dure el montaje. Por eso hay que sacar el contenido antes y copiarlo al volumen después. La `/.` final incluye los ficheros ocultos y `-a` conserva permisos y dueños.",
+      "whyNot": {
+        "0": "Los ficheros originales siguen en el disco, pero quedan tapados por el montaje; dentro del volumen nuevo no están.",
+        "1": "El comodín `*` no incluye los ficheros que empiezan por punto, así que los ocultos se quedarían bajo el montaje.",
+        "2": "Un montaje normal no fusiona contenidos: el volumen tapa por completo lo que había en el directorio."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t91",
+      "q": "Tienes `/etc/vpn` con claves privadas y permisos estrictos. Has montado temporalmente un volumen nuevo en `/mnt/nuevo` y quieres llevarle el contenido sin perder dueños ni permisos. ¿Qué comando usas?",
+      "options": [
+        "`cp -a /etc/vpn/. /mnt/nuevo/`",
+        "`cp -R /mnt/nuevo/. /etc/vpn/`",
+        "`cp -a /mnt/nuevo/. /etc/vpn/`",
+        "`cp -R /etc/vpn/. /mnt/nuevo/`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`cp -a` (modo archivo) copia de forma recursiva conservando dueños, permisos y fechas. El origen va primero y el destino después, y la `/.` final copia también los ficheros ocultos de dentro.",
+      "whyNot": {
+        "1": "Además de ir en sentido inverso, `-R` no conserva dueños ni permisos.",
+        "2": "Está invertido: copiaría desde el volumen nuevo, que está vacío, hacia `/etc/vpn`, y el contenido original no se movería.",
+        "3": "`-R` copia de forma recursiva, pero no pide conservar dueños, permisos ni fechas: los ficheros nuevos salen con los del usuario que copia."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t92",
+      "q": "En Rocky Linux vas a poner un volumen XFS en `/var/lib/mysql` y el servicio `mariadb` guardará ahí sus datos como usuario `mysql`. ¿En qué orden lo preparas?",
+      "options": [
+        "Arrancar `mariadb`, luego `mount` y por último `chown -R mysql:mysql`",
+        "Arrancar `mariadb`, luego `chown -R mysql:mysql` y por último `mount`",
+        "`chown -R mysql:mysql`, luego `mount` y por último arrancar `mariadb`",
+        "`mount`, luego `chown -R mysql:mysql` y por último arrancar `mariadb`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Primero se monta el volumen; después se da la propiedad al usuario del servicio sobre el directorio ya montado, y solo entonces arranca el servicio, que crea sus datos ya dentro del volumen.",
+      "whyNot": {
+        "0": "El servicio crearía sus bases en la raíz y el montaje posterior las taparía.",
+        "1": "Los datos nacerían en la raíz y, al montar después, el volumen nuevo los taparía.",
+        "2": "El `chown` afectaría al directorio de debajo, que queda oculto al montar; el volumen seguiría siendo de `root`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t93",
+      "q": "Una partición XFS (`/dev/sdb1` hoy) debe quedar montada en `/datos` cada vez que arranque Rocky Linux, aunque al añadir discos se renumeren los `sdX`. ¿Cuál es la línea correcta de `/etc/fstab`?",
+      "options": [
+        "`UUID=<uuid> /datos xfs defaults 0 0`",
+        "`/dev/sdb1 /datos xfs defaults 0 0`",
+        "`UUID=<uuid> /datos xfs noauto 0 0`",
+        "`/dev/sdb1 /datos xfs noauto 0 0`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El UUID identifica el sistema de ficheros y no cambia aunque cambie el nombre del dispositivo. Con `defaults` la línea incluye `auto`, así que se monta en cada arranque.",
+      "whyNot": {
+        "1": "`/dev/sdb1` es un nombre que puede cambiar al añadir discos, y entonces se montaría otra partición.",
+        "2": "El UUID es estable, pero `noauto` hace que la línea no se monte al arrancar; solo se montaría a mano.",
+        "3": "Mezcla un nombre inestable con `noauto`: falla en las dos cosas."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap04-l07"
+    },
+    {
+      "id": "cap04-t94",
+      "q": "En Rocky Linux has movido las bases de MariaDB a un volumen XFS propio y quieres confirmar, desde el cliente `mysql`, en qué carpeta guarda ahora sus datos. ¿Qué consulta lanzas?",
+      "options": [
+        "`SELECT @@datadir;`",
+        "`SELECT @@version;`",
+        "`SHOW TABLES;`",
+        "`SHOW DATABASES;`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`SELECT @@datadir;` devuelve la carpeta donde MariaDB guarda realmente sus bases. Si esa ruta está dentro del volumen montado (`findmnt -T <ruta>` te dice qué dispositivo la respalda), el servicio usa el volumen y no la raíz.",
+      "whyNot": {
+        "1": "`@@version` devuelve la versión del servidor.",
+        "2": "`SHOW TABLES;` lista las tablas de la base seleccionada.",
+        "3": "`SHOW DATABASES;` lista los nombres de las bases, no dónde están en disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t95",
+      "q": "Montas un volumen XFS en `/srv/subidas` con una orden que oculta los errores (`mount ... 2>/dev/null || true`). Antes de aceptar subidas quieres confirmar que de verdad está montado y ver qué dispositivo lo respalda. ¿Qué ejecutas?",
+      "options": [
+        "`ls -ld /srv/subidas`",
+        "`cat /etc/fstab`",
+        "`stat -c %U /srv/subidas`",
+        "`findmnt -M /srv/subidas`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`findmnt -M <ruta>` busca esa ruta entre los montajes activos y muestra el dispositivo, el tipo y las opciones. Si no hay nada montado ahí, no devuelve nada.",
+      "whyNot": {
+        "0": "`ls -ld` muestra permisos y dueño del directorio, haya o no un montaje.",
+        "1": "`/etc/fstab` lista lo configurado para el arranque, que puede no estar montado ahora.",
+        "2": "`stat -c %U` muestra el propietario del directorio, no si hay un volumen montado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t96",
+      "q": "Con `parted` sobre un disco nuevo y vacío, ¿qué subcomando crea la tabla de particiones GPT antes de definir ninguna partición?",
+      "options": [
+        "`print free`",
+        "`rescue 1MiB 10GiB`",
+        "`mklabel gpt`",
+        "`mkpart primary 1MiB 10GiB`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mklabel gpt` crea la tabla de particiones de tipo GPT. Sin tabla `parted` no tiene dónde apuntar las particiones. Hazlo solo en discos vacíos, porque sustituye la tabla anterior.",
+      "whyNot": {
+        "0": "`print free` solo muestra las particiones y los huecos libres.",
+        "1": "`rescue` intenta recuperar una partición perdida entre dos posiciones; no crea la tabla.",
+        "3": "`mkpart` añade una partición a una tabla que ya existe."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t97",
+      "q": "Acabas de conectar un disco vacío y abres `fdisk` sobre él. ¿Qué teclas pulsas en su menú para crear una partición nueva y dejar guardada la tabla en el disco?",
+      "options": [
+        "`d` y luego `w`",
+        "`n` y luego `w`",
+        "`n` y luego `q`",
+        "`p` y luego `w`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En el menú de `fdisk`, `n` crea una partición nueva y `w` escribe la tabla en el disco. Hasta pulsar `w` los cambios solo existen en memoria.",
+      "whyNot": {
+        "0": "`d` borra una partición existente; en un disco vacío no hay nada que borrar y no crea ninguna.",
+        "2": "`q` sale sin guardar: la partición creada se pierde.",
+        "3": "`p` solo imprime la tabla actual; con `w` escribirías, pero sin haber creado nada."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap04-t98",
+      "q": "En Rocky Linux, con SELinux en modo Enforcing, has registrado con `semanage fcontext` una regla para `/datos/web(/.*)?` y ya hay ficheros dentro. ¿Qué orden aplica esa regla a los ficheros existentes?",
+      "options": [
+        "`restorecon -R -v /datos/web`",
+        "`chown -R apache:apache /datos/web`",
+        "`chmod 750 /datos/web`",
+        "`setsebool -P httpd_enable_homedirs 1`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`semanage fcontext` solo apunta la regla: qué etiqueta SELinux debe tener cada ruta. `restorecon` la aplica a los ficheros que ya existen; `-R` recorre las subcarpetas y `-v` muestra qué cambia.",
+      "whyNot": {
+        "1": "`chown` cambia el propietario y el grupo, que no son la etiqueta SELinux.",
+        "2": "`chmod` cambia los permisos normales, no el contexto SELinux.",
+        "3": "`setsebool -P` activa o desactiva un booleano de la política; no etiqueta ficheros."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t99",
+      "q": "Quieres cambiar ahora mismo el tipo SELinux de todo el árbol `/datos/web` a `httpd_sys_content_t`, sin registrar ninguna regla permanente. ¿Qué usas?",
+      "options": [
+        "`restorecon -R -v /datos/web`",
+        "`semanage fcontext -a -t httpd_sys_content_t \"/datos/web(/.*)?\"`",
+        "`chcon -R -t httpd_sys_content_t /datos/web`",
+        "`setsebool -P httpd_can_network_connect 1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`chcon` cambia directamente el contexto SELinux de los ficheros indicados, sin apuntar nada en la política. Es rápido, pero el cambio se pierde si más tarde se restaura el etiquetado con `restorecon`.",
+      "whyNot": {
+        "0": "`restorecon` pone las etiquetas que dicen las reglas registradas; si no hay regla para esa ruta, no aplicará el tipo que quieres.",
+        "1": "`semanage fcontext -a` solo registra una regla persistente; no cambia los ficheros existentes hasta que ejecutes `restorecon`.",
+        "3": "`setsebool` modifica un booleano de la política (un interruptor), no el tipo de los ficheros."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t100",
+      "q": "Un programa guarda sus datos siempre en `/opt/app/db`, pero tu volumen nuevo está montado en `/srv/appdata`. Sin mover nada, quieres que `/opt/app/db` muestre ese mismo árbol en cada arranque. ¿Qué opción de montaje pones en `/etc/fstab`?",
+      "options": [
+        "`bind`",
+        "`defaults`",
+        "`remount`",
+        "`noauto`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un bind mount hace visible un directorio ya existente en una segunda ruta, como una ventana al mismo contenido. En `/etc/fstab` se escribe, por ejemplo, `/srv/appdata /opt/app/db none bind 0 0`.",
+      "whyNot": {
+        "1": "`defaults` es el conjunto de opciones normales; no indica que el origen sea otro directorio.",
+        "2": "`remount` cambia las opciones de un montaje ya existente; no crea una segunda ruta.",
+        "3": "`noauto` evita montar en el arranque, lo contrario de lo que quieres."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t101",
+      "q": "Un servicio de systemd guarda sus datos en `/opt/app/db`, que es un montaje. ¿Qué línea de la sección `[Unit]` hace que systemd tenga esa ruta montada antes de arrancar el servicio?",
+      "options": [
+        "`RequiresMountsFor=/var/log/app`",
+        "`ConditionPathIsMountPoint=/opt/app/db`",
+        "`Requires=/opt/app/db`",
+        "`RequiresMountsFor=/opt/app/db`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`RequiresMountsFor=` recibe una ruta y crea las dependencias con las unidades de montaje necesarias para acceder a ella: systemd la tiene montada antes de arrancar el servicio.",
+      "whyNot": {
+        "0": "Exigiría el montaje de la ruta de logs, no de la ruta de datos que usa el servicio.",
+        "1": "`ConditionPathIsMountPoint=` solo comprueba si la ruta es un montaje; si no lo es, el servicio no arranca, pero no hace que se monte antes.",
+        "2": "`Requires=` espera nombres de unidades, no una ruta suelta."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap04-t102",
+      "q": "Has movido el clúster de PostgreSQL a un volumen propio. Para saber qué carpeta de datos usa ahora el servicio miras la salida de `pg_ctl status`. ¿Qué parte te lo dice?",
+      "options": [
+        "El número de PID",
+        "La ruta que va detrás de `-D`",
+        "La palabra `running`",
+        "El usuario que ejecuta el proceso"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pg_ctl status` muestra la línea con la que se lanzó `postgres`, y la opción `-D` indica el directorio de datos del clúster. Comparando esa ruta con los montajes (`df -Th <ruta>`) sabes si está en el volumen nuevo.",
+      "whyNot": {
+        "0": "El PID identifica el proceso y cambia en cada reinicio; no dice dónde están los datos.",
+        "2": "`running` solo indica que el servidor está en marcha, no dónde guarda los datos.",
+        "3": "Un mismo usuario puede tener ficheros en varios volúmenes; no indica cuál usa el clúster."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap04-t103",
+      "q": "Un servidor Linux guarda las bases de MariaDB en una partición exclusiva para ellas y un día se llena al 100 %. ¿Qué consecuencia tiene?",
+      "options": [
+        "MariaDB no puede escribir más; `/` y el resto siguen funcionando",
+        "La partición se amplía sola tomando espacio de `/`",
+        "Linux borra las bases más antiguas para liberar espacio",
+        "MariaDB empieza a guardar sus datos en `/` automáticamente"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Una partición tiene un tamaño fijo. Al llenarse solo falla lo que escribe en ella (aquí MariaDB); `/`, `/var` y el resto del sistema conservan su espacio. Ese es el beneficio del particionado preventivo: confinar el fallo.",
+      "whyNot": {
+        "1": "Una partición no crece sola; ampliarla es tarea del administrador.",
+        "2": "Ni Linux ni MariaDB borran datos por su cuenta para hacer sitio.",
+        "3": "Los programas no saltan a otra partición cuando la suya se llena: reciben un error de disco lleno."
+      },
+      "src": "banco",
+      "level": 1
     }
   ]
 }

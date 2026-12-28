@@ -41,7 +41,8 @@ export interface Scene {
   visual: Visual
 }
 
-export type QuestionSource = 'libro' | 'practica' | 'clase' | 'propia'
+/** `banco`: pregunta nueva sobre un dato que pregunta el banco de test de los compañeros. No lleva etiqueta visible. */
+export type QuestionSource = 'libro' | 'practica' | 'clase' | 'propia' | 'banco'
 
 export interface Question {
   id: string

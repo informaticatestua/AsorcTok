@@ -2130,6 +2130,50 @@
       "src": "propia",
       "level": 2,
       "lesson": "cap03-l12"
+    },
+    {
+      "id": "cap03-t33",
+      "q": "En Rocky Linux activas un ajuste del kernel con `sysctl -w` y funciona, pero tras reiniciar el servidor vuelve a su valor anterior. ¿Dónde lo dejas escrito para que se aplique en cada arranque?",
+      "options": [
+        "`/etc/sysctl.conf`",
+        "`/etc/modprobe.d/`",
+        "`/etc/udev/rules.d/`",
+        "`/boot/config-<versión>`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`sysctl -w` cambia el valor solo en la memoria del kernel en marcha y se pierde al apagar. `/etc/sysctl.conf` es un fichero de texto con líneas `parámetro = valor` que el sistema lee en cada arranque (también valen los `.conf` de `/etc/sysctl.d/`).",
+      "whyNot": {
+        "1": "`/etc/modprobe.d/` guarda opciones de los módulos del kernel (con la directiva `options`) que se aplican al cargarlos; no los parámetros de `/proc/sys/`.",
+        "2": "`/etc/udev/rules.d/` contiene reglas de `udevd` para nombrar dispositivos y cargar sus módulos, no ajustes del kernel.",
+        "3": "`/boot/config-<versión>` es una copia de las opciones con las que se compiló ese kernel; editarla no cambia el comportamiento del sistema."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap03-l06"
+    },
+    {
+      "id": "cap03-t34",
+      "q": "Al mirar `/boot` en Rocky Linux ves varios ficheros con la misma versión. ¿Cuál es el kernel comprimido que carga el gestor de arranque?",
+      "options": [
+        "`initramfs-<versión>.img`",
+        "`System.map-<versión>`",
+        "`vmlinuz-<versión>`",
+        "`config-<versión>`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`vmlinuz` es la imagen del kernel comprimida (la zeta indica compresión); es lo que GRUB carga en memoria para arrancar Linux. La versión sin comprimir se llama `vmlinux`, con equis.",
+      "whyNot": {
+        "0": "`initramfs-<versión>.img` es el disco RAM inicial: un pequeño sistema de ficheros con los drivers que el kernel necesita para leer el disco al arrancar, no el kernel.",
+        "1": "`System.map-<versión>` es la tabla de símbolos del kernel (nombres de funciones y sus direcciones), útil para depurar errores.",
+        "3": "`config-<versión>` es un fichero de texto con las opciones con las que se compiló ese kernel, no el kernel en sí."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap03-l07"
     }
   ]
 }

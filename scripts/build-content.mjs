@@ -17,7 +17,7 @@ const UNITS_DIR = path.join(ROOT, 'content/units')
 const OUT = path.join(ROOT, 'src/content/generated/catalog.json')
 
 const BLOCKS = ['bases', 'almacenamiento', 'servicios', 'seguridad', 'practicas']
-const SOURCES = ['libro', 'practica', 'clase', 'propia']
+const SOURCES = ['libro', 'practica', 'clase', 'propia', 'banco']
 const WORDS_PER_SECOND = 2.7
 
 const words = (s) => s.trim().split(/\s+/).filter(Boolean).length
@@ -85,7 +85,8 @@ function validateUnit(unit, file) {
     if (!SOURCES.includes(q.src)) err(`${where}.src`, `debe ser uno de ${SOURCES.join(', ')}`)
     if (![1, 2, 3].includes(q.level)) err(`${where}.level`, 'debe ser 1, 2 o 3')
     if (q.lesson !== undefined && !lessonIds.has(q.lesson)) err(`${where}.lesson`, `no existe la lección «${q.lesson}»`)
-    if (requireLesson && q.lesson === undefined) warn.push(`${where}: sin «lesson» (no se podrá enlazar al vídeo)`)
+    // Las de `banco` pueden preguntar datos de prácticas que ningún vídeo cuenta.
+    if (requireLesson && q.lesson === undefined && q.src !== 'banco') warn.push(`${where}: sin «lesson» (no se podrá enlazar al vídeo)`)
   }
 
   const checkVisual = (where, v) => {

@@ -2103,6 +2103,2312 @@
       "src": "propia",
       "level": 2,
       "lesson": "cap05-l12"
+    },
+    {
+      "id": "cap05-t33",
+      "q": "Has creado un RAID 5 con `mdadm` en Rocky Linux, pero tras reiniciar el servidor la matriz aparece como `/dev/md127` o ni siquiera se ensambla. ¿Qué te faltó guardar?",
+      "options": [
+        "Una línea `ARRAY` con el UUID de la matriz, en `/etc/mdadm.conf`",
+        "Una línea con `/dev/md0` y su punto de montaje, en `/etc/fstab`",
+        "Una copia de `/proc/mdstat` en un fichero dentro de `/boot`",
+        "El módulo del nivel 5 fijado en `/etc/modules-load.d/`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Al arrancar, `initramfs` (el mini sistema que prepara los discos antes de iniciar el sistema real) lee `/etc/mdadm.conf` para saber el UUID de cada matriz y ensamblarla con su nombre. Sin la línea `ARRAY`, el kernel la ensambla con otro nombre, como `/dev/md127`, o no la ensambla.",
+      "whyNot": {
+        "1": "`/etc/fstab` indica qué montar y dónde, pero no cómo se ensambla la matriz a partir de sus discos.",
+        "2": "`/proc/mdstat` es un fichero virtual que el kernel rehace en cada arranque; una copia guardada no sirve para ensamblar nada.",
+        "3": "El kernel carga solo el módulo del nivel RAID cuando ensambla la matriz; el problema es identificar la matriz, no el módulo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t34",
+      "q": "En `/proc/mdstat` ves que tu RAID 5 de cuatro discos marca `[4/4] [UUUU]`. ¿Qué significa y cómo cambia el indicador si falla un disco?",
+      "options": [
+        "Cuatro discos activos; si falla uno, pasa a `[4/4] [FUUU]`",
+        "Cuatro discos activos; si falla uno, pasa a `[4/3] [_UUU]`",
+        "Cuatro discos activos; si falla uno, pasa a `[3/3] [UUU]`",
+        "Cuatro discos sin sincronizar; si falla uno, pasa a `[4/3] [_UUU]`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El primer número es cuántos discos debería tener la matriz y el segundo cuántos están activos; cada `U` (up) es un disco en marcha. Si uno cae, el total sigue siendo 4, los activos bajan a 3 y su hueco se marca con un guion bajo: `[4/3] [_UUU]`.",
+      "whyNot": {
+        "0": "`mdstat` marca el disco caído con la letra `(F)` junto a su nombre; en el indicador el hueco es un guion bajo y los activos bajan a 3.",
+        "2": "El total no se reduce: la matriz sigue «esperando» cuatro discos, y el hueco del que falta se ve con `_`.",
+        "3": "El patrón del fallo es correcto, pero `[4/4] [UUUU]` significa que los cuatro discos están activos y sincronizados, no sin sincronizar."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t35",
+      "q": "Acabas de añadir una línea nueva al final de `/etc/fstab` para montar un volumen y quieres comprobar que está bien escrita sin reiniciar el servidor. ¿Qué ejecutas?",
+      "options": [
+        "`fsck -A`",
+        "`swapon -a`",
+        "`mount -a`",
+        "`lsblk -a`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mount -a` intenta montar todo lo que aparece en `/etc/fstab` y todavía no está montado. Si la línea nueva tiene un error, te lo dice al momento; si está bien, el volumen queda montado y lo ves con `df -h`.",
+      "whyNot": {
+        "0": "`fsck -A` revisa la integridad de los sistemas de ficheros listados en fstab, pero no los monta ni valida su sintaxis.",
+        "1": "`swapon -a` activa solo las líneas de tipo swap (espacio de intercambio) de fstab, no los volúmenes de datos.",
+        "3": "`lsblk -a` dibuja los dispositivos de bloque (discos y particiones); no lee `/etc/fstab`."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t36",
+      "q": "Tu RAID 5 `/dev/md0` lleva XFS y tiene dos UUID distintos: uno con guiones, que da `blkid /dev/md0`, y otro con grupos separados por dos puntos, que da `mdadm --detail --scan`. ¿Cuál escribes en la línea de `/etc/fstab`?",
+      "options": [
+        "Cualquiera de los dos, porque ambos señalan a `/dev/md0`",
+        "El de `mdadm`, porque es el que identifica la matriz",
+        "El de `blkid`, porque identifica el sistema de ficheros",
+        "Ninguno: en `/etc/fstab` se escribe el `name=` de la matriz"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`fstab` dice qué sistema de ficheros se monta y dónde, así que usa el UUID del sistema de ficheros XFS, el que muestra `blkid`. El UUID con dos puntos pertenece a la matriz (el conjunto de discos) y sirve para ensamblarla desde `/etc/mdadm.conf`.",
+      "whyNot": {
+        "0": "Son identificadores de cosas distintas: uno del sistema de ficheros y otro de la matriz. `fstab` solo entiende el del sistema de ficheros.",
+        "1": "Ese UUID sirve para ensamblar la matriz al arrancar (va en `mdadm.conf`); no identifica el XFS que hay que montar.",
+        "3": "El `name=` es solo una etiqueta interna de la matriz en `mdadm.conf`; `fstab` no lo usa para localizar sistemas de ficheros."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t37",
+      "q": "Formateas con `mkfs.xfs` un RAID 5 de `mdadm` con cuatro discos y un chunk de 512 KiB, y los bloques de XFS son de 4 KiB. ¿Qué valores de `sunit` y `swidth` (en bloques) te muestra al terminar?",
+      "options": [
+        "`sunit=128`, `swidth=512`",
+        "`sunit=512`, `swidth=1536`",
+        "`sunit=384`, `swidth=128`",
+        "`sunit=128`, `swidth=384`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mkfs.xfs` lee la geometría del RAID para alinear sus escrituras con las bandas. `sunit` es el tamaño del chunk en bloques: 512 KiB / 4 KiB = 128. `swidth` es `sunit` por los discos que llevan datos: en RAID 5 son 4 - 1 = 3 (uno aporta la paridad), o sea 128 x 3 = 384.",
+      "whyNot": {
+        "0": "Cuenta los cuatro discos para `swidth`, pero en RAID 5 uno de cada banda guarda paridad, así que solo tres llevan datos.",
+        "1": "Mezcla unidades: 512 son los KiB del chunk, no los bloques de 4 KiB en los que `mkfs.xfs` expresa estos valores.",
+        "2": "Invierte los papeles: `sunit` es un solo chunk (el valor pequeño) y `swidth` es la banda completa, que es mayor."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t38",
+      "q": "Has creado un volumen RAID-5 de software en Windows Server con `DISKPART` y quieres ver su tipo, su estado y los discos que lo forman. ¿Qué órdenes usas?",
+      "options": [
+        "`list partition` y `detail partition`",
+        "`list disk` y `detail disk`",
+        "`list volume` y `detail volume`",
+        "`list vdisk` y `detail vdisk`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un RAID-5 de Windows es un volumen sobre discos dinámicos. `list volume` lo muestra con su tipo (`RAID-5`), su sistema de ficheros y su estado (`Correcto`), y `detail volume`, con el volumen seleccionado, lista los discos que lo componen.",
+      "whyNot": {
+        "0": "`list partition` enseña las particiones de un disco básico, y un volumen RAID-5 no es una partición.",
+        "1": "`detail disk` muestra los volúmenes que hay dentro de un disco, no los discos que forman un volumen.",
+        "3": "`vdisk` son discos virtuales (ficheros VHD); no tienen que ver con un volumen RAID de discos físicos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t39",
+      "q": "Al crear un RAID 5, `/proc/mdstat` muestra `512k chunk` en la línea de la matriz. ¿Qué es ese chunk?",
+      "options": [
+        "El tamaño de la caché que el kernel reserva para la matriz",
+        "El espacio que ocupa el superbloque en cada miembro",
+        "El tamaño del trozo que se escribe en cada disco por turno",
+        "La cantidad de paridad que guarda cada disco del array"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`md` reparte los datos en trozos (en inglés chunks): escribe 512 KiB en un disco, sigue con el siguiente y así en rotación. Ese tamaño se puede elegir al crear la matriz con `--chunk` (`-c`) de `mdadm`.",
+      "whyNot": {
+        "0": "La caché de bandas se ajusta aparte (`stripe_cache_size`) y no aparece en esa línea.",
+        "1": "El superbloque (los metadatos de `md`) se indica en la misma línea con su versión, `super 1.2`; no con un tamaño.",
+        "3": "En RAID 5 la paridad equivale a un disco entero, pero va repartida entre todos los miembros; no es lo que indica ese número."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t40",
+      "q": "En un examen te piden desarrollar las siglas RAID tal y como se usan hoy. ¿Cuál es la correcta?",
+      "options": [
+        "Random Array of Independent Drives",
+        "Redundant Array of Inexpensive Disks",
+        "Redundant Array of Independent Disks",
+        "Replicated Access of Integrated Disks"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "RAID es «matriz redundante de discos independientes»: varios discos físicos que el sistema ve como una sola unidad para ganar tolerancia a fallos, velocidad o ambas cosas.",
+      "whyNot": {
+        "0": "Cambia «Redundant» por «Random»; un RAID no tiene nada de aleatorio, la R es de redundancia.",
+        "1": "Es el significado original de los años 80 (la I era de «baratos»); hoy la I se lee como «independientes».",
+        "3": "Se la inventa: no se habla de «replicar» ni de «integrar» discos, y el acceso no forma parte de la sigla."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t41",
+      "q": "Diseñas un RAID 4 y todos sus bloques de paridad van a parar al mismo disco. ¿Qué problema de rendimiento provoca eso al escribir?",
+      "options": [
+        "Porque guarda una copia completa de los demás discos",
+        "Porque cada escritura obliga a actualizar su paridad ahí",
+        "Porque solo acepta escrituras con la matriz detenida",
+        "Porque verifica los datos en cada lectura que se hace"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Se escriba en el disco que se escriba, hay que actualizar la paridad de esa banda, y siempre está en el mismo disco. Se convierte en un cuello de botella. RAID 5 lo evita repartiendo la paridad entre todos los discos.",
+      "whyNot": {
+        "0": "Una copia completa de los datos es lo que hace un espejo (RAID 1); el disco de RAID 4 solo guarda paridad.",
+        "2": "La matriz escribe con normalidad mientras está en marcha; no hay que pararla.",
+        "3": "En una lectura normal no se consulta la paridad; solo se usa para reconstruir datos cuando falta un disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t42",
+      "q": "Un servidor Linux usa RAID por software. ¿Qué parte del sistema se encarga de repartir los bloques entre los discos y de calcular la paridad?",
+      "options": [
+        "La controladora RAID de la placa",
+        "El firmware de los propios discos",
+        "El servicio `mdmonitor`",
+        "El módulo `md` del kernel"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En el RAID por software, el módulo `md` (Multiple Devices) del kernel reparte los bloques entre los miembros y calcula la paridad con la CPU del servidor. `mdadm` es solo la herramienta con la que lo administras.",
+      "whyNot": {
+        "0": "Una controladora con procesador propio es RAID por hardware; en el RAID por software no interviene.",
+        "1": "Cada disco solo recibe peticiones de bloques y no conoce el conjunto del array, así que no puede calcular la paridad.",
+        "2": "`mdmonitor` solo vigila los eventos de las matrices y avisa; no reparte datos ni calcula paridad."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t43",
+      "q": "En una banda de RAID 5 se ha perdido el disco que guardaba el bloque de datos `D3`; quedan `D1`, `D2` y la paridad `P`. ¿Con qué operación se recalcula `D3`?",
+      "options": [
+        "OR entre `D1`, `D2` y `P`",
+        "AND entre `D1`, `D2` y `P`",
+        "XOR entre `D1`, `D2` y `P`",
+        "La suma aritmética de `D1`, `D2` y `P`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La paridad se calcula como XOR (O exclusivo) de los bloques de datos. Al hacer XOR de la paridad con los bloques que sobreviven, sus aportaciones se cancelan y queda justo el bloque perdido.",
+      "whyNot": {
+        "0": "OR pierde información cuando varios bits valen 1, así que no se puede deshacer para recuperar un bloque.",
+        "1": "AND solo deja a 1 los bits que valen 1 en todos los bloques; tampoco se puede invertir para recuperar el dato.",
+        "3": "Una suma ordinaria arrastra llevadas y no es la operación con la que se construye la paridad."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t44",
+      "q": "Montas un RAID 5 con cuatro discos del mismo tamaño. ¿Qué parte de la capacidad total queda para tus datos?",
+      "options": [
+        "25 %",
+        "50 %",
+        "75 %",
+        "100 %"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En RAID 5 la paridad ocupa el equivalente a un disco, aunque está repartida entre todos. Con cuatro discos, tres se usan para datos: 3 de 4 es el 75 %.",
+      "whyNot": {
+        "0": "Es justo lo que ocupa la paridad en una banda (un disco de cuatro), no lo que queda para datos.",
+        "1": "Sería el espacio útil de un espejo (RAID 1) o de un RAID 10, donde la mitad de los discos son copia.",
+        "3": "Ignora la paridad: ese reparto solo ocurre en RAID 0, que no tiene redundancia."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t45",
+      "q": "En un RAID 5 cambias un único bloque de datos de una banda y quieres dejar la paridad al día sin leer el resto de la banda. ¿Cuántos accesos a disco hace en total esa escritura?",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "6"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Se leen el dato antiguo y la paridad antigua, y se escriben el dato nuevo y la paridad nueva. Son 2 lecturas y 2 escrituras: 4 accesos. Por eso las escrituras pequeñas son más lentas en RAID 5 que en un disco suelto.",
+      "whyNot": {
+        "0": "Cuenta solo las dos escrituras y olvida las lecturas previas del dato y de la paridad antiguos.",
+        "1": "Falta una operación: hacen falta las dos lecturas (dato y paridad antiguos) y las dos escrituras (nuevos).",
+        "3": "Es de más: para actualizar un dato y su paridad basta con dos lecturas y dos escrituras."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t46",
+      "q": "Tienes un Rocky Linux recién instalado y quieres crear y administrar arrays RAID por software. ¿Qué ejecutas para instalar la utilidad necesaria?",
+      "options": [
+        "`dnf install -y raidtools`",
+        "`dnf install -y lvm2`",
+        "`dnf install -y smartmontools`",
+        "`dnf install -y mdadm`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mdadm` es el programa que crea, ensambla, administra y vigila los arrays `md` del kernel. En Rocky Linux se instala con `dnf`, el gestor de paquetes de la familia Red Hat.",
+      "whyNot": {
+        "0": "`raidtools` es la colección antigua que `mdadm` sustituyó; ya no se usa ni se incluye en Rocky Linux.",
+        "1": "`lvm2` instala las herramientas de volúmenes lógicos (LVM), que es otra tecnología distinta de RAID.",
+        "2": "`smartmontools` lee la salud SMART de los discos físicos; no crea arrays."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t47",
+      "q": "Antes de crear el array quieres ver qué discos tiene el servidor, cómo están particionados y qué hay montado. ¿Qué ejecutas?",
+      "options": [
+        "`df -h`",
+        "`cat /proc/mdstat`",
+        "`lsblk`",
+        "`blkid`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`lsblk` (list block devices) dibuja en árbol los discos, sus particiones y los puntos de montaje. Así descartas los discos que ya se usan y eliges los libres para el array.",
+      "whyNot": {
+        "0": "`df -h` solo informa de la ocupación de los sistemas de ficheros montados; no ve los discos vírgenes.",
+        "1": "`/proc/mdstat` lista los arrays `md` que ya existen, no el inventario de todos los discos.",
+        "3": "`blkid` muestra el UUID y el tipo de sistema de ficheros de cada dispositivo, pero no el árbol de discos ni los montajes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t48",
+      "q": "Vas a crear un RAID 5 en Rocky Linux con cuatro discos activos y dejas un quinto disco fuera para añadirlo después como repuesto. ¿Qué opciones pones en `mdadm --create --verbose /dev/md0` antes de los discos miembro?",
+      "options": [
+        "`--level=5 --raid-devices=5`",
+        "`--level=4 --raid-devices=4`",
+        "`--level=5 --raid-devices=4`",
+        "`--level=5 --raid-devices=3`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--level` (`-l`) elige el nivel RAID y `--raid-devices` (`-n`) cuántos discos activos forman la matriz. El disco de repuesto no cuenta entre ellos: se añade más tarde con `--manage --add`.",
+      "whyNot": {
+        "0": "Con `--raid-devices=5` contarías el repuesto como un quinto disco activo de la matriz.",
+        "1": "El nivel 4 guarda la paridad en un único disco dedicado; no es el RAID 5 que pides.",
+        "3": "Con tres activos, el RAID 5 tendría un disco menos del que querías y el cuarto quedaría de repuesto."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l03"
+    },
+    {
+      "id": "cap05-t49",
+      "q": "Acabas de crear un RAID 5 y quieres ver cómo avanza el cálculo inicial de la paridad, refrescando la pantalla cada segundo. ¿Qué ejecutas?",
+      "options": [
+        "`watch -n 1 \"cat /etc/mdadm.conf\"`",
+        "`watch -n 1 \"df -h\"`",
+        "`watch -n 1 \"blkid /dev/md0\"`",
+        "`watch -n 1 \"cat /proc/mdstat\"`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`watch -n 1` repite una orden cada segundo y `/proc/mdstat` es el fichero donde el kernel muestra el estado del array, con el porcentaje de sincronización. Termina cuando ves `[4/4] [UUUU]`.",
+      "whyNot": {
+        "0": "`/etc/mdadm.conf` es la configuración guardada; no cambia mientras se sincroniza el array.",
+        "1": "`df -h` informa de espacio en sistemas de ficheros montados; un array recién creado aún no está formateado ni montado.",
+        "2": "`blkid` muestra identificadores del dispositivo, no el progreso de la sincronización."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t50",
+      "q": "El RAID 5 `/dev/md0` ya ha terminado de sincronizarse y quieres formatearlo con XFS. ¿Sobre qué dispositivo ejecutas `mkfs.xfs`?",
+      "options": [
+        "En cada disco miembro, uno por uno",
+        "En el disco de repuesto que quedó fuera",
+        "En `/dev/md0`, el dispositivo del array",
+        "En el primer miembro, como `/dev/sdb`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El array se presenta como un único dispositivo, `/dev/md0`. Se formatea ese: `mkfs.xfs /dev/md0`, y `md` se encarga de repartir los bloques y la paridad entre los discos.",
+      "whyNot": {
+        "0": "Escribir un sistema de ficheros en cada miembro pisaría los datos y la paridad que `md` guarda en ellos y estropearía la matriz.",
+        "1": "El repuesto no forma parte del array; un XFS ahí no tendría redundancia y lo inutilizaría como repuesto.",
+        "3": "Formatear un solo miembro lo corrompe como parte del array y no crea nada utilizable en los demás."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t51",
+      "q": "Quieres añadir a la configuración de `mdadm` las líneas de tus arrays sin borrar las que el fichero ya tenía. ¿Qué ejecutas?",
+      "options": [
+        "`mdadm --detail --scan > /etc/mdadm.conf`",
+        "`mdadm --detail --scan >> /etc/mdadm.conf`",
+        "`mdadm --detail --scan >> /etc/fstab`",
+        "`mdadm --assemble --scan >> /etc/mdadm.conf`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mdadm --detail --scan` imprime una línea `ARRAY` con el UUID de cada matriz. Con `>>` esas líneas se añaden al final del fichero; con un solo `>` se sobrescribiría todo su contenido.",
+      "whyNot": {
+        "0": "Un solo `>` vacía el fichero antes de escribir, así que perderías la configuración anterior.",
+        "2": "`/etc/fstab` es la tabla de montajes; no entiende las líneas `ARRAY` y mezclarlas la estropearía.",
+        "3": "`--assemble --scan` ensambla arrays ya definidos y no imprime líneas `ARRAY`, así que no aporta nada que añadir."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t52",
+      "q": "Vas a provocar el fallo de un disco de tu RAID 5 en Rocky Linux y quieres poder demostrar, tras la reconstrucción, que los datos siguen intactos. ¿Qué haces antes de provocar el fallo?",
+      "options": [
+        "Guardar la salida de `/proc/mdstat` en un fichero de texto",
+        "Ejecutar `xfs_repair -n /dev/md0` y anotar el resultado",
+        "Añadir la matriz con `mdadm --detail --scan >> /etc/mdadm.conf`",
+        "Crear un fichero en el RAID y guardar su suma con `md5sum`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`md5sum` calcula una huella (un resumen corto) del contenido de un fichero. Si guardas la huella antes del fallo y después de reconstruir `md5sum -c` dice que coincide, el contenido es idéntico bit a bit.",
+      "whyNot": {
+        "0": "`/proc/mdstat` solo informa del estado de sincronización de la matriz (`[UUUU]`), no del contenido de los ficheros.",
+        "1": "`xfs_repair -n` solo revisa los metadatos de XFS, sin tocarlos; no demuestra que el contenido de tus ficheros no cambió.",
+        "2": "Esa orden guarda la definición de la matriz para ensamblarla al arrancar; no sirve para verificar datos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t53",
+      "q": "Tienes un volumen RAID-5 recién creado en `DISKPART`, seleccionado. Quieres darle formato NTFS rápido con la etiqueta `DATOS` y la letra `R`. ¿Qué órdenes ejecutas?",
+      "options": [
+        "`format fs=refs label=DATOS quick` y `assign letter=R`",
+        "`format fs=ntfs label=DATOS quick` y `assign letter=R`",
+        "`mkfs.ntfs -L DATOS` y `assign letter=R`",
+        "`format fs=ntfs label=DATOS quick` y `set letter=R`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En `DISKPART`, `format fs=ntfs label=<nombre> quick` formatea en NTFS con formato rápido y `assign letter=<letra>` asigna la letra de unidad. Después puedes comprobar el resultado con `list volume`.",
+      "whyNot": {
+        "0": "`fs=refs` formatearía en ReFS, otro sistema de ficheros de Windows; tú querías NTFS.",
+        "2": "`mkfs.ntfs` es una orden de Linux y no existe dentro de `DISKPART`.",
+        "3": "En `DISKPART` la letra se asigna con `assign letter=`; `set letter` no es una orden válida."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t54",
+      "q": "Quieres ensayar en Rocky Linux la sustitución de un disco de tu RAID 5 sin parar la matriz. ¿En qué orden aplicas las opciones de `mdadm --manage`?",
+      "options": [
+        "`--add`, `--remove`, `--fail`",
+        "`--remove`, `--fail`, `--add`",
+        "`--fail`, `--remove`, `--add`",
+        "`--remove`, `--add`, `--fail`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Primero marcas el disco como averiado (`--fail`), luego lo retiras de la matriz (`--remove`) y por último añades el disco nuevo (`--add`), que empieza a reconstruirse. `mdadm` solo deja retirar miembros ya marcados como fallidos.",
+      "whyNot": {
+        "0": "Empieza añadiendo y luego intenta retirar un miembro todavía activo, cosa que `mdadm` rechaza; marcar el fallo al final ya no simula nada.",
+        "1": "Intenta retirar un miembro activo antes de marcarlo como fallido, y `--remove` solo acepta miembros ya fallidos o de reserva.",
+        "3": "Retira un miembro activo al principio, que `mdadm` no permite, y deja el fallo para el final."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t55",
+      "q": "En Rocky Linux acabas de añadir un repuesto a tu RAID 5 y `/proc/mdstat` muestra `[4/3] [_UUU]` junto a una línea `recovery`. ¿En qué situación está la matriz?",
+      "options": [
+        "Protegida: ya tolera otro fallo de disco",
+        "Parada: no deja leer datos hasta que termine",
+        "Degradada: sirve datos, pero sin margen de fallo",
+        "En reposo: el repuesto sigue esperando sin usarse"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`[4/3]` indica que solo hay 3 discos activos de 4. Mientras `recovery` reconstruye el disco nuevo, la matriz sigue degradada: los datos se pueden leer, pero si cae otro disco se pierde todo. Hay que esperar a `[4/4] [UUUU]`.",
+      "whyNot": {
+        "0": "Que el repuesto aparezca en la lista no quiere decir que ya tenga todos los datos; hasta terminar no hay redundancia.",
+        "1": "La paridad permite seguir leyendo y escribiendo con un solo miembro ausente; no hay que esperar.",
+        "3": "La palabra `recovery` indica justo lo contrario: el repuesto ya se está usando y se reconstruyen bloques en él."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t56",
+      "q": "Antes de provocar el fallo guardaste las huellas de tus ficheros con `md5sum datos.txt > huellas.md5`. ¿Qué ejecutas ahora para comprobar que no han cambiado?",
+      "options": [
+        "`md5sum huellas.md5`",
+        "`md5sum -c huellas.md5`",
+        "`md5sum datos.txt > huellas.md5`",
+        "`cat datos.txt`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`md5sum -c` (de check) lee las huellas guardadas en el fichero, recalcula la de cada fichero y te dice `OK` o `FAILED` según coincidan. Así sabes si la reconstrucción respetó el contenido.",
+      "whyNot": {
+        "0": "Calcula la huella del propio fichero `huellas.md5`, no comprueba los datos que ya tenías anotados.",
+        "2": "Recalcula la huella y sobrescribe la referencia con el valor actual, así que ya no queda nada con lo que comparar.",
+        "3": "Muestra el contenido, lo que solo prueba que se puede leer, no que sea igual que antes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t57",
+      "q": "Ya has puesto `MAILADDR` en `/etc/mdadm.conf`. ¿Qué ejecutas en Rocky Linux para que el servicio que vigila los arrays arranque ya y también en cada reinicio?",
+      "options": [
+        "`systemctl start mdmonitor`",
+        "`systemctl enable mdmonitor`",
+        "`systemctl status mdmonitor`",
+        "`systemctl enable --now mdmonitor`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`enable` deja el servicio activado para los próximos arranques y `--now` lo arranca en el momento. `MAILADDR` es solo la dirección a la que `mdmonitor` manda los avisos.",
+      "whyNot": {
+        "0": "`start` lo arranca ahora, pero no lo habilita: tras reiniciar el servidor no volvería a estar activo.",
+        "1": "`enable` lo habilita para el próximo arranque, pero no lo inicia ahora mismo.",
+        "2": "`status` solo consulta si el servicio está activo; no cambia nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t58",
+      "q": "Tras simular una avería en tu RAID de Rocky Linux, quieres ver los mensajes que el kernel dejó sobre `md0` durante el fallo y la reconstrucción. ¿Qué ejecutas?",
+      "options": [
+        "`lsblk | grep md0`",
+        "`history | grep md0`",
+        "`dmesg | grep md0`",
+        "`cat /proc/mdstat | grep md0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dmesg` muestra el registro de mensajes del kernel y `grep md0` se queda con las líneas que mencionan el array. Ahí aparecen el fallo del disco y el inicio de la reconstrucción.",
+      "whyNot": {
+        "0": "`lsblk` enseña los dispositivos tal y como están ahora, sin ningún historial de eventos.",
+        "1": "`history` guarda las órdenes que has escrito en la terminal, no los mensajes del kernel.",
+        "3": "`/proc/mdstat` solo da el estado actual del array; no guarda los eventos pasados."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t59",
+      "q": "En FreeBSD quieres ver en detalle el tamaño de sector, la capacidad y el identificador de un disco concreto, `ada1`. ¿Qué ejecutas?",
+      "options": [
+        "`gpart show ada1`",
+        "`camcontrol devlist`",
+        "`zpool status`",
+        "`diskinfo -v ada1`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`diskinfo -v` imprime la ficha del disco: tamaño de sector, capacidad en bytes y sectores, y el identificador. Es útil para confirmar que es el disco que buscas antes de usarlo.",
+      "whyNot": {
+        "0": "`gpart show` muestra cómo está particionado el disco, no su ficha técnica.",
+        "1": "`camcontrol devlist` lista los dispositivos detectados y su dirección, sin el detalle de sectores ni capacidad.",
+        "2": "`zpool status` informa de pools ZFS ya creados y de sus discos, no de un disco suelto."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t60",
+      "q": "En FreeBSD quieres crear con cuatro discos un pool ZFS de paridad simple llamado `datos`, montado en `/mnt/datos`. ¿Qué ejecutas?",
+      "options": [
+        "`zpool create -m /mnt/datos datos mirror ada1 ada2 ada3 ada4`",
+        "`zpool create -m datos /mnt/datos raidz1 ada1 ada2 ada3 ada4`",
+        "`zpool create -m /mnt/datos datos raidz1 ada1 ada2 ada3 ada4`",
+        "`zpool create -m /mnt/datos datos raidz2 ada1 ada2 ada3 ada4`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La sintaxis es `zpool create -m <punto_de_montaje> <nombre_pool> <tipo> <discos>`. `raidz1` es el RAID-Z de paridad simple y `-m` fija dónde se monta; ZFS lo monta solo, sin tocar `/etc/fstab`.",
+      "whyNot": {
+        "0": "`mirror` hace copias en espejo de los discos, no reparte paridad.",
+        "1": "Invierte el orden: tras `-m` va primero la ruta de montaje y después el nombre del pool.",
+        "3": "`raidz2` usa paridad doble (aguanta dos discos caídos); tú pedías paridad simple."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t61",
+      "q": "En FreeBSD has creado el pool `datos` y quieres comprobar el espacio usado, el disponible y el punto de montaje de su conjunto de datos. ¿Qué ejecutas?",
+      "options": [
+        "`zpool status datos`",
+        "`zfs list datos`",
+        "`gpart show`",
+        "`camcontrol devlist`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`zfs list` muestra los conjuntos de datos con las columnas `USED`, `AVAIL`, `REFER` y `MOUNTPOINT`: lo usado, lo libre y dónde está montado.",
+      "whyNot": {
+        "0": "`zpool status` informa del estado de salud de los discos del pool (`READ`, `WRITE`, `CKSUM`), no del espacio ni del montaje.",
+        "2": "`gpart show` enseña las tablas de particiones de los discos; no sabe nada de ZFS.",
+        "3": "`camcontrol devlist` solo enumera los dispositivos detectados."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t62",
+      "q": "En FreeBSD quieres simular la pérdida de un disco de un pool RAID-Z1 y seguir leyendo los datos con el pool degradado. ¿Qué ejecutas?",
+      "options": [
+        "`zpool online datos ada3`",
+        "`zpool replace datos ada3 ada5`",
+        "`zpool status datos`",
+        "`zpool offline datos ada3`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`zpool offline` desconecta ese disco del pool: pasa a `OFFLINE` y el pool a `DEGRADED`, pero con paridad simple los datos se siguen pudiendo leer.",
+      "whyNot": {
+        "0": "`zpool online` hace lo contrario: devuelve al servicio un disco que estaba desconectado.",
+        "1": "`zpool replace` empieza la sustitución del disco por otro nuevo; no simula la pérdida.",
+        "2": "`zpool status` solo consulta el estado y no desconecta ningún disco."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t63",
+      "q": "En FreeBSD, un disco retirado de tu pool `datos` aparece en `zpool status` con el GUID `1234567890` y tienes un disco nuevo, `ada5`. ¿Cómo lo sustituyes?",
+      "options": [
+        "`zpool replace datos ada5 1234567890`",
+        "`zpool online datos ada5 1234567890`",
+        "`zpool replace datos 1234567890 ada5`",
+        "`zpool attach datos ada5 1234567890`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`zpool replace <pool> <disco_viejo> <disco_nuevo>`: el GUID identifica al miembro que ya no está y `ada5` es el recambio. ZFS empieza entonces el resilver, que reconstruye los datos en el disco nuevo.",
+      "whyNot": {
+        "0": "Pone los argumentos al revés: primero va el miembro que se sustituye y luego el que entra.",
+        "1": "`zpool online` solo reactiva un disco desconectado; no asigna un recambio al hueco.",
+        "3": "`zpool attach` añade un disco como espejo de otro; no sirve para reponer un miembro perdido de RAID-Z."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t64",
+      "q": "Has sustituido un disco de un pool RAID-Z1 y quieres confirmar con `zpool status` que ha vuelto a estar completo. ¿Qué debes ver?",
+      "options": [
+        "Estado `ONLINE`, con un `resilver` todavía en curso",
+        "Estado `ONLINE`, con `resilvered` y 0 errores",
+        "Estado `DEGRADED`, con `resilvered` y 0 errores",
+        "Estado `DEGRADED`, con un `resilver` en curso"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ONLINE` significa que todos los discos del pool están disponibles, y la línea `resilvered ... with 0 errors` confirma que la reconstrucción (resilver) terminó bien. Solo juntos demuestran que el pool está sano.",
+      "whyNot": {
+        "0": "Con el `resilver` en curso la reconstrucción aún no ha acabado, así que no se puede dar por completa.",
+        "2": "Si el estado sigue siendo `DEGRADED`, falta algún miembro aunque el último resilver terminara sin errores.",
+        "3": "Sigue faltando un miembro y además la reconstrucción no ha terminado: es el caso peor."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t65",
+      "q": "En Windows Server vas a crear un volumen RAID-5 con `DISKPART`. Con cada disco miembro seleccionado, ¿qué orden ejecutas antes de crear el volumen?",
+      "options": [
+        "`convert dynamic`",
+        "`convert basic`",
+        "`convert gpt`",
+        "`online disk`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los volúmenes RAID de software de Windows (seccionados, espejo y RAID-5) solo se pueden crear sobre discos dinámicos. `convert dynamic` convierte el disco, y `list disk` lo confirma con un asterisco en la columna `Din`.",
+      "whyNot": {
+        "1": "`convert basic` deja el disco como básico, justo lo contrario de lo necesario para un RAID-5.",
+        "2": "`convert gpt` cambia el estilo de partición (de MBR a GPT), pero no vuelve dinámico al disco.",
+        "3": "`online disk` solo pone el disco en línea; no cambia su tipo."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t66",
+      "q": "En Windows Server acabas de ejecutar `create volume raid` y `list volume` lo muestra con `Fs` en `RAW` y estado `Reconstr.`. ¿Cuándo ejecutas `format fs=ntfs quick`?",
+      "options": [
+        "Cuando `list volume` marque el estado `Error Rd`",
+        "Cuando `list disk` muestre los discos como dinámicos",
+        "Cuando `list volume` muestre el estado `Correcto`",
+        "Cuando el volumen ya tenga asignada una letra"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Reconstr.` indica que el volumen aún está sincronizando la paridad inicial. Cuando pasa a `Correcto` (Healthy en inglés), ya puedes formatearlo y asignarle una letra con `assign letter=`.",
+      "whyNot": {
+        "0": "`Error Rd` significa que se ha perdido la redundancia del volumen; es un fallo, no un estado listo para formatear.",
+        "1": "Que los discos sean dinámicos es un requisito previo y no indica que haya terminado la sincronización.",
+        "3": "La letra se asigna después de formatear, no antes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t67",
+      "q": "En Windows Server, con un disco miembro de un volumen RAID-5 seleccionado en `DISKPART`, quieres simular que se desconecta. ¿Qué orden usas?",
+      "options": [
+        "`detail volume`",
+        "`list disk`",
+        "`offline volume`",
+        "`offline disk`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`offline disk` pone fuera de línea el disco seleccionado, como si se hubiera desconectado. El volumen RAID-5 pasa a un estado de error de redundancia (`Error Rd`) pero sigue permitiendo leer los datos con la paridad.",
+      "whyNot": {
+        "0": "`detail volume` solo lista los discos que forman el volumen; no cambia nada.",
+        "1": "`list disk` enumera los discos y su estado, sin modificar ninguno.",
+        "2": "`offline volume` deja fuera de línea todo el volumen, no un solo disco miembro."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t68",
+      "q": "El volumen RAID-5 de Windows Server está degradado y tienes el disco 4 como repuesto, ya dinámico. Con el volumen seleccionado en `DISKPART`, ¿qué orden inicia la reconstrucción?",
+      "options": [
+        "`repair disk=2`",
+        "`select disk 4`",
+        "`repair disk=4`",
+        "`extend disk=4`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`repair disk=<n>` reconstruye el volumen RAID-5 seleccionado usando ese disco como reemplazo, aquí el 4. Se espera a que el estado pase de `Reconstr.` a `Correcto` y se comprueba con `detail volume`.",
+      "whyNot": {
+        "0": "Se supone que el disco 2 es el averiado; indicarlo como destino no aporta ningún disco nuevo al volumen.",
+        "1": "`select disk` solo cambia el disco seleccionado; no inicia ninguna reconstrucción.",
+        "3": "`extend` agranda un volumen con espacio de un disco; no repara la redundancia de un RAID-5."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t69",
+      "q": "En PowerShell quieres comparar la huella MD5 de un fichero recuperado con la que guardaste antes del fallo. ¿Qué expresión calcula la huella actual?",
+      "options": [
+        "`(Get-FileHash -LiteralPath .\\datos.txt -Algorithm SHA256).Hash`",
+        "`(Get-FileHash -LiteralPath .\\datos.txt -Algorithm MD5).Path`",
+        "`(Get-FileHash -LiteralPath .\\datos.txt -Algorithm MD5).Hash`",
+        "`(Get-FileHash -LiteralPath .\\datos.txt).Algorithm`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Get-FileHash -Algorithm MD5` calcula la huella MD5 y su propiedad `.Hash` es el texto de esa huella, que puedes comparar con `-eq` con la guardada. Así se ve si el contenido es idéntico.",
+      "whyNot": {
+        "0": "Calcula una huella SHA256; como se guardó una MD5, los valores nunca coincidirían.",
+        "1": "La propiedad `.Path` devuelve la ruta del fichero, no la huella.",
+        "3": "`.Algorithm` devuelve solo el nombre del algoritmo usado (`SHA256` por defecto), no la huella."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t70",
+      "q": "En Windows Server tienes cuatro discos dinámicos, del 1 al 4, y quieres un volumen RAID-5 en `DISKPART`. ¿Qué orden lo crea?",
+      "options": [
+        "`create volume stripe disk=1,2,3,4`",
+        "`create volume raid disk=1,2,3,4`",
+        "`create volume mirror disk=1,2,3,4`",
+        "`create partition raid disk=1,2,3,4`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`create volume raid disk=...` crea un volumen RAID-5 de software repartido entre los discos dinámicos indicados. Verás el volumen con tipo `RAID-5`, sin formato (`RAW`) y en `Reconstr.` hasta que termine de sincronizar.",
+      "whyNot": {
+        "0": "`stripe` crea un volumen seccionado, que reparte datos sin paridad (equivale a RAID 0).",
+        "2": "`mirror` crea un espejo entre dos discos (equivale a RAID 1), no un RAID-5.",
+        "3": "Las particiones no se crean como RAID; el RAID-5 con discos dinámicos es un volumen."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t71",
+      "q": "¿Qué es RAID y cuáles son sus arquitecturas de implementación?",
+      "options": [
+        "Divide un disco en varias unidades lógicas; se implementa por hardware, FakeRAID o software",
+        "Divide un disco en varias unidades lógicas; se implementa como disco local, SAN o NAS",
+        "Agrupa varios discos en una unidad lógica; se implementa por hardware, FakeRAID o software",
+        "Agrupa varios discos en una unidad lógica; se implementa como disco local, SAN o NAS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "RAID agrupa varios discos físicos en una única unidad lógica para ganar redundancia, rendimiento o ambas. Se implementa de tres maneras: con una controladora hardware dedicada, con FakeRAID (la BIOS lo configura y la CPU calcula) o con software, como el módulo `md` de Linux.",
+      "whyNot": {
+        "0": "La lista de arquitecturas es correcta, pero dividir un disco en varias unidades lógicas es particionar, no RAID.",
+        "1": "Describe el particionado y las formas de acceder al almacenamiento; no es RAID ni sus arquitecturas.",
+        "3": "La definición vale, pero disco local, SAN y NAS son formas de acceder al almacenamiento, no de implementar RAID."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t72",
+      "q": "Vas a instalar Rocky Linux en un servidor cuya controladora RAID por hardware ya ha creado una matriz con todos los discos. ¿Qué presenta la controladora al kernel para instalar el sistema?",
+      "options": [
+        "Cada disco físico como un dispositivo independiente",
+        "Un disco virtual que representa la matriz",
+        "Los discos miembro, para que `md` los ensamble",
+        "Un volumen aparte solo para los bloques de paridad"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La controladora hardware se encarga de todo el trabajo de E/S y expone la matriz entera como un único disco virtual. El sistema operativo no ve los discos reales ni sabe nada de la paridad.",
+      "whyNot": {
+        "0": "La controladora oculta cómo se reparten los datos entre discos; el kernel no ve uno por uno los miembros.",
+        "2": "Ensamblar los miembros con `md` es lo que hace el RAID por software de Linux, no una controladora hardware.",
+        "3": "La paridad la administra la controladora dentro de la matriz; no se presenta como un volumen separado."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t73",
+      "q": "Configuras una matriz desde la BIOS de la placa base de un servidor Rocky Linux (FakeRAID). ¿Dónde se calcula la paridad?",
+      "options": [
+        "En la CPU del equipo, mediante controladores de software",
+        "En un procesador propio de la controladora",
+        "En el firmware de cada disco de la matriz",
+        "En la BIOS, durante el arranque del servidor"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "FakeRAID solo usa la BIOS para definir la matriz; la paridad la calculan los controladores con la CPU del equipo, como en el RAID por software. Por eso no se recomienda en servidores.",
+      "whyNot": {
+        "1": "Tener un procesador propio de E/S es lo que distingue a una controladora RAID por hardware.",
+        "2": "Cada disco recibe solo peticiones de bloques y no conoce el conjunto de la matriz, así que no puede calcular la paridad.",
+        "3": "La BIOS solo configura la matriz y se usa al arrancar; la paridad hay que mantenerla también mientras el sistema funciona."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t74",
+      "q": "Tu RAID 5 de Rocky Linux muestra `sdb[0](F)` y `[4/3] [_UUU]` en `/proc/mdstat`, y aún no has añadido repuesto. Una aplicación lee un dato que estaba en `sdb`. ¿Qué ocurre?",
+      "options": [
+        "La lectura falla hasta que se monte de nuevo la matriz",
+        "La lectura espera a que el repuesto termine de sincronizarse",
+        "Se devuelve directamente el bloque de paridad",
+        "Se recalcula el dato con los discos que quedan"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`(F)` marca el disco averiado. Con tres de cuatro miembros activos, el RAID 5 sigue funcionando en modo degradado: el dato que falta se reconstruye al vuelo combinando la paridad con los demás bloques de la banda.",
+      "whyNot": {
+        "0": "La matriz sigue activa y accesible en modo degradado; no hace falta volver a montarla.",
+        "1": "El repuesto sirve para recuperar la redundancia, pero la lectura no depende de él.",
+        "2": "La paridad por sí sola no es el dato original; hay que combinarla con los bloques supervivientes."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t75",
+      "q": "Tu RAID 5 de cuatro discos está en pleno `recovery` sobre el disco nuevo y, de repente, se estropea otro de los miembros. ¿Qué pasa con la matriz?",
+      "options": [
+        "Queda en pausa y reanuda al reponer el disco",
+        "El repuesto ocupa el hueco del segundo disco",
+        "Sigue funcionando, degradada con dos fallos",
+        "La matriz cae y se pierden los datos"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "RAID 5 solo tolera la caída de un disco. Si falla un segundo antes de terminar la reconstrucción, ya no quedan datos y paridad suficientes para recalcular lo que falta: la matriz se detiene y se pierde el contenido.",
+      "whyNot": {
+        "0": "Con dos discos ausentes no hay información suficiente para recalcular, así que no hay nada que reanudar.",
+        "1": "El repuesto aún no tiene los datos completos, así que no puede cubrir también al segundo disco perdido.",
+        "2": "El modo degradado de RAID 5 admite un solo miembro ausente; con dos, deja de funcionar."
+      },
+      "src": "banco",
+      "level": 3,
+      "lesson": "cap05-l02"
+    },
+    {
+      "id": "cap05-t76",
+      "q": "Tu RAID 5 ya está sano de nuevo y quieres un informe completo de `/dev/md0`, con su estado, su nivel y cada miembro (activo o fallido). ¿Qué ejecutas?",
+      "options": [
+        "`mdadm --detail --scan`",
+        "`mdadm --detail /dev/md0`",
+        "`mdadm --examine /dev/md0`",
+        "`mdadm --assemble --scan`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mdadm --detail` recibe un array y cuenta su estado, el nivel y cada miembro (activo, fallido o de reserva). Es la forma de confirmar que ha vuelto a `[4/4] [UUUU]`.",
+      "whyNot": {
+        "0": "Con `--scan` solo imprime una línea `ARRAY ... UUID=...` por matriz, pensada para `/etc/mdadm.conf`.",
+        "2": "`--examine` lee el superbloque de un disco o partición miembro; sobre el array entero no te da su estado.",
+        "3": "`--assemble --scan` ensambla las matrices definidas en la configuración; no informa de una que ya está activa."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l05"
+    },
+    {
+      "id": "cap05-t77",
+      "q": "Para ensayar una sustitución, quieres que `mdadm` dé por averiado un disco del RAID que en realidad está sano. ¿Qué opción de `mdadm --manage` aplicas en primer lugar?",
+      "options": [
+        "`--add`",
+        "`--fail`",
+        "`--remove`",
+        "`--re-add`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`--fail` marca el miembro como defectuoso (aparece con `(F)` en `/proc/mdstat`) sin retirarlo todavía. Es el primer paso para simular una avería real.",
+      "whyNot": {
+        "0": "`--add` incorpora un dispositivo a la matriz, por ejemplo un repuesto; no marca ningún fallo.",
+        "2": "`--remove` solo retira miembros que ya están fallidos o de reserva, así que sobre un disco sano `mdadm` lo rechaza.",
+        "3": "`--re-add` intenta volver a incorporar un antiguo miembro que conserva sus metadatos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t78",
+      "q": "En `/proc/mdstat` un miembro de tu RAID aparece marcado con `(F)` y vas a sacar ese disco físicamente. ¿Qué opción de `mdadm --manage` usas antes?",
+      "options": [
+        "`--fail`",
+        "`--add`",
+        "`--remove`",
+        "`--re-add`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--remove` quita de la matriz un miembro que ya está fuera de servicio (marcado `(F)`). Hasta entonces el disco sigue en la lista, y así puedes sacarlo sin que `md` lo siga esperando.",
+      "whyNot": {
+        "0": "Ya está marcado como averiado con `(F)`; `--fail` no lo saca de la matriz.",
+        "1": "`--add` incorpora un disco a la matriz; aquí lo que quieres es sacarlo.",
+        "3": "`--re-add` intenta volver a incorporar un disco que fue miembro; es lo contrario de retirarlo."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t79",
+      "q": "Tu RAID está degradado y tienes un disco nuevo, sin datos ni metadatos de `mdadm`. ¿Qué opción de `mdadm --manage` lo incorpora para que se reconstruya?",
+      "options": [
+        "`--add`",
+        "`--fail`",
+        "`--remove`",
+        "`--re-add`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`--add` incorpora un dispositivo a la matriz. Si falta un miembro, el disco nuevo entra como sustituto y `md` empieza a reconstruir sus datos con la paridad.",
+      "whyNot": {
+        "1": "`--fail` marca como defectuoso un miembro que ya está en la matriz; no añade discos.",
+        "2": "`--remove` retira de la matriz un miembro fallido; no incorpora el nuevo.",
+        "3": "`--re-add` es para un antiguo miembro que aún conserva sus metadatos; el disco nuevo no los tiene."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l05"
+    },
+    {
+      "id": "cap05-t80",
+      "q": "Quieres que `mdadm` mande por correo los avisos de tus arrays a una dirección concreta. ¿Qué directiva de `/etc/mdadm.conf` la indica?",
+      "options": [
+        "`PROGRAM`",
+        "`MAILADDR`",
+        "`ARRAY`",
+        "`MAILFROM`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`MAILADDR` va seguida de la dirección de correo a la que `mdadm` envía las alertas, por ejemplo `MAILADDR admin@example.com`. El servicio `mdmonitor` es el que las manda.",
+      "whyNot": {
+        "0": "`PROGRAM` indica un programa que se ejecuta cuando ocurre un evento, no un destinatario de correo.",
+        "2": "`ARRAY` describe una matriz que se puede ensamblar.",
+        "3": "`MAILFROM` fija el remitente con el que salen los avisos, no a quién se envían."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t81",
+      "q": "Quieres comprobar si está activo el servicio que vigila tus arrays de `mdadm` y manda avisos por correo. ¿Cómo se llama su unidad de `systemd`?",
+      "options": [
+        "`smartd`",
+        "`lvm2-monitor`",
+        "`mdmonitor`",
+        "`multipathd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`mdmonitor` es el servicio que vigila las matrices `md` y envía los avisos a la dirección de `MAILADDR`. Se consulta con `systemctl status mdmonitor`.",
+      "whyNot": {
+        "0": "`smartd` vigila el estado SMART de cada disco físico, no el de las matrices.",
+        "1": "`lvm2-monitor` vigila los volúmenes de LVM, otra tecnología distinta de RAID.",
+        "3": "`multipathd` gestiona varias rutas de acceso hacia un mismo disco."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t82",
+      "q": "Montas un servidor FreeBSD con ZFS y un compañero pregunta por qué no instalas LVM para juntar varios discos. ¿Qué le respondes?",
+      "options": [
+        "Porque ZFS exige un RAID por hardware por debajo",
+        "Porque ZFS usa LVM internamente sin avisar",
+        "Porque ZFS trae incorporado su propio gestor de volúmenes",
+        "Porque ZFS solo admite un disco en cada pool"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "ZFS une en una sola pieza el gestor de volúmenes y el sistema de ficheros: agrupa varios discos en un pool y ofrece RAID-Z. Por eso no necesita LVM.",
+      "whyNot": {
+        "0": "ZFS prefiere gestionar los discos directamente; no necesita un RAID por hardware debajo.",
+        "1": "ZFS no usa LVM; tiene sus propios pools y conjuntos de datos.",
+        "3": "Al contrario: un pool de ZFS puede reunir muchos discos."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t83",
+      "q": "Quieres que la paridad de tu RAID la calcule algo distinto de la CPU del servidor. ¿Qué implementación eliges?",
+      "options": [
+        "RAID por software con `md`",
+        "FakeRAID configurado en la BIOS",
+        "RAID-Z de ZFS",
+        "RAID por hardware con controladora"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Una controladora RAID por hardware lleva su propio procesador y su caché, y hace allí el cálculo de paridad. Es la opción de más rendimiento, aunque también la más cara.",
+      "whyNot": {
+        "0": "El módulo `md` del kernel hace el cálculo con la CPU del servidor.",
+        "1": "La BIOS solo define la matriz; los controladores calculan la paridad con la CPU del equipo.",
+        "2": "RAID-Z es RAID por software: ZFS calcula la paridad con la CPU."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t84",
+      "q": "Se avería la placa base de un servidor Linux con RAID por software y llevas sus discos a otro equipo con Linux. ¿Qué ventaja tiene `mdadm` frente a un RAID por hardware?",
+      "options": [
+        "Calcula la paridad sin usar la CPU",
+        "Dispone de una caché con batería propia",
+        "No depende de un modelo concreto de controladora",
+        "Muestra al kernel un solo disco físico"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los metadatos de la matriz están en los propios discos, así que cualquier Linux con `md` puede ensamblarla en otro equipo. Un RAID por hardware suele exigir una controladora compatible con la original.",
+      "whyNot": {
+        "0": "Eso lo hace el RAID por hardware; `md` calcula la paridad con la CPU del servidor.",
+        "1": "La caché con batería es propia de las controladoras RAID por hardware.",
+        "3": "Es lo que hace una controladora RAID; con `md` el kernel ve cada disco miembro."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t85",
+      "q": "Creas un RAID 5 nuevo con `mdadm` y, aunque aún no has guardado nada, `/proc/mdstat` avanza con un porcentaje. ¿A qué se dedica el kernel?",
+      "options": [
+        "A poner a cero todos los discos miembro",
+        "A crear el sistema de ficheros de la matriz",
+        "A calcular la paridad inicial de la matriz",
+        "A buscar sectores defectuosos en los discos"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La sincronización inicial calcula y escribe la paridad para que sea coherente con el contenido actual de todos los discos. La matriz ya se puede usar mientras tanto, aunque más lenta.",
+      "whyNot": {
+        "0": "`mdadm` no borra los discos: calcula la paridad a partir de lo que ya contienen.",
+        "1": "El sistema de ficheros se crea aparte, con una orden como `mkfs.xfs /dev/md0`.",
+        "3": "Buscar sectores defectuosos es otra prueba, por ejemplo con `badblocks`; no es la sincronización."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t86",
+      "q": "Un array RAID muestra `sdc1[2](F)` en `/proc/mdstat`. ¿Qué indica la marca `(F)`?",
+      "options": [
+        "Un disco de reserva, a la espera de un fallo",
+        "Un disco averiado que la matriz ha apartado",
+        "Un disco al que se evita leer salvo necesidad",
+        "Un disco dedicado al diario de la matriz"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`(F)` viene de faulty (defectuoso): la matriz ha dado ese disco por averiado. Sigue en la lista hasta que lo retiras con `--remove`.",
+      "whyNot": {
+        "0": "Un disco de reserva (spare) se marca con `(S)`.",
+        "2": "Esa marca es `(W)`, de write-mostly: el disco solo se lee cuando no queda otra opción.",
+        "3": "Un dispositivo de diario (journal) se marca con `(J)`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t87",
+      "q": "Acabas de iniciar sesión contra un target iSCSI en Rocky Linux. Quieres leer las últimas líneas de los mensajes del kernel por si ha detectado un disco y, después, quedarte solo con las que mencionan `md0`. ¿Qué órdenes usas?",
+      "options": [
+        "`journalctl -u iscsid -n 20` y `cat /proc/mdstat | grep md0`",
+        "`lsmod | tail -n 20` y `modinfo md0`",
+        "`dmesg | tail -n 20` y `dmesg | grep md0`",
+        "`iscsiadm -m session` y `mdadm --examine md0`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dmesg` imprime el búfer de mensajes del kernel, donde queda anotado cada disco que detecta. `tail -n 20` deja solo las 20 últimas líneas, y `grep md0` filtra las que nombran ese array RAID.",
+      "whyNot": {
+        "0": "`journalctl -u iscsid` enseña el diario del servicio del iniciador, no los mensajes del kernel; y `/proc/mdstat` da el estado del RAID, no su historial.",
+        "1": "`lsmod` solo lista los módulos cargados y `modinfo` describe un módulo concreto; ninguno muestra mensajes de detección de discos.",
+        "3": "`iscsiadm -m session` lista las sesiones abiertas, y `mdadm --examine` lee el superbloque de un disco miembro; ninguno es un registro de eventos."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t88",
+      "q": "Has hecho el `--login` de un target iSCSI en Rocky Linux y quieres comprobar que el kernel reconoce el disco nuevo, que todavía no está formateado ni montado. ¿Qué órdenes te sirven? (Marca todas las correctas)",
+      "options": [
+        "`df -h`",
+        "`lsblk`",
+        "`findmnt`",
+        "`dmesg | tail -n 20`",
+        "`lsscsi`"
+      ],
+      "answer": [
+        1,
+        3,
+        4
+      ],
+      "why": "`lsblk` lista los dispositivos de bloque con su tamaño, `lsscsi` enseña lo que ve el bus SCSI y `dmesg | tail -n 20` muestra los últimos mensajes del kernel, que anotan el disco nuevo. Los tres funcionan aunque el disco no tenga formato.",
+      "whyNot": {
+        "0": "`df -h` solo informa de sistemas de ficheros ya montados; un disco sin formato ni montaje no sale.",
+        "2": "`findmnt` muestra el árbol de montajes actuales; un disco sin montar no aparece."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t89",
+      "q": "Acabas de formatear en XFS el disco iSCSI `/dev/sdb` de un cliente Rocky Linux y vas a escribir su línea en `/etc/fstab`. ¿Qué identificador del dispositivo conviene usar?",
+      "options": [
+        "`/dev/sdb`, porque iSCSI conserva siempre esa letra",
+        "`UUID=…`, el identificador que muestra `blkid`",
+        "`LABEL=…`, creada con `e2label` sobre el XFS",
+        "El IQN del target, escrito como `iqn.…`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El UUID es un identificador único que se graba en el sistema de ficheros al formatear y viaja con él, aunque el disco cambie de letra. `blkid /dev/sdb` lo muestra, y se usa en `fstab` como `UUID=…`.",
+      "whyNot": {
+        "0": "La letra depende del orden en que el kernel detecta los discos y puede cambiar al reiniciar; el montaje fallaría o tocaría otro disco.",
+        "2": "`e2label` solo trabaja con ext2, ext3 y ext4. En XFS la etiqueta se pone con `xfs_admin -L`, y aun así el UUID es más fiable.",
+        "3": "El IQN nombra al target en la red iSCSI; `fstab` necesita algo que identifique el sistema de ficheros del disco."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t90",
+      "q": "En Rocky Linux añades a `/etc/fstab` el montaje de un disco iSCSI y, al reiniciar, el servidor se queda en modo de rescate porque `systemd` intenta montarlo antes de tener red. ¿Qué opción de montaje faltaba?",
+      "options": [
+        "`noauto`",
+        "`noatime`",
+        "`discard`",
+        "`_netdev`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`_netdev` avisa a `systemd` de que ese montaje depende de la red. Así espera a que haya red y a que `iscsid` haya conectado el disco; sin ella, intenta montarlo demasiado pronto, falla y el arranque acaba en modo de rescate.",
+      "whyNot": {
+        "0": "`noauto` impide que se monte al arrancar; no ordena esperar a la red, solo deja el disco sin montar.",
+        "1": "`noatime` evita grabar la hora de último acceso de cada fichero; no tiene relación con la red.",
+        "2": "`discard` envía órdenes TRIM al disco para liberar bloques; no cambia cuándo se monta."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t91",
+      "q": "Tras reiniciar un cliente iSCSI con Rocky Linux, `systemctl status iscsi` muestra `active (exited)` y `iscsiadm -m session` lista la sesión del disco. ¿Cómo lo interpretas?",
+      "options": [
+        "Es normal: hace el login automático y termina; `iscsid` mantiene la sesión",
+        "Es un fallo: el servicio ha terminado y hay que volver a lanzarlo a mano",
+        "La sesión es temporal y se perderá en cuanto alguien cierre la consola abierta",
+        "El servicio sigue esperando a que alguien intente acceder al disco para actuar"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`iscsi.service` ejecuta una vez `iscsiadm -m node --loginall=automatic`, que abre las sesiones marcadas como automáticas, y termina; por eso queda `active (exited)`. El demonio que sigue vivo y reintenta si se cae la conexión es `iscsid`.",
+      "whyNot": {
+        "1": "`active (exited)` indica que la tarea se completó bien; además la sesión ya está levantada, así que no hay nada que repetir.",
+        "2": "La sesión no depende de ninguna consola: se abre al arrancar y la sostiene un demonio del sistema.",
+        "3": "Esperar un evento se ve como `active (waiting)` y es propio de unidades `.timer` o `.automount`, no del servicio `iscsi`."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t92",
+      "q": "En un cliente FreeBSD acabas de conectar el disco iSCSI `da0` y, antes de tocarlo, ejecutas `gpart show da0` y `file -s /dev/da0` para ver si está virgen. ¿Qué salidas indican que no tiene ni particiones ni sistema de ficheros?",
+      "options": [
+        "`MBR (10G)` y `DOS/MBR boot sector`",
+        "`GPT (10G)` y `Unix Fast File system [v2]`",
+        "`No such geom: da0.` y `data`",
+        "`da0p1 added` y `empty`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En un disco sin particionar, `gpart show` no encuentra ninguna geometría y responde `No such geom: da0.`. `file -s` lee el principio del dispositivo y, si no reconoce ninguna firma de sistema de ficheros, dice solo `data`.",
+      "whyNot": {
+        "0": "Esas salidas indican que el disco ya tiene una tabla de particiones MBR; no está virgen.",
+        "1": "Hay una tabla GPT y un sistema de ficheros UFS2 ya creado; el disco contiene datos o, al menos, estructura.",
+        "3": "`da0p1 added` es lo que imprime `gpart add` al crear una partición, no `gpart show`; indica que ya se ha particionado."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t93",
+      "q": "En un cliente FreeBSD `iscsid` ya arranca solo. Quieres que, al iniciar el sistema, `iscsictl` conecte automáticamente los perfiles definidos. ¿Qué ajuste añades con `sysrc`?",
+      "options": [
+        "`iscsictl_enable=\"YES\"`",
+        "`iscsi_enable=\"YES\"`",
+        "`ctld_enable=\"YES\"`",
+        "`autofs_enable=\"YES\"`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`iscsid` es el demonio que gestiona las sesiones y `iscsictl` es la utilidad que las pide. Con `iscsictl_enable=\"YES\"` se ejecuta en el arranque, con las opciones de `iscsictl_flags` (por ejemplo `-Aa`, que añade todos los perfiles).",
+      "whyNot": {
+        "1": "En FreeBSD no existe esa variable: el cliente se gestiona con `iscsid` e `iscsictl`, cada uno con su `_enable`.",
+        "2": "`ctld` es el demonio del lado servidor: publica discos como target, no conecta con ninguno.",
+        "3": "`autofs` monta sistemas de ficheros bajo demanda; no abre sesiones iSCSI."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t94",
+      "q": "En Windows Server un disco iSCSI nuevo aparece en `Get-Disk` como `Offline` y `RAW`. ¿Qué secuencia de cmdlets lo deja listo para usar con NTFS?",
+      "options": [
+        "`Format-Volume`, `New-Partition`, `Initialize-Disk`, `Set-Disk`",
+        "`Initialize-Disk`, `Format-Volume`, `New-Partition`, `Set-Disk`",
+        "`New-Partition`, `Format-Volume`, `Set-Disk`, `Initialize-Disk`",
+        "`Set-Disk`, `Initialize-Disk`, `New-Partition`, `Format-Volume`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un disco nuevo llega `Offline` (desconectado) y `RAW` (sin tabla de particiones). Hay que ponerlo en línea y escribible con `Set-Disk`, crear la tabla GPT con `Initialize-Disk`, definir la partición con `New-Partition` y darle formato con `Format-Volume`.",
+      "whyNot": {
+        "0": "Está al revés: no se puede formatear un volumen que aún no existe, ni crear particiones en un disco sin inicializar.",
+        "1": "Faltan los pasos en orden: el disco debe ponerse en línea antes de inicializarlo y la partición se crea antes de formatear.",
+        "2": "Se formatea y se particiona con el disco aún desconectado y sin inicializar; los pasos deben ir de lo básico a lo final."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t95",
+      "q": "En Windows Server tienes el disco iSCSI montado como `E:` y quieres conocer su GUID de volumen, el que tiene la forma `\\\\?\\Volume{…}\\`. ¿Qué ejecutas?",
+      "options": [
+        "`Get-PSDrive E`",
+        "`mountvol.exe E:\\ /L`",
+        "`vol E:`",
+        "`blkid E:`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mountvol` gestiona los puntos de montaje de volúmenes en Windows. Con `/L` lista el nombre del volumen asociado a una letra, que es el GUID `\\\\?\\Volume{…}\\`, un identificador que no cambia aunque cambie la letra.",
+      "whyNot": {
+        "0": "Solo muestra la unidad de PowerShell: raíz, espacio usado y libre; no el GUID de volumen.",
+        "2": "Imprime la etiqueta y el número de serie del volumen, no su GUID.",
+        "3": "`blkid` es una herramienta de Linux; no existe en Windows Server."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t96",
+      "q": "En Rocky Linux has hecho `--login`, ves un disco iSCSI nuevo y sin formatear como `/dev/sdb` y ejecutas `blkid /dev/sdb` para sacar su UUID, pero no devuelve nada. ¿Por qué?",
+      "options": [
+        "El UUID nace al formatear; sin `mkfs.xfs` aún no existe",
+        "`blkid` solo funciona con discos locales, no con discos iSCSI",
+        "Falta ejecutar `iscsiadm -m discovery` para que el disco tenga UUID",
+        "Hay que montar el disco primero, porque `blkid` solo mira lo montado"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El UUID es una propiedad del sistema de ficheros, no del disco físico: lo genera `mkfs.xfs` al formatear. Por eso el orden es formatear, leer el UUID con `blkid` y solo entonces escribir la línea de `fstab`.",
+      "whyNot": {
+        "1": "`blkid` lee cualquier dispositivo de bloques, también los remotos que el kernel ve como `/dev/sdX`.",
+        "2": "Si `lsblk` ya ve el disco, la sesión existe; el descubrimiento solo obtiene nombres de targets y no genera UUID.",
+        "3": "`blkid` lee el superbloque del dispositivo, esté montado o no; y sin sistema de ficheros `mount` no podría montarlo."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t97",
+      "q": "Vas a lanzar `mkfs.xfs` sobre un disco remoto recién conectado en Rocky Linux, pero no sabes si antes lo usó otro equipo. ¿Qué orden lista las firmas de particiones o sistemas de ficheros que ya tiene sin borrar nada?",
+      "options": [
+        "`wipefs -n /dev/sdb`",
+        "`wipefs -a /dev/sdb`",
+        "`mkfs.xfs -f /dev/sdb`",
+        "`dd if=/dev/zero of=/dev/sdb bs=1M count=1`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`wipefs` trabaja con las firmas que identifican particiones y sistemas de ficheros. Con `-n` (no-act) hace todo menos escribir, así que solo informa de lo que encuentra. Si sale algo, el disco no está virgen.",
+      "whyNot": {
+        "1": "La opción `-a` (all) borra todas las firmas que encuentra; es justo lo que se quiere evitar.",
+        "2": "`-f` obliga a formatear aunque haya datos: sobrescribe lo que hubiera.",
+        "3": "Escribe ceros al principio del disco y destruye la tabla de particiones; no lee nada."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t98",
+      "q": "Acabas de conectar un disco iSCSI y quieres una lista de dispositivos SCSI donde cada línea empiece por su dirección `[host:canal:destino:LUN]` y termine en su nombre `/dev/sdX`. ¿Qué orden usas?",
+      "options": [
+        "`lsblk -f`",
+        "`lsscsi`",
+        "`df -h`",
+        "`blkid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`lsscsi` recorre los dispositivos que el kernel ve en el bus SCSI y los imprime con su dirección `[host:canal:destino:LUN]`, su fabricante y modelo y su `/dev/sdX`. Un disco iSCSI se ve ahí como cualquier disco SCSI.",
+      "whyNot": {
+        "0": "Enseña discos con su sistema de ficheros, UUID y montaje, pero no la dirección SCSI.",
+        "2": "Informa del espacio de los sistemas de ficheros montados; no lista discos ni direcciones.",
+        "3": "Muestra UUID, etiqueta y tipo de sistema de ficheros de cada dispositivo, sin dirección SCSI."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t99",
+      "q": "Tu empresa registró el dominio `redes.miempresa.org` en marzo de 2025 y vas a poner nombre a un cliente iSCSI llamado `pc01`. ¿Qué IQN sigue el formato estándar?",
+      "options": [
+        "`iqn.2025-03.org.miempresa.redes:pc01`",
+        "`iqn.2025-03.redes.miempresa.org:pc01`",
+        "`iqn.03-2025.org.miempresa.redes:pc01`",
+        "`iqn.org.miempresa.redes.2025-03:pc01`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un IQN tiene la forma `iqn.AAAA-MM.dominio_invertido:nombre`: año y mes en que se registró el dominio, el dominio escrito al revés y, tras los dos puntos, un nombre único elegido por ti.",
+      "whyNot": {
+        "1": "El dominio se escribe en orden normal; en un IQN va invertido (`org.miempresa.redes`).",
+        "2": "La fecha va al revés: primero el año y luego el mes, `AAAA-MM`.",
+        "3": "La fecha debe ir justo después de `iqn.` y antes del dominio invertido."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t100",
+      "q": "Tu pool ZFS de TrueNAS CORE ya funciona. Vas a ofrecer por iSCSI un disco virtual que el cliente formateará a su gusto. ¿Qué objeto creas dentro del pool?",
+      "options": [
+        "Un zvol, un volumen de bloques de ZFS",
+        "Un dataset exportado por NFS",
+        "Un dataset compartido por SMB",
+        "Un snapshot del pool"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "iSCSI entrega bloques, no archivos. En ZFS el objeto que se comporta como un disco en bruto es el zvol; se exporta como extent y el cliente lo formatea como si fuera un disco local.",
+      "whyNot": {
+        "1": "NFS comparte archivos y directorios: el servidor gestiona el formato y el cliente no recibe bloques en bruto.",
+        "2": "SMB también comparte carpetas, a nivel de archivo; no entrega un dispositivo de bloques.",
+        "3": "Un snapshot es una foto del estado de un dataset o zvol en un momento dado; no es el volumen que se exporta."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t101",
+      "q": "En TrueNAS CORE quieres que un servidor solo pueda usar tu target si se presenta con el IQN `iqn.2025-03.org.miempresa:srv1`. ¿Dónde das ese permiso?",
+      "options": [
+        "En el Portal",
+        "En un Initiator Group",
+        "En el Extent",
+        "En el Associated Target"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El Initiator Group es la lista de initiators autorizados: se les identifica por su IQN o por la red de origen. Después se vincula al target y los demás clientes quedan fuera.",
+      "whyNot": {
+        "0": "El portal define la IP y el puerto de escucha; no filtra qué clientes pueden entrar.",
+        "2": "El extent define qué dispositivo o fichero se exporta, no quién puede acceder.",
+        "3": "Une un target con un extent y le asigna una LUN; no autoriza clientes."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t102",
+      "q": "Tu cliente llega al servidor TrueNAS CORE y está autorizado, el extent ya existe, pero al descubrir el target no aparece ninguna LUN. ¿Qué te falta configurar?",
+      "options": [
+        "Un segundo Portal en el puerto 3260",
+        "Otro Initiator Group con la IP del cliente",
+        "Un Associated Target entre target y extent",
+        "Ampliar el pool ZFS"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un extent por sí solo no se ofrece. El Associated Target lo une a un target y le da un número de LUN, que es lo que el initiator ve al conectarse.",
+      "whyNot": {
+        "0": "El cliente ya llega al target; un portal más no crea la LUN.",
+        "1": "El cliente ya está autorizado; el grupo regula accesos, no asigna almacenamiento.",
+        "3": "La capacidad del pool no es el problema: sin asociación el extent no se publica en ningún target."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t103",
+      "q": "Quieres usar almacenamiento de otro servidor como volumen físico de LVM en un Rocky Linux, junto a un disco local. ¿Qué tipo de recurso remoto te lo permite?",
+      "options": [
+        "Una LUN iSCSI, que llega como disco de bloques",
+        "Una carpeta de otro servidor exportada por NFS",
+        "Un recurso compartido de Samba",
+        "Un directorio montado con SSHFS"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "iSCSI entrega bloques: el cliente ve un disco más y puede particionarlo, formatearlo o meterlo en LVM o RAID. Con NFS, SMB o SSHFS solo recibes archivos y carpetas.",
+      "whyNot": {
+        "1": "NFS entrega archivos ya organizados por el servidor; LVM necesita un dispositivo de bloques.",
+        "2": "Samba comparte carpetas a nivel de archivo; no se puede convertir en volumen físico.",
+        "3": "SSHFS monta carpetas remotas a nivel de archivo; LVM trabaja con discos o particiones."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t104",
+      "q": "Has instalado `iscsi-initiator-utils` en Rocky Linux. ¿Qué proceso en segundo plano mantiene abiertas las sesiones iSCSI y reintenta la conexión si se cae?",
+      "options": [
+        "`iscsiadm`",
+        "`iscsid`",
+        "`targetcli`",
+        "`lsscsi`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`iscsid` es el demonio de Open-iSCSI: se ejecuta de forma permanente, mantiene las sesiones y las recupera tras un corte. `iscsiadm` le envía las órdenes.",
+      "whyNot": {
+        "0": "Es la herramienta de línea de órdenes para descubrir, conectar y desconectar; actúa y termina, no se queda vigilando.",
+        "2": "Configura un servidor LIO, es decir, el lado target; no pertenece al cliente.",
+        "3": "Solo lista los dispositivos SCSI que reconoce el kernel; no gestiona sesiones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t105",
+      "q": "El Initiator Group de TrueNAS solo admite el IQN `iqn.2025-06.es.empresa:srv1` y quieres que tu cliente Open-iSCSI se presente con él desde el primer descubrimiento. ¿Qué haces?",
+      "options": [
+        "Ponerlo en `InitiatorName` de `/etc/iscsi/initiatorname.iscsi`",
+        "Escribirlo como `node.name` dentro de `/etc/iscsi/iscsid.conf`",
+        "Pasarlo con `-T` en la orden `iscsiadm -m discovery -t sendtargets`",
+        "Crear `/etc/iscsi/initiatorname.conf` con ese IQN"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El fichero `initiatorname.iscsi` guarda `InitiatorName`, el IQN con el que se identifica el cliente. Debe coincidir con el autorizado en el target y estar escrito antes de descubrir; después se reinicia `iscsid` para que lo lea.",
+      "whyNot": {
+        "1": "`iscsid.conf` guarda parámetros de sesión y de autenticación; la identidad local no va allí.",
+        "2": "`-T` sirve para indicar el IQN del target destino, no para cambiar cómo se identifica el cliente.",
+        "3": "Open-iSCSI lee `initiatorname.iscsi`; ese otro fichero no existe y nadie lo leería."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t106",
+      "q": "En una conexión iSCSI con CHAP, el target valida el usuario y el secreto del initiator, pero el initiator no puede comprobar que habla con el target auténtico. ¿Qué modalidad añade esa comprobación?",
+      "options": [
+        "Filtrado por IQN del cliente",
+        "Filtrado por subred de origen",
+        "CHAP unidireccional con otro usuario",
+        "CHAP mutuo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En CHAP mutuo cada extremo demuestra que conoce su secreto: el target valida al initiator y el initiator valida al target. En Open-iSCSI se configuran además `username_in` y `password_in`.",
+      "whyNot": {
+        "0": "Solo limita qué nombres de initiator pueden entrar; no prueba la identidad del servidor.",
+        "1": "Restringe desde qué red se conecta, pero no usa ningún secreto del servidor.",
+        "2": "En CHAP unidireccional solo el target valida al initiator, aunque cambies las credenciales."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t107",
+      "q": "En un cliente Rocky Linux has descubierto varios targets, pero todavía no has abierto sesión con ninguno. ¿Qué orden lista los destinos que `iscsiadm` tiene registrados?",
+      "options": [
+        "`iscsiadm -m node`",
+        "`iscsiadm -m session`",
+        "`lsscsi`",
+        "`systemctl status iscsid`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El modo `node` consulta la base de nodos, los registros guardados en `/var/lib/iscsi/nodes/` tras un descubrimiento, tengan o no sesión abierta.",
+      "whyNot": {
+        "1": "Lista solo las sesiones activas; sin sesión abierta no saldría nada.",
+        "2": "Muestra los dispositivos que el kernel ve en el bus, no los targets sin conectar.",
+        "3": "Informa del estado del demonio, pero no enumera los targets registrados."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l09"
+    },
+    {
+      "id": "cap05-t108",
+      "q": "Quieres que Open-iSCSI use CHAP por defecto en las sesiones nuevas. ¿Qué clave de `/etc/iscsi/iscsid.conf` configuras con el valor `CHAP`?",
+      "options": [
+        "`node.session.auth.username`",
+        "`node.session.auth.authmethod`",
+        "`node.session.auth.password`",
+        "`node.startup`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`authmethod` elige el mecanismo de autenticación (por defecto `None`). Con `CHAP`, el usuario y el secreto van en `node.session.auth.username` y `node.session.auth.password`.",
+      "whyNot": {
+        "0": "Contiene el nombre de usuario, no el método de autenticación.",
+        "2": "Contiene el secreto compartido, no el método.",
+        "3": "Decide si el nodo se conecta solo al arrancar; no tiene que ver con la autenticación."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t109",
+      "q": "Ya tienes registrado el nodo de un target iSCSI con `-T` y `-p`. ¿Qué argumentos de `iscsiadm -m node` hacen que el cliente abra la sesión solo en cada arranque?",
+      "options": [
+        "`-o update -n node.startup -v manual`",
+        "`-o update -n node.session.auth.username -v automatic`",
+        "`-o update -n node.startup -v automatic`",
+        "`-o show -n node.startup -v automatic`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-o update` modifica un parámetro del registro del nodo, `-n` dice cuál (`node.startup`) y `-v` el valor (`automatic`). Con eso el nodo entra en el login automático del arranque.",
+      "whyNot": {
+        "0": "`manual` deja la conexión a petición del administrador; no se abre sola.",
+        "1": "Esa clave guarda el nombre de usuario de CHAP; no controla el arranque, y `automatic` no es un usuario.",
+        "3": "`-o show` solo muestra valores guardados; no los cambia."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t110",
+      "q": "Acabas de instalar el cliente iSCSI en Rocky Linux y quieres arrancar ahora `iscsid` e `iscsi` y que también arranquen en cada reinicio, con una sola orden. ¿Cuál usas?",
+      "options": [
+        "`systemctl enable iscsid iscsi`",
+        "`systemctl start iscsid iscsi`",
+        "`systemctl restart iscsid iscsi`",
+        "`systemctl enable --now iscsid iscsi`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`enable` programa el servicio para cada arranque y `--now` además lo inicia en el momento. Juntos hacen las dos cosas con un solo comando.",
+      "whyNot": {
+        "0": "Los habilita para el próximo arranque, pero no los inicia en este momento.",
+        "1": "Los inicia ahora, pero tras reiniciar no volverían a arrancar solos.",
+        "2": "Los reinicia ahora, sin dejarlos habilitados para futuros arranques."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t111",
+      "q": "Un cortafuegos estricto de un cliente Rocky Linux filtra el tráfico que sale de él. ¿Qué conexión debes permitirle para llegar al portal iSCSI estándar de un servidor?",
+      "options": [
+        "UDP saliente al puerto 3260",
+        "TCP saliente al puerto 3260",
+        "TCP entrante al puerto 3260",
+        "TCP saliente al puerto 2049"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El initiator abre la conexión hacia el portal del target, que escucha en TCP 3260. Por eso el cliente solo necesita permitir tráfico saliente a ese puerto y no abrir puertos de entrada.",
+      "whyNot": {
+        "0": "El puerto es el correcto, pero iSCSI viaja sobre TCP, no sobre UDP.",
+        "2": "Esa regla se abriría en el servidor, que es quien escucha; el cliente es quien inicia la conexión.",
+        "3": "El 2049 es el puerto de NFS, otro servicio distinto."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t112",
+      "q": "Un cliente Rocky Linux pierde a veces su sesión iSCSI y quieres guardar en un archivo las 50 últimas entradas del diario del demonio de sesiones, sin que se abra el paginador. ¿Qué ejecutas?",
+      "options": [
+        "`journalctl -u iscsid --no-pager -n 50`",
+        "`journalctl -u iscsi --no-pager -n 50`",
+        "`journalctl -u target --no-pager -n 50`",
+        "`journalctl -u iscsiadm --no-pager -n 50`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`journalctl -u iscsid` filtra el diario por esa unidad: es el demonio que mantiene y reintenta las sesiones. `--no-pager` evita el paginador, útil si rediriges a un fichero, y `-n 50` limita a 50 entradas.",
+      "whyNot": {
+        "1": "`iscsi.service` solo hace el login automático al arrancar y termina; el demonio que reintenta es `iscsid`.",
+        "2": "`target.service` es el servicio del target LIO, el lado servidor; no el del cliente.",
+        "3": "`iscsiadm` es una herramienta de órdenes, no una unidad de systemd con diario propio."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t113",
+      "q": "En FreeBSD ya tienes un perfil llamado `disco1` en `/etc/iscsi.conf`. ¿Qué orden abre la sesión con ese perfil?",
+      "options": [
+        "`iscsictl -Rn disco1`",
+        "`iscsictl -Ad disco1`",
+        "`iscsictl -An disco1`",
+        "`iscsictl -L disco1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`iscsictl -A` añade una sesión y `-n` indica el perfil por nombre. Combinadas, `-An disco1` lee el perfil de `/etc/iscsi.conf` y conecta.",
+      "whyNot": {
+        "0": "`-R` retira sesiones en lugar de añadirlas.",
+        "1": "`-d` espera la dirección de un portal para descubrir targets, no el nombre de un perfil.",
+        "3": "`-L` solo lista las sesiones existentes; no abre ninguna."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t114",
+      "q": "En FreeBSD quieres ver, en una tabla, cada sesión iSCSI con su nombre de target, su portal, el estado `Connected` y el dispositivo `daX` asignado. ¿Qué ejecutas?",
+      "options": [
+        "`iscsictl -L`",
+        "`camcontrol devlist`",
+        "`service iscsid status`",
+        "`diskinfo -v da0`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`iscsictl -L` lista las sesiones del iniciador de FreeBSD con su target, su portal, su estado y el `daX` que el kernel le ha asignado.",
+      "whyNot": {
+        "1": "Enumera los dispositivos del bus CAM, pero no muestra sesiones ni portales.",
+        "2": "Solo dice si el demonio está en marcha; no lista targets.",
+        "3": "Describe sectores y geometría de un disco; no habla de sesiones."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t115",
+      "q": "En FreeBSD tienes el disco iSCSI `da1` y, antes de particionarlo, quieres confirmar que es el extent de TrueNAS que esperas comparando su número de serie SCSI. ¿Qué orden lo pide?",
+      "options": [
+        "`camcontrol identify da1`",
+        "`camcontrol inquiry da1 -S`",
+        "`camcontrol devlist`",
+        "`service iscsid status`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`camcontrol inquiry` envía a un dispositivo SCSI la orden INQUIRY, y `-S` pide su número de serie. Así puedes compararlo con el del extent antes de escribir nada en el disco.",
+      "whyNot": {
+        "0": "`identify` envía la orden IDENTIFY de ATA, propia de discos SATA o IDE; a un disco SCSI se le pide la serie con `inquiry`.",
+        "2": "Lista los dispositivos del bus (ayuda a distinguir `da1` de `ada0`), pero no solicita su serie.",
+        "3": "Informa de si el demonio está activo; no consulta la identidad del disco."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t116",
+      "q": "En Windows Server quieres cambiar el IQN con el que se presenta el iniciador iSCSI de Microsoft, para que coincida con el que autoriza el target. ¿Qué ejecutas?",
+      "options": [
+        "`iscsicli NodeName <IQN>`",
+        "`Connect-IscsiTarget -NodeAddress <IQN>`",
+        "`New-IscsiTargetPortal -TargetPortalAddress <IP>`",
+        "`Set-Service -Name MSiSCSI -StartupType Automatic`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`iscsicli NodeName <IQN>` fija el nombre del nodo iniciador, es decir, el IQN local con el que Windows se identifica ante los targets. Es el equivalente de editar `InitiatorName` en Linux.",
+      "whyNot": {
+        "1": "Abre una sesión con un target remoto; no cambia el nombre del propio iniciador.",
+        "2": "Registra la dirección del servidor que se va a consultar; no toca la identidad local.",
+        "3": "Configura cuándo arranca el servicio, no el IQN del iniciador."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t117",
+      "q": "En Windows Server ejecutas `Test-NetConnection 10.0.0.5 -Port 3260` y ves `TcpTestSucceeded : True`. ¿Qué has comprobado?",
+      "options": [
+        "Que el target ha aceptado el IQN de tu iniciador",
+        "Que se puede abrir una conexión TCP al puerto del portal",
+        "Que ya existe una sesión iSCSI persistente",
+        "Que el disco remoto está en línea y admite escritura"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Test-NetConnection` intenta conectar con una IP y un puerto. Un `True` demuestra que la red y el cortafuegos dejan llegar al portal, un paso previo al descubrimiento y al login.",
+      "whyNot": {
+        "0": "La prueba no negocia ninguna identidad iSCSI; solo intenta abrir un socket TCP.",
+        "2": "La persistencia se configura más tarde, sobre una sesión ya establecida.",
+        "3": "El acceso al puerto no dice nada sobre el estado del volumen."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t118",
+      "q": "En Windows Server ya has dado de alta el portal con `New-IscsiTargetPortal`, pero el target sigue apareciendo con `IsConnected : False` al consultarlo. ¿Qué cmdlet abre la sesión?",
+      "options": [
+        "`Connect-IscsiTarget -NodeAddress <IQN del iniciador>`",
+        "`Get-IscsiTarget -NodeAddress <IQN del target>`",
+        "`Connect-IscsiTarget -NodeAddress <IQN del target>`",
+        "`Register-IscsiSession -SessionIdentifier <ID>`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`Connect-IscsiTarget` abre la sesión y en `-NodeAddress` va el IQN del target descubierto, que es el destino. El IQN del iniciador es el propio nombre del cliente.",
+      "whyNot": {
+        "0": "Se está indicando la identidad del cliente, no el destino al que conectarse.",
+        "1": "Solo consulta el destino; no inicia ninguna sesión.",
+        "3": "Registra una sesión ya abierta para el próximo arranque; antes hay que conectar."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t119",
+      "q": "En Windows Server hay dos discos iSCSI sin inicializar y quieres saber de qué target viene `Disk 2` antes de formatearlo. Canalizas `Get-Disk -Number 2` a `Get-IscsiSession`. ¿Qué propiedad te da el IQN del target?",
+      "options": [
+        "`TargetNodeAddress`",
+        "`InitiatorNodeAddress`",
+        "`SessionIdentifier`",
+        "`IsPersistent`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Get-IscsiSession` devuelve, entre otras cosas, `TargetNodeAddress`, el IQN del target al que pertenece el disco. Así confirmas que vas a inicializar el disco correcto, aunque aparezca `Offline` y `RAW`.",
+      "whyNot": {
+        "1": "Es el IQN del propio cliente, que puede ser el mismo para varios destinos.",
+        "2": "Es el identificador de la sesión concreta; sirve para registrarla, no para saber su destino.",
+        "3": "Indica si la sesión se restablecerá tras un reinicio; no contiene ningún nombre."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t120",
+      "q": "Has conectado un disco iSCSI en Windows Server y `Get-IscsiSession` muestra `IsConnected : True` e `IsPersistent : False`. Quieres que la sesión se restablezca tras reiniciar. ¿Qué cmdlet usas?",
+      "options": [
+        "`New-IscsiTargetPortal -TargetPortalAddress <IP>`",
+        "`Register-IscsiSession -SessionIdentifier <ID>`",
+        "`Set-Disk -Number 1 -IsOffline $false`",
+        "`Disconnect-IscsiTarget`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`Register-IscsiSession` guarda la sesión activa como persistente, de modo que `MSiSCSI` la vuelva a abrir al arrancar. Después, `Get-IscsiSession` debe mostrar `IsPersistent : True`.",
+      "whyNot": {
+        "0": "Registra el portal para descubrir targets; no marca una sesión como persistente.",
+        "2": "Pone el disco en línea; no influye en que la sesión sobreviva al reinicio.",
+        "3": "Cierra la sesión: justo lo contrario de lo que buscas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t121",
+      "q": "¿Qué es iSCSI y en qué se diferencia de un almacenamiento NAS como NFS o Samba?",
+      "options": [
+        "Envía órdenes SCSI por TCP/IP y da archivos ya organizados; el NAS da bloques sin formato",
+        "Envía órdenes SCSI por Fibre Channel y da bloques sin formato; el NAS da archivos organizados",
+        "Envía órdenes SCSI por TCP/IP y da bloques sin formato; el NAS da archivos ya organizados",
+        "Es un protocolo de copia de archivos sobre UDP; el NAS ofrece discos completos"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "iSCSI encapsula órdenes SCSI de lectura y escritura dentro de TCP/IP: el cliente ve un disco en bruto y lo formatea él. En un NAS (NFS, Samba) el servidor organiza los archivos y el cliente solo los lee y escribe.",
+      "whyNot": {
+        "0": "Transporte correcto, pero los papeles están invertidos: iSCSI trabaja con bloques y el NAS con archivos.",
+        "1": "El reparto bloques y archivos es correcto, pero iSCSI viaja por la red IP, sin necesitar Fibre Channel.",
+        "3": "iSCSI no copia archivos ni usa UDP; y el NAS comparte carpetas, no discos completos."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t122",
+      "q": "Un cliente Rocky Linux escribe datos en un disco remoto por iSCSI. ¿Qué viaja dentro de la conexión TCP/IP para pedir al servidor que los guarde?",
+      "options": [
+        "Una operación `WRITE` de NFS",
+        "Un fotograma de Fibre Channel",
+        "Un mensaje de SMB sobre un recurso compartido",
+        "Una orden de escritura SCSI"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El nombre lo dice: iSCSI es SCSI sobre Internet. Las órdenes de lectura y escritura SCSI que un disco local recibiría por su bus se envían empaquetadas en TCP/IP hasta el target.",
+      "whyNot": {
+        "0": "NFS pide al servidor operaciones sobre archivos de una carpeta exportada, no sobre bloques de un disco.",
+        "1": "El iniciador usa la red IP corriente; no necesita una red Fibre Channel.",
+        "2": "SMB trabaja con carpetas y archivos compartidos, no con órdenes de disco."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t123",
+      "q": "Vas a preparar almacenamiento remoto nuevo en Rocky Linux y quieres elegir entre XFS y ext4. ¿Quién decide el sistema de ficheros en un volumen iSCSI y quién en un NAS?",
+      "options": [
+        "En iSCSI lo decide el servidor; en un NAS, también el servidor",
+        "En iSCSI lo decide el cliente; en un NAS, el servidor",
+        "En iSCSI lo decide el cliente; en un NAS, también el cliente",
+        "En iSCSI lo decide el servidor; en un NAS, el cliente"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con iSCSI recibes bloques vacíos y los formateas tú (XFS, ext4…). En un NAS, el servidor ya mantiene su sistema de ficheros y solo comparte carpetas con permisos.",
+      "whyNot": {
+        "0": "El servidor iSCSI entrega un volumen en bruto, y es el cliente quien lo formatea.",
+        "2": "Al montar una carpeta NAS no puedes reformatear el disco del servidor: su formato ya está elegido.",
+        "3": "Es lo contrario de lo que ocurre: el NAS organiza sus archivos y el cliente iSCSI organiza los bloques que recibe."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t124",
+      "q": "Un compañero propone que iSCSI viaje sobre UDP «porque es más rápido que TCP». ¿Qué argumento lo desmonta?",
+      "options": [
+        "TCP garantiza que los bloques no se pierdan ni lleguen desordenados",
+        "UDP solo permite enviar mensajes por difusión, no a una IP concreta",
+        "CHAP solo puede negociarse dentro de una conexión TCP",
+        "El puerto 3260 está reservado y UDP no puede usarlo"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "iSCSI transporta bloques de disco: perder o reordenar uno corrompe el volumen. TCP ofrece una conexión fiable, ordenada y con retransmisión de lo perdido; UDP no lo garantiza. Por eso iSCSI usa TCP, puerto 3260.",
+      "whyNot": {
+        "1": "UDP envía a una IP y puerto concretos; y el descubrimiento iSCSI se hace a la IP del portal, no por difusión.",
+        "2": "CHAP se negocia en el login iSCSI, pero no es lo que obliga a usar TCP.",
+        "3": "UDP puede usar ese número de puerto; lo que importa es la fiabilidad del transporte."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t125",
+      "q": "En TrueNAS CORE has creado un zvol y quieres indicar a iSCSI qué dispositivo o fichero va a exportar. ¿Qué objeto defines?",
+      "options": [
+        "Associated Target",
+        "Extent",
+        "Initiator Group",
+        "Portal"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El extent es la pieza que apunta al dispositivo o fichero que respalda la unidad lógica, por ejemplo un zvol. Después se asocia a un target para publicarlo.",
+      "whyNot": {
+        "0": "Une un target con un extent ya definido; no define qué se exporta.",
+        "2": "Delimita qué clientes pueden acceder, no qué dispositivo se ofrece.",
+        "3": "Configura dónde escucha el servicio, no el contenido que sirve."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t126",
+      "q": "Quieres que todos los targets que registres a partir de ahora con Open-iSCSI usen las mismas credenciales CHAP, sin repetirlas en cada nodo. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/iscsi/iscsid.conf`",
+        "`/etc/iscsi/initiatorname.iscsi`",
+        "`/etc/iscsi/iscsid.iscsi`",
+        "`/etc/fstab`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`iscsid.conf` contiene los valores por defecto del demonio, entre ellos los de CHAP. Los nodos que se registren después heredan esos valores, aunque se pueden ajustar nodo a nodo con `iscsiadm`.",
+      "whyNot": {
+        "1": "Guarda el IQN del propio cliente en `InitiatorName`; no contiene credenciales.",
+        "2": "Ese fichero no existe: el de parámetros del demonio acaba en `.conf`.",
+        "3": "Dice qué sistemas de ficheros se montan al arrancar; no interviene en la autenticación iSCSI."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t127",
+      "q": "En `iscsid.conf` vas a escribir el secreto con el que tu cliente se identifica ante el target en CHAP normal, al abrir la sesión. ¿Qué parámetro lo recibe?",
+      "options": [
+        "`node.session.auth.password_in`",
+        "`discovery.sendtargets.auth.password`",
+        "`node.session.auth.password`",
+        "`node.session.auth.authmethod`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los parámetros `node.session.auth.*` son los de la sesión: `username` y `password` son las credenciales que el initiator presenta al target. Los que acaban en `_in` son los de la comprobación inversa.",
+      "whyNot": {
+        "0": "Es el secreto con el que el target se identifica ante el initiator en CHAP mutuo, el sentido contrario.",
+        "1": "Es el secreto que se usa durante el descubrimiento, no al abrir la sesión de datos.",
+        "3": "Elige el método de autenticación, por ejemplo `CHAP`; no guarda ningún secreto."
+      },
+      "src": "banco",
+      "level": 3
+    },
+    {
+      "id": "cap05-t128",
+      "q": "Quieres ver con Open-iSCSI un resumen de las sesiones que están abiertas ahora mismo, con el portal y el estado de cada una. ¿Qué ejecutas?",
+      "options": [
+        "`iscsiadm -m node -P 1`",
+        "`iscsiadm -m session -P 1`",
+        "`iscsiadm -m iface -P 1`",
+        "`iscsiadm -m discoverydb -P 1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El modo `session` trabaja con las sesiones abiertas. `-P 1` fija el nivel de detalle de impresión: con 1 se obtiene un resumen de cada sesión, con su portal y su estado.",
+      "whyNot": {
+        "0": "Consulta los registros guardados de los nodos, estén o no conectados.",
+        "2": "Enseña las interfaces de red configuradas para iSCSI, no las sesiones.",
+        "3": "Consulta la base de datos de descubrimiento, no las conexiones activas."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t129",
+      "q": "En un cliente FreeBSD quieres definir el perfil de conexión (portal y nombre del target) que usará `iscsictl`. ¿En qué fichero lo escribes?",
+      "options": [
+        "`/etc/ctl.conf`",
+        "`/etc/rc.conf`",
+        "`/etc/iscsi/iscsid.conf`",
+        "`/etc/iscsi.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`iscsictl` lee sus perfiles (cada uno con el nombre del target y la dirección del portal) de `/etc/iscsi.conf`, y se invocan por nombre, por ejemplo con `iscsictl -An`.",
+      "whyNot": {
+        "0": "Es la configuración de `ctld`, el servicio que ofrece targets; no la del cliente.",
+        "1": "Activa servicios en el arranque, como `iscsid`, pero no guarda perfiles de conexión.",
+        "2": "Es el fichero de Open-iSCSI, el iniciador de Linux, que en FreeBSD no existe."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t130",
+      "q": "Un servidor Windows con iniciador iSCSI pierde sus sesiones persistentes porque su servicio no arranca solo tras reiniciar. ¿Qué servicio pones en inicio automático?",
+      "options": [
+        "`MSiSCSI`",
+        "`WinTarget`",
+        "`LanmanWorkstation`",
+        "`iscsicli`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`MSiSCSI` es el servicio Microsoft iSCSI Initiator. Con inicio automático (`Set-Service -Name MSiSCSI -StartupType Automatic`) arranca con el sistema y puede reabrir las sesiones registradas como persistentes.",
+      "whyNot": {
+        "1": "Es el servicio del rol iSCSI Target Server: ofrece discos en vez de conectarse a ellos.",
+        "2": "Es el cliente de carpetas compartidas por SMB, no el del iniciador iSCSI.",
+        "3": "Es una utilidad de consola, no un servicio de Windows."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t131",
+      "q": "Vas a abrir en el cortafuegos del servidor target el puerto estándar de su portal iSCSI. ¿Qué puerto TCP es?",
+      "options": [
+        "2049",
+        "445",
+        "3260",
+        "111"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El portal iSCSI escucha por defecto en TCP 3260; es donde los initiators abren la conexión para descubrir y conectar con los targets.",
+      "whyNot": {
+        "0": "Es el puerto de NFS.",
+        "1": "Es el puerto de SMB, el protocolo de carpetas compartidas de Windows.",
+        "3": "Es el puerto de `rpcbind`, servicio auxiliar de NFS."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t132",
+      "q": "Tienes un Rocky Linux recién instalado y necesitas la orden `iscsiadm` para conectar con un servidor iSCSI. ¿Qué paquete instalas?",
+      "options": [
+        "`iscsi-initiator-utils`",
+        "`open-iscsi`",
+        "`targetcli`",
+        "`lsscsi`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En Rocky Linux las herramientas del cliente iSCSI viajan en `iscsi-initiator-utils`: incluyen `iscsiadm` y el demonio `iscsid`. El mismo software se llama `open-iscsi` en Debian.",
+      "whyNot": {
+        "1": "Es el nombre del paquete equivalente en Debian y Ubuntu, no en Rocky Linux.",
+        "2": "Instala la herramienta para configurar un target, el lado servidor.",
+        "3": "Solo instala la orden que lista dispositivos SCSI; no incluye `iscsiadm`."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t133",
+      "q": "Comparas un servidor iSCSI con uno NFS. ¿Qué entiende el servidor NFS que el servidor iSCSI no entiende, porque este solo entrega bloques?",
+      "options": [
+        "Los nombres de archivos y directorios del volumen",
+        "El protocolo TCP/IP sobre el que viajan los datos",
+        "Los discos físicos donde se guardan los datos",
+        "La tarjeta de red que atiende las peticiones"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con NFS, el servidor busca cada archivo en su propio sistema de ficheros y envía el contenido. Con iSCSI solo sirve bloques numerados: la estructura de archivos y carpetas la crea y entiende únicamente el cliente.",
+      "whyNot": {
+        "1": "Los dos viajan por TCP/IP: iSCSI lo usa para llevar órdenes SCSI.",
+        "2": "En ambos casos los datos acaban en discos del servidor.",
+        "3": "Los dos la necesitan; es el medio por el que se accede al servicio."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t134",
+      "q": "Una empresa va a montar una SAN y compara el coste de iSCSI con el de Fibre Channel. ¿Qué ventaja económica tiene iSCSI?",
+      "options": [
+        "No necesita servidor ni discos",
+        "Aprovecha tarjetas de red y switches Ethernet corrientes",
+        "Evita que los clientes tengan tarjeta de red",
+        "Entrega discos sin formato, algo que Fibre Channel no hace"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "iSCSI reutiliza la red Ethernet que la empresa ya tiene, mientras que Fibre Channel exige comprar tarjetas y switches propios. Esa es su ventaja de coste.",
+      "whyNot": {
+        "0": "Sigue haciendo falta un servidor con almacenamiento que ofrecer.",
+        "2": "Viaja por la red IP, así que cada cliente necesita su tarjeta.",
+        "3": "Las dos tecnologías entregan bloques sin formato; no es una diferencia de coste."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t135",
+      "q": "En una SAN iSCSI instalas un servidor que publica sus discos para que otros equipos de la red los usen. ¿Qué papel tiene ese servidor?",
+      "options": [
+        "Target",
+        "Initiator",
+        "LUN",
+        "IQN"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En iSCSI el servidor que ofrece los discos es el target y el cliente que los usa es el initiator. Cada disco que el target publica se numera como LUN.",
+      "whyNot": {
+        "1": "Es el papel del cliente, el que pide leer y escribir en el disco remoto.",
+        "2": "Es el número que identifica cada disco dentro de un target, no un papel del equipo.",
+        "3": "Es el nombre único de un initiator o de un target, no su función."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t136",
+      "q": "Ves el nombre `iqn.2025-03.org.miempresa:srv1` en la configuración de un equipo iSCSI. ¿Qué puede estar identificando ese tipo de nombre?",
+      "options": [
+        "Un disco concreto dentro de un target",
+        "Una interfaz de red del equipo",
+        "Un initiator o un target",
+        "Una partición dentro de una LUN"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El IQN es un nombre único con el que se identifica a un extremo iSCSI, ya sea el cliente (initiator) o el servidor (target). Los discos se distinguen aparte, con el LUN.",
+      "whyNot": {
+        "0": "Eso lo numera el LUN, empezando en 0.",
+        "1": "Las interfaces se distinguen por su dirección MAC y su IP, no por un IQN.",
+        "3": "Las particiones las crea el cliente dentro del disco; el IQN no llega a ese nivel."
+      },
+      "src": "banco",
+      "level": 1,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t137",
+      "q": "Dos servidores Rocky Linux montan a la vez, con permiso de escritura, la misma LUN iSCSI formateada en XFS. ¿Qué riesgo corres?",
+      "options": [
+        "Que ambos escriban en los mismos bloques y se corrompan los datos",
+        "Que iSCSI copie los cambios de uno al otro automáticamente",
+        "Que la LUN se reparta por mitades entre los dos servidores",
+        "Que el segundo servidor la monte solo en lectura, sin avisar"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "XFS es un sistema de ficheros pensado para un único equipo: no coordina a dos que escriben en los mismos bloques, y cada uno desconoce los cambios del otro. Por eso se limita qué clientes pueden acceder a una LUN.",
+      "whyNot": {
+        "1": "iSCSI entrega bloques y no sincroniza los sistemas de ficheros de los clientes.",
+        "2": "La LUN no se divide: los dos ven exactamente los mismos bloques.",
+        "3": "Nada lo impide ni lo cambia: podría montarla con escritura, que es precisamente el peligro."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t138",
+      "q": "Vas a configurar CHAP entre un initiator y un target iSCSI. ¿Qué dato tienen que conocer ambos extremos?",
+      "options": [
+        "Un certificado digital",
+        "Un secreto compartido",
+        "Una clave privada",
+        "Un mismo número de LUN"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "CHAP funciona con un reto: una parte envía un valor aleatorio y la otra responde con un cálculo que usa el secreto compartido, sin enviar el secreto por la red. Si la respuesta coincide, el otro extremo lo conoce.",
+      "whyNot": {
+        "0": "CHAP no usa certificados; se basa en una contraseña.",
+        "2": "CHAP no emplea pares de claves pública y privada.",
+        "3": "La LUN identifica un disco dentro del target; no sirve para autenticar."
+      },
+      "src": "banco",
+      "level": 1
+    },
+    {
+      "id": "cap05-t139",
+      "q": "En TrueNAS CORE quieres cambiar la IP y el puerto TCP en los que escucha el servicio iSCSI. ¿Qué objeto editas?",
+      "options": [
+        "Extent",
+        "Initiator Group",
+        "Associated Target",
+        "Portal"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El portal es la dirección IP y el puerto donde el servicio atiende a los initiators; por defecto, TCP 3260. Los clientes lo indican con `-p` al descubrir.",
+      "whyNot": {
+        "0": "Define el dispositivo o fichero que se exporta, no dónde se escucha.",
+        "1": "Define qué clientes tienen permiso, no la dirección de escucha.",
+        "2": "Une un target con un extent y le asigna una LUN; no configura la red."
+      },
+      "src": "banco",
+      "level": 2
+    },
+    {
+      "id": "cap05-t140",
+      "q": "Has ejecutado `iscsiadm -m discovery` con éxito y te muestra el IQN del target, pero `lsblk` no enseña ningún disco nuevo. ¿Qué falta?",
+      "options": [
+        "Abrir sesión con `iscsiadm -m node … --login`",
+        "Formatear el disco con `mkfs.xfs` y crear su sistema de ficheros",
+        "Crear un directorio en `/mnt` como punto de montaje",
+        "Añadir una línea de montaje a `/etc/fstab`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El descubrimiento solo pregunta al portal qué targets ofrece y guarda sus nombres. El disco no aparece hasta el login, que abre la sesión; entonces el kernel lo detecta como un `/dev/sdX` nuevo.",
+      "whyNot": {
+        "1": "Para formatear, el disco tiene que haber aparecido antes en el sistema.",
+        "2": "Solo hace falta para montar el disco cuando ya esté conectado.",
+        "3": "Ese fichero monta sistemas de ficheros; no conecta con el target."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l09"
+    },
+    {
+      "id": "cap05-t141",
+      "q": "En el comando `iscsiadm -m node -T X -p Y --login`, ¿qué valor va en `X`?",
+      "options": [
+        "La dirección IP del portal",
+        "El IQN del target",
+        "El nombre del parámetro que se quiere cambiar",
+        "El IQN local del cliente"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-T` (target) selecciona con qué target trabajar, por su IQN. Con `-p` se indica el portal donde está, y `--login` abre la sesión.",
+      "whyNot": {
+        "0": "Eso va en `-p`, que recibe el portal.",
+        "2": "Eso va en `-n`, junto con `-v` para el valor.",
+        "3": "El IQN del cliente se configura en `initiatorname.iscsi`; `-T` señala el destino."
+      },
+      "src": "banco",
+      "level": 2,
+      "lesson": "cap05-l09"
     }
   ]
 }

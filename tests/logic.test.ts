@@ -119,6 +119,17 @@ describe.each(units.map((u) => [u.id, u] as const))('contenido de %s', (_id, uni
     expect(picked).toHaveLength(UNIT_TEST_SIZE)
     expect(new Set(picked.map((p) => p.id)).size).toBe(UNIT_TEST_SIZE)
   })
+
+  it('el test del tema pregunta antes lo que explican sus vídeos', () => {
+    const base = unit.test[0]
+    const taught = Array.from({ length: 12 }, (_, i) => ({ ...base, id: `x-a${i}`, lesson: unit.lessons[0].id }))
+    const extra = Array.from({ length: 30 }, (_, i) => ({ ...base, id: `x-b${i}`, lesson: undefined }))
+    const mixed = { ...unit, test: [...extra, ...taught] }
+    expect(pickUnitTest(mixed, [], {}).every((q) => q.lesson)).toBe(true)
+    // Respondidas las de los vídeos, entran las que ningún vídeo explica.
+    const seen = Object.fromEntries(taught.map((q) => [q.id, { box: 1, due: 0, n: 1, ok: 1, last: true, at: 0 }]))
+    expect(pickUnitTest(mixed, [], seen).every((q) => !q.lesson)).toBe(true)
+  })
 })
 
 describe('repetición espaciada en Aprender', () => {

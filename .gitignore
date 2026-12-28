@@ -22,3 +22,6 @@ Crearvideoviral-PilotoAutomatico/
 public/audio/
 
 tsconfig.tsbuildinfo
+
+# Material de terceros (banco de preguntas de compañeros)
+recursos/
