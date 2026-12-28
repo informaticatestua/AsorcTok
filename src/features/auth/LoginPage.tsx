@@ -4,8 +4,7 @@
  */
 import { Link } from 'react-router-dom'
 import { Check, Flame, Repeat } from 'lucide-react'
-import { catalog, EXAM_DATE, videoManifest } from '@/content/catalog'
-import { daysUntil } from '@/lib/time'
+import { bookPagesCovered, catalog, videoManifest } from '@/content/catalog'
 import { useSession } from '@/state/session'
 
 /** Vídeos de la portada: el que suena en el móvil y los dos que asoman detrás. */
@@ -16,7 +15,6 @@ const RIGHT = pick(['cap03-l12', 'cap02-l05'])
 
 export function LoginPage() {
   const { loading, googleReady, signIn } = useSession()
-  const days = daysUntil(EXAM_DATE)
   return (
     <div className="cover thin-scroll relative h-dvh overflow-x-hidden overflow-y-auto bg-ink-deep">
       <div className="relative mx-auto flex min-h-full max-w-6xl flex-col items-center gap-9 px-6 pb-10 pt-9 lg:flex-row-reverse lg:justify-between lg:gap-14 lg:px-12 lg:py-12">
@@ -41,7 +39,7 @@ export function LoginPage() {
           <dl className="flex gap-7 border-t border-line/70 pt-4">
             <Fact value={catalog.totals.lessons} label="vídeos" />
             <Fact value={catalog.totals.questions} label="preguntas" />
-            {days > 0 && <Fact value={days} label="días para el examen" />}
+            <Fact value={bookPagesCovered} label="páginas de LPIC-2 resumidas" />
           </dl>
 
           <p className="text-sm text-dim">

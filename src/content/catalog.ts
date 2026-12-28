@@ -42,6 +42,20 @@ export const catalog: Catalog = {
   },
 }
 
+/**
+ * Páginas de cada capítulo en el libro de la asignatura (LPIC-2 Study Guide, 2.ª ed., 2016),
+ * según su índice: de la primera página del capítulo a la anterior al siguiente.
+ */
+const BOOK_PAGES: Record<string, number> = {
+  cap01: 34, cap02: 56, cap03: 46, cap04: 60, cap05: 72, cap06: 44,
+  cap07: 54, cap08: 80, cap09: 46, cap10: 84, cap11: 38, cap12: 36,
+}
+
+/** Páginas del libro que ya están resumidas en vídeos: cada capítulo cuenta en proporción a sus vídeos hechos. */
+export const bookPagesCovered = Math.round(
+  units.reduce((n, u) => n + (BOOK_PAGES[u.id] ?? 0) * (u.lessons.length / Math.max(1, u.lessons.length + u.soon.length)), 0),
+)
+
 const openQuestions = new Set(units.flatMap((u) => u.questionIds))
 export const isOpenQuestion = (questionId: string) => openQuestions.has(questionId)
 
