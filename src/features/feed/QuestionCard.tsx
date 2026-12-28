@@ -4,9 +4,12 @@ import type { Question } from '@/content/types'
 import { useProgress } from '@/state/progress'
 import { dayKey } from '@/lib/time'
 import { QuestionView } from '@/features/quiz/QuestionView'
+import { getAnswered, setAnswered } from './answered'
 
 interface Props {
   question: Question
+  /** Identifica esta tarjeta para recordar lo respondido cuando se desmonta y vuelve (solo en el feed). */
+  memoryKey?: string
   /** Línea de contexto encima de la pregunta. */
   label: string
   active: boolean
@@ -19,11 +22,13 @@ interface Props {
 }
 
 /** Una pregunta dentro del feed: se responde, se lee la explicación y se sigue. */
-export function QuestionCard({ question, label, active, completesLesson, onContinue, continueLabel = 'Continuar', onRewatch }: Props) {
+export function QuestionCard({ question, memoryKey, label, active, completesLesson, onContinue, continueLabel = 'Continuar', onRewatch }: Props) {
   const answer = useProgress((s) => s.answer)
   const lessonDone = useProgress((s) => s.lessonDone)
   const goalReached = useProgress((s) => (s.days[dayKey()]?.lessons ?? 0) >= s.settings.dailyGoal)
-  const [checked, setChecked] = useState(false)
+  // Si ya la habías respondido y la tarjeta se ha vuelto a montar, sale corregida tal como la dejaste.
+  const [remembered] = useState(() => (memoryKey ? getAnswered(memoryKey) : undefined))
+  const [checked, setChecked] = useState(remembered !== undefined)
 
   // Con la corrección a la vista, Enter sigue adelante.
   useEffect(() => {
@@ -50,7 +55,9 @@ export function QuestionCard({ question, label, active, completesLesson, onConti
           question={question}
           mode="practice"
           active={active}
-          onChecked={(outcome) => {
+          reveal={remembered}
+          onChecked={(outcome, picked) => {
+            if (memoryKey) setAnswered(memoryKey, picked)
             setChecked(true)
             answer(question.id, outcome === 'correct')
             if (completesLesson) lessonDone(completesLesson)

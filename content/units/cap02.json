@@ -383,7 +383,7 @@
           }
         },
         {
-          "say": "Cada medio tiene su papel. La cinta es barata y fiable, pero secuencial. El óptico es portable y cabe poco. El disco duro local cae con el servidor.",
+          "say": "Cada medio tiene su papel. La cinta es barata y fiable, pero secuencial. El óptico cabe poco. El disco local cae con el servidor.",
           "visual": {
             "type": "table",
             "headers": [
@@ -426,24 +426,24 @@
           }
         },
         {
-          "say": "En Linux la cinta es un fichero de dispositivo con dos nombres: uno rebobina solo al acabar, y el que empieza por ene, no.",
+          "say": "En Linux la cinta tiene dos nombres. El st0 rebobina solo: un único backup grande. El nst0, con ene, no rebobina: varios backups seguidos en la misma cinta.",
           "visual": {
             "type": "compare",
             "left": {
               "title": "/dev/st0",
               "points": [
                 "Rebobina **sola** al terminar",
-                "Cinta SCSI"
+                "Para **un solo** backup grande en toda la cinta"
               ]
             },
             "right": {
               "title": "/dev/nst0",
               "points": [
-                "**No** rebobina",
-                "La `n` viene de no rewind"
+                "**No** rebobina: se queda donde acabó",
+                "Para **varios** backups seguidos en la misma cinta"
               ]
             },
-            "verdict": "Si empieza por `n` (`nst0`, `nht0`), no rebobina"
+            "verdict": "Sin la `n`, cada grabación nueva borraría la anterior"
           }
         },
         {

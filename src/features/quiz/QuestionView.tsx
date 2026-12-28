@@ -11,6 +11,8 @@ import { BookOpen, Check, X } from 'lucide-react'
 import type { Question } from '@/content/types'
 import { Rich } from '@/lib/rich'
 import { hash, rng, shuffle } from '@/lib/shuffle'
+import { playResult } from '@/lib/sfx'
+import { useProgress } from '@/state/progress'
 import { grade, type Outcome } from './scoring'
 
 const KEYS = 'ABCDE'
@@ -61,7 +63,9 @@ export function QuestionView({ question, mode, seed = 0, active = true, picked: 
   const check = () => {
     if (checked || picked.length === 0 || mode !== 'practice') return
     setChecked(true)
-    onChecked?.(grade(question, picked), picked)
+    const result = grade(question, picked)
+    if (useProgress.getState().settings.sound) playResult(result === 'correct')
+    onChecked?.(result, picked)
   }
 
   useEffect(() => {

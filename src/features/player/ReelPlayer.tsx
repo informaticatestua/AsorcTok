@@ -109,6 +109,38 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
     return () => cancelAnimationFrame(frame)
   }, [playing])
 
+  // Deslizar la línea del tiempo: el dedo (o el ratón) mueve el vídeo a donde se suelte.
+  const bar = useRef<HTMLDivElement>(null)
+  const [scrubbing, setScrubbing] = useState(false)
+  const wasPlaying = useRef(false)
+  const seekTo = (clientX: number) => {
+    const v = el.current
+    const b = bar.current
+    if (!v || !b || !v.duration) return
+    const box = b.getBoundingClientRect()
+    const f = Math.min(1, Math.max(0, (clientX - box.left) / box.width))
+    v.currentTime = f >= 1 ? v.duration - 0.05 : f * v.duration
+    setProgress(f)
+    setEnded(false)
+    syncCue()
+  }
+  const startScrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const v = el.current
+    wasPlaying.current = !!v && !v.paused
+    v?.pause()
+    setScrubbing(true)
+    seekTo(e.clientX)
+  }
+  const moveScrub = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (scrubbing) seekTo(e.clientX)
+  }
+  const endScrub = () => {
+    if (!scrubbing) return
+    setScrubbing(false)
+    if (wasPlaying.current && el.current) void start(el.current)
+  }
+
   const restart = () => {
     const v = el.current
     if (!v) return
@@ -174,8 +206,26 @@ export function ReelPlayer({ lesson, video, context, position, active, onEnded, 
       <button type="button" className="absolute inset-0 block w-full cursor-default" onClick={toggle} aria-label={playing ? 'Pausar el vídeo' : 'Reproducir el vídeo'} />
 
       <div className="pointer-events-none absolute inset-x-0 top-0 bg-gradient-to-b from-ink-deep/70 to-transparent px-[4cqw] pb-[6cqw] pt-[3.5cqw]">
-        <div className="h-[3px] overflow-hidden rounded-full bg-white/25">
-          <div className="h-full origin-left rounded-full bg-white" style={{ transform: `scaleX(${progress})` }} />
+        <div
+          ref={bar}
+          role="slider"
+          aria-label="Posición del vídeo"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          className="pointer-events-auto -my-3 cursor-pointer touch-none py-3"
+          onPointerDown={startScrub}
+          onPointerMove={moveScrub}
+          onPointerUp={endScrub}
+          onPointerCancel={endScrub}
+        >
+          <div className={`relative rounded-full bg-white/25 transition-[height] duration-100 ${scrubbing ? 'h-[8px]' : 'h-[4px]'}`}>
+            <div className="h-full origin-left rounded-full bg-white" style={{ transform: `scaleX(${progress})` }} />
+            <span
+              className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_1px_6px_rgba(7,12,40,.7)] transition-opacity"
+              style={{ left: `${progress * 100}%`, opacity: scrubbing ? 1 : 0 }}
+            />
+          </div>
         </div>
         <div className="mt-[2.4cqw] flex items-baseline justify-between gap-3 text-[13px] text-white/85">
           <span className="truncate font-medium">{context}</span>

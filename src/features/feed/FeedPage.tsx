@@ -101,6 +101,7 @@ function UnitFeed({ unit, meta, reviews }: { unit: Unit; meta: UnitMeta; reviews
                 return (
                   <QuestionCard
                     question={card.question}
+                    memoryKey={`${unit.id}/${card.key}`}
                     label={card.role === 'check' ? 'Pregunta del vídeo' : '¿Te acuerdas? Esto era de hace dos vídeos'}
                     active={controls.active}
                     completesLesson={card.role === 'check' ? card.lessonId : undefined}
@@ -124,6 +125,7 @@ function UnitFeed({ unit, meta, reviews }: { unit: Unit; meta: UnitMeta; reviews
                 return (
                   <QuestionCard
                     question={card.question}
+                    memoryKey={`${unit.id}/${card.key}`}
                     label={`Repaso espaciado · ${card.unit.short} · ${card.index + 1} de ${card.total}`}
                     active={controls.active}
                     onContinue={controls.next}
