@@ -208,5 +208,10 @@
   "src": "/video/cap05-l06.mp4?v=ny.4pl",
   "poster": "/video/cap05-l06.jpg?v=ny.4pl",
   "duration": 42.1
+ },
+ "cap05-l07": {
+  "src": "/video/cap05-l07.mp4?v=swc.xr",
+  "poster": "/video/cap05-l07.jpg?v=swc.xr",
+  "duration": 40.9
  }
 }
