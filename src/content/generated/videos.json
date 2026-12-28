@@ -238,5 +238,40 @@
   "src": "/video/cap05-l12.mp4?v=3a.o1p",
   "poster": "/video/cap05-l12.jpg?v=3a.o1p",
   "duration": 37.9
+ },
+ "t0-l04": {
+  "src": "/video/t0-l04.mp4?v=jm.ojq",
+  "poster": "/video/t0-l04.jpg?v=jm.ojq",
+  "duration": 44.1
+ },
+ "t0-l02": {
+  "src": "/video/t0-l02.mp4?v=91e.fh",
+  "poster": "/video/t0-l02.jpg?v=91e.fh",
+  "duration": 40.4
+ },
+ "t0-l01": {
+  "src": "/video/t0-l01.mp4?v=0p7.3u",
+  "poster": "/video/t0-l01.jpg?v=0p7.3u",
+  "duration": 37.9
+ },
+ "t0-l03": {
+  "src": "/video/t0-l03.mp4?v=p38.e2",
+  "poster": "/video/t0-l03.jpg?v=p38.e2",
+  "duration": 42.2
+ },
+ "t0-l05": {
+  "src": "/video/t0-l05.mp4?v=u2.rvn",
+  "poster": "/video/t0-l05.jpg?v=u2.rvn",
+  "duration": 45.5
+ },
+ "t0-l06": {
+  "src": "/video/t0-l06.mp4?v=pk.uhb",
+  "poster": "/video/t0-l06.jpg?v=pk.uhb",
+  "duration": 42.2
+ },
+ "t0-l07": {
+  "src": "/video/t0-l07.mp4?v=8j.7eq",
+  "poster": "/video/t0-l07.jpg?v=8j.7eq",
+  "duration": 40.1
  }
 }
