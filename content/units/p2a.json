@@ -2728,27 +2728,6 @@
     },
     {
       "id": "p2a-t43",
-      "q": "TigerVNC corre en el display `:1` y el `5901/tcp` está abierto en `firewalld`, pero el visor del anfitrión no conecta porque el servidor solo escucha en local. ¿Qué ajustas?",
-      "options": [
-        "`localhost=1` en `~/.vnc/config`",
-        "`localhost=0` en `~/.vnc/config`",
-        "`localhost=0` en `/etc/tigervnc/vncserver.users`",
-        "`securitytypes=none` en `~/.vnc/config`"
-      ],
-      "answer": [
-        1
-      ],
-      "why": "La opción `localhost` de TigerVNC, en `~/.vnc/config` (junto a `session` y `geometry`), decide si solo se aceptan conexiones locales. Con `localhost=0` el servidor acepta conexiones llegadas por la red.",
-      "whyNot": {
-        "0": "Eso es justo lo que limita el servidor a conexiones locales, que es el problema que tienes.",
-        "2": "Ese fichero solo asocia displays con usuarios (`:1=usuario`); no lee opciones del servidor.",
-        "3": "Quita la autenticación, pero no cambia en qué interfaz escucha el servidor, y además deja la sesión abierta a cualquiera."
-      },
-      "src": "banco",
-      "level": 2
-    },
-    {
-      "id": "p2a-t44",
       "q": "Acabas de configurar la pantalla `:1` de TigerVNC y quieres que arranque ya y también en cada reinicio. ¿Qué ejecutas?",
       "options": [
         "`systemctl --now enable vncserver@:1.service`",
@@ -2770,7 +2749,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t45",
+      "id": "p2a-t44",
       "q": "Revisas `/etc/xrdp/xrdp.ini` en un Rocky Linux recién instalado. La sección `[Globals]` ya tiene `port=3389`. ¿Qué pareja de directivas negocia la capa de seguridad con cada cliente y cifra al nivel alto?",
       "options": [
         "`crypt_level=high` y `security_layer=rdp`",
@@ -2791,7 +2770,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t46",
+      "id": "p2a-t45",
       "q": "Acabas de instalar `xrdp` en Rocky Linux y quieres que el servicio funcione ya y arranque con el sistema. ¿Qué ejecutas?",
       "options": [
         "`systemctl enable --now xorgxrdp`",
@@ -2813,7 +2792,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t47",
+      "id": "p2a-t46",
       "q": "Has ejecutado `firewall-cmd --permanent --add-port=3389/tcp`, pero desde Windows el RDP sigue sin conectar. ¿Qué te falta?",
       "options": [
         "`firewall-cmd --runtime-to-permanent`",
@@ -2835,7 +2814,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t48",
+      "id": "p2a-t47",
       "q": "Con un visor VNC en Windows quieres entrar al display `:1` del servidor Rocky `192.168.26.10`. ¿Qué dirección escribes?",
       "options": [
         "`192.168.26.10:1`",
@@ -2857,7 +2836,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t49",
+      "id": "p2a-t48",
       "q": "La pantalla `:1` de TigerVNC no arranca en Rocky Linux y quieres ver sus mensajes de error. ¿Dónde los consultas?",
       "options": [
         "`cat /var/log/tigervnc.log`",
@@ -2878,7 +2857,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t50",
+      "id": "p2a-t49",
       "q": "Un usuario no consigue conectar por RDP a Rocky Linux y quieres leer los mensajes del demonio principal de XRDP. ¿Qué fichero abres?",
       "options": [
         "`/var/log/xrdp-sesman.log`",
@@ -2899,7 +2878,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t51",
+      "id": "p2a-t50",
       "q": "Prefieres no forzar X11 y mantener GNOME sobre Wayland en Rocky Linux. ¿Qué componente de GNOME ofrece RDP en ese caso y con qué herramienta se configura?",
       "options": [
         "`xorgxrdp`, con `xrdp.ini`",
@@ -2920,7 +2899,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t52",
+      "id": "p2a-t51",
       "q": "En FreeBSD vas a instalar con `pkg` lo necesario para entrar a su escritorio XFCE por RDP y por VNC. ¿Qué paquetes eliges?",
       "options": [
         "`xrdp`, `xorgxrdp` y `x11vnc`",
@@ -2941,7 +2920,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t53",
+      "id": "p2a-t52",
       "q": "En FreeBSD has hecho que `x11vnc` se lance desde el autoarranque de XFCE. Acabas de reiniciar el servidor y nadie ha iniciado sesión. ¿Puedes conectar ya por VNC?",
       "options": [
         "Sí: `x11vnc` arranca con el sistema y crea su escritorio",
@@ -2962,7 +2941,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t54",
+      "id": "p2a-t53",
       "q": "Quieres que `x11vnc` se inicie solo cuando un usuario abra su sesión XFCE en FreeBSD. ¿Qué creas y qué línea limita el autoarranque a XFCE?",
       "options": [
         "Un `.desktop` en `~/.config/autostart/` con `session=xfce`",
@@ -2983,7 +2962,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t55",
+      "id": "p2a-t54",
       "q": "Escribes `Exec=/usr/local/bin/x11vnc -forever -listen 192.168.26.11` en el autoarranque de XFCE en FreeBSD. ¿Qué consigues con esas dos opciones?",
       "options": [
         "`x11vnc` admite varios visores a la vez y pide contraseña",
@@ -3004,7 +2983,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t56",
+      "id": "p2a-t55",
       "q": "En FreeBSD tienes la contraseña VNC guardada en `/home/alumno/.vnc/passwd` y quieres que `x11vnc` la exija y deje conectar varios visores a la vez. ¿Qué opciones añades?",
       "options": [
         "`-rfbauth /home/alumno/.vnc/passwd` y `-shared`",
@@ -3025,7 +3004,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t57",
+      "id": "p2a-t56",
       "q": "En FreeBSD, la sesión Xorg abierta por XRDP es el display `:10` y lanzas `x11vnc` sin indicar ningún puerto. ¿En qué puerto TCP escucha?",
       "options": [
         "`5910`",
@@ -3046,7 +3025,7 @@
       "level": 3
     },
     {
-      "id": "p2a-t58",
+      "id": "p2a-t57",
       "q": "Has configurado RDP con `xrdp` en FreeBSD. Al comprobar los servicios `rc`, ¿cuáles tienen que estar en marcha?",
       "options": [
         "`xrdp` y `xorgxrdp`",
@@ -3067,7 +3046,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t59",
+      "id": "p2a-t58",
       "q": "Instalas TightVNC Server en Windows Server con `msiexec.exe` sin ventanas. Quieres que se registre como servicio y que el instalador no cree regla de cortafuegos, porque la crearás tú. ¿Qué propiedades pasas?",
       "options": [
         "`SERVER_REGISTER_AS_SERVICE=0` y `SERVER_ADD_FIREWALL_EXCEPTION=0`",
@@ -3088,7 +3067,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t60",
+      "id": "p2a-t59",
       "q": "TightVNC Server está instalado en Windows Server, pero solo se puede conectar desde la propia máquina. ¿Qué valor cambias en `HKLM\\SOFTWARE\\TightVNC\\Server` para aceptar conexiones de la red?",
       "options": [
         "`\"LoopbackOnly\"=dword:00000000`",
@@ -3109,7 +3088,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t61",
+      "id": "p2a-t60",
       "q": "Necesitas que Windows Server atienda conexiones de Escritorio remoto en el puerto `3389`. ¿Qué servicio de Windows hace ese trabajo?",
       "options": [
         "`tvnserver`, el servidor de TightVNC",
@@ -3130,7 +3109,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t62",
+      "id": "p2a-t61",
       "q": "Vas a importar un fichero `.reg` con `reg.exe import` para habilitar Escritorio remoto en Windows Server y exigir NLA (autenticación a nivel de red). ¿Qué valores incluyes?",
       "options": [
         "`fDenyTSConnections=1` y `UserAuthentication=1`",
@@ -3151,7 +3130,7 @@
       "level": 3
     },
     {
-      "id": "p2a-t63",
+      "id": "p2a-t62",
       "q": "¿Qué es VNC? El Protocolo RFB",
       "options": [
         "Un escritorio remoto que manda órdenes de dibujo al cliente; solo funciona entre máquinas con Windows",
@@ -3173,7 +3152,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t64",
+      "id": "p2a-t63",
       "q": "Desde Windows se controla por VNC un escritorio de Rocky Linux. ¿Qué protocolo de aplicación utiliza el visor para comunicarse con el servidor VNC?",
       "options": [
         "RFB, el protocolo Remote Framebuffer",
@@ -3194,7 +3173,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t65",
+      "id": "p2a-t64",
       "q": "En una sesión VNC de control completo sobre Rocky Linux, el usuario arrastra una ventana desde el visor. ¿Qué envía el visor al servidor para realizar esa acción?",
       "options": [
         "La imagen de la ventana ya colocada en su sitio",
@@ -3215,7 +3194,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t66",
+      "id": "p2a-t65",
       "q": "¿Por qué un visor VNC en Windows puede mostrar el escritorio de Rocky Linux sin tener instaladas las bibliotecas gráficas de sus aplicaciones?",
       "options": [
         "Porque lleva incorporada una copia de cada aplicación de Linux",
@@ -3236,7 +3215,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t67",
+      "id": "p2a-t66",
       "q": "¿Qué es RDP? Remote Desktop Protocol y el proyecto XRDP",
       "options": [
         "Protocolo libre que envía rectángulos de píxeles; XRDP es un servidor RDP libre para Linux",
@@ -3258,7 +3237,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t68",
+      "id": "p2a-t67",
       "q": "Al acceder por RDP a Rocky Linux, el servidor envía la instrucción de dibujar un rectángulo azul en unas coordenadas. ¿Dónde se convierte esa instrucción en la imagen visible?",
       "options": [
         "En el cliente, que ejecuta la orden de dibujo",
@@ -3280,7 +3259,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t69",
+      "id": "p2a-t68",
       "q": "Un cliente RDP muestra el escritorio de Rocky Linux y utiliza una impresora local desde la sesión remota. ¿Qué mecanismo de RDP permite redirigir ese recurso?",
       "options": [
         "Las codificaciones Tight y ZRLE",
@@ -3301,7 +3280,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t70",
+      "id": "p2a-t69",
       "q": "En Rocky Linux, XRDP utiliza Xvnc como servidor gráfico auxiliar para una sesión X11. ¿Qué cliente de Windows puede conectarse directamente al punto de entrada de XRDP?",
       "options": [
         "RealVNC Viewer, porque XRDP usa Xvnc por dentro",
@@ -3322,7 +3301,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t71",
+      "id": "p2a-t70",
       "q": "¿Por qué Wayland genera incompatibilidades con VNC y XRDP?",
       "options": [
         "Porque bloquea los puertos `5901` y `3389` al iniciar GNOME",
@@ -3344,7 +3323,7 @@
       "lesson": "p2a-l06"
     },
     {
-      "id": "p2a-t72",
+      "id": "p2a-t71",
       "q": "En GNOME sobre Wayland en Rocky Linux, ¿qué componente impide que una aplicación lea libremente la imagen de otras ventanas?",
       "options": [
         "El compositor de Wayland, que gestiona cada ventana por separado",
@@ -3366,7 +3345,7 @@
       "lesson": "p2a-l06"
     },
     {
-      "id": "p2a-t73",
+      "id": "p2a-t72",
       "q": "En Rocky Linux se mantiene GNOME sobre Wayland. ¿Qué vía debe usar una aplicación compatible para obtener acceso autorizado a la captura de otras ventanas?",
       "options": [
         "El búfer de pantalla global de X11",
@@ -3387,7 +3366,7 @@
       "level": 3
     },
     {
-      "id": "p2a-t74",
+      "id": "p2a-t73",
       "q": "Quieres que tu sesión de TigerVNC se abra con una resolución de 1920x1080 píxeles. ¿Qué parámetro de `~/.vnc/config` ajustas?",
       "options": [
         "`session`",
@@ -3408,7 +3387,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t75",
+      "id": "p2a-t74",
       "q": "Quieres que TigerVNC arranque XFCE en lugar de GNOME para un usuario. ¿Qué parámetro de `~/.vnc/config` indica el escritorio a iniciar?",
       "options": [
         "`desktop`",
@@ -3429,7 +3408,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t76",
+      "id": "p2a-t75",
       "q": "Quieres cambiar el puerto por el que XRDP atiende a los clientes RDP. ¿Qué fichero editas?",
       "options": [
         "`/etc/xrdp/xrdp.ini`",
@@ -3450,7 +3429,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t77",
+      "id": "p2a-t76",
       "q": "Te desconectas de XRDP sin cerrar sesión y quieres volver a tu escritorio con tus programas abiertos. ¿Qué componente de XRDP gestiona las sesiones para eso?",
       "options": [
         "`xorgxrdp`",
@@ -3471,7 +3450,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t78",
+      "id": "p2a-t77",
       "q": "Quieres que una conexión de Escritorio remoto (RDP) viaje cifrada con un estándar moderno. ¿Qué protocolo de seguridad puede usar RDP para ello?",
       "options": [
         "RFB",
@@ -3492,7 +3471,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t79",
+      "id": "p2a-t78",
       "q": "Instalas Rocky Linux con GNOME y quieres saber qué sistema gráfico usa la sesión por defecto. ¿Cuál es?",
       "options": [
         "X11",
@@ -3513,7 +3492,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t80",
+      "id": "p2a-t79",
       "q": "Al encender un Rocky Linux con GNOME ves una pantalla para escribir usuario y contraseña. ¿Qué componente la muestra y arranca después tu sesión gráfica?",
       "options": [
         "GDM",
@@ -3534,7 +3513,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t81",
+      "id": "p2a-t80",
       "q": "En Rocky Linux quieres tener la plantilla de systemd `vncserver@.service` para lanzar sesiones VNC por display. ¿Qué paquete la instala?",
       "options": [
         "`tigervnc`",
@@ -3555,7 +3534,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t82",
+      "id": "p2a-t81",
       "q": "Ya tienes el demonio `xrdp` en Rocky Linux, pero necesitas que pueda mostrar sesiones X11 de Xorg por RDP. ¿Qué paquete añades?",
       "options": [
         "`tigervnc-server`",
@@ -3576,7 +3555,7 @@
       "level": 2
     },
     {
-      "id": "p2a-t83",
+      "id": "p2a-t82",
       "q": "Estás preparando el script de inicio de un usuario para que su sesión remota cargue el escritorio XFCE. ¿Qué orden pones?",
       "options": [
         "`gnome-session`",
@@ -3597,7 +3576,7 @@
       "level": 1
     },
     {
-      "id": "p2a-t84",
+      "id": "p2a-t83",
       "q": "Pusiste una clave a tu sesión de TigerVNC usando `vncpasswd` y más tarde actualizas la contraseña de tu usuario de Linux con `passwd`. ¿Qué clave te pide el visor VNC al conectar?",
       "options": [
         "Con la de `vncpasswd`, que sigue igual",
@@ -3619,7 +3598,7 @@
       "lesson": "p2a-l07"
     },
     {
-      "id": "p2a-t85",
+      "id": "p2a-t84",
       "q": "Un compañero te da la clave de solo lectura (view-only) de tu servidor VNC. ¿Qué podrá hacer al conectar?",
       "options": [
         "Controlar el escritorio, pero sin transferir ficheros",

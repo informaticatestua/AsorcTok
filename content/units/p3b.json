@@ -5719,27 +5719,6 @@
     },
     {
       "id": "p3b-t185",
-      "q": "Con SELinux en Enforcing, ejabberd en Rocky Linux necesita el booleano `nis_enabled` activado para usar la red. Quieres que siga así después de reiniciar. ¿Qué orden usas?",
-      "options": [
-        "`setsebool nis_enabled 1`",
-        "`semanage boolean -m --off nis_enabled`",
-        "`setenforce -P nis_enabled 1`",
-        "`setsebool -P nis_enabled 1`"
-      ],
-      "answer": [
-        3
-      ],
-      "why": "Un booleano de SELinux es un interruptor de la política. `setsebool` lo cambia y la opción `-P` lo guarda de forma permanente (persistente), de modo que sigue activo tras reiniciar.",
-      "whyNot": {
-        "0": "Sin `-P`, el cambio vale solo hasta el siguiente reinicio.",
-        "1": "`semanage boolean` es válido para booleanos, pero `--off` lo desactiva en lugar de activarlo.",
-        "2": "`setenforce` solo alterna el modo global de SELinux (Enforcing o Permissive); no sabe de booleanos ni de `-P`."
-      },
-      "src": "banco",
-      "level": 2
-    },
-    {
-      "id": "p3b-t186",
       "q": "El disco nuevo montado en `/var/lib/ejabberd` pertenece a `root`, pero ejabberd corre como usuario `ejabberd`. Debe leer y escribir ahí, su grupo solo leer y entrar, y los demás no tener acceso. ¿Qué aplicas de forma recursiva?",
       "options": [
         "`chown -R root:ejabberd` y `chmod -R 750`",
@@ -5760,7 +5739,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t187",
+      "id": "p3b-t186",
       "q": "Vas a dar de alta el dominio `chat.test` en tu servidor ejabberd, junto a `localhost`. ¿Bajo qué clave de primer nivel de `ejabberd.yml` lo escribes?",
       "options": [
         "`acl:`",
@@ -5781,7 +5760,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t188",
+      "id": "p3b-t187",
       "q": "Quieres dejar el log de ejabberd en depuración, usando la escala numérica clásica de `ejabberd.yml`, y que el fichero rote al llegar a 10 MiB. ¿Qué líneas pones?",
       "options": [
         "`loglevel: 1` y `log_rotate_size: 10485760`",
@@ -5802,7 +5781,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t189",
+      "id": "p3b-t188",
       "q": "En el listener del puerto 5222 de ejabberd hay `starttls: true` y `starttls_required: false`. Un cliente antiguo que no sabe cifrar intenta conectar. ¿Qué ocurre?",
       "options": [
         "Se rechaza, porque el cifrado es obligatorio",
@@ -5823,7 +5802,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t190",
+      "id": "p3b-t189",
       "q": "Para el listener del puerto 5280, que sirve la consola `/admin` y el acceso `/websocket`, ¿qué `module` indicas y qué clave enlaza cada ruta con su manejador?",
       "options": [
         "`ejabberd_c2s` y `request_handlers`",
@@ -5844,7 +5823,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t191",
+      "id": "p3b-t190",
       "q": "En la regla `c2s` de `access_rules` tienes `allow: all` como primera línea y `deny: blocked` justo debajo. Un usuario del grupo `blocked` intenta conectar. ¿Qué pasa?",
       "options": [
         "Entra, porque `allow: all` se evalúa antes y ya lo permite",
@@ -5865,7 +5844,7 @@
       "level": 3
     },
     {
-      "id": "p3b-t192",
+      "id": "p3b-t191",
       "q": "Tus usuarios piden salas de chat en grupo y que no se pierdan los mensajes enviados a quien está desconectado. ¿Qué dos módulos activas en `modules:` de ejabberd?",
       "options": [
         "`mod_roster` y `mod_offline`",
@@ -5886,7 +5865,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t193",
+      "id": "p3b-t192",
       "q": "Acabas de instalar ejabberd en Rocky Linux. Quieres arrancarlo ahora, que arranque en cada inicio del sistema y ver luego en qué puertos TCP escucha. ¿Qué dos órdenes usas?",
       "options": [
         "`systemctl enable ejabberd` y `ss -ltn`",
@@ -5907,7 +5886,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t194",
+      "id": "p3b-t193",
       "q": "Quieres crear la cuenta `ana` con la contraseña `Secreta1` en el dominio `chat.test` de tu ejabberd. ¿Qué orden escribes?",
       "options": [
         "`ejabberdctl register ana@chat.test Secreta1`",
@@ -5929,7 +5908,7 @@
       "lesson": "p3b-l09"
     },
     {
-      "id": "p3b-t195",
+      "id": "p3b-t194",
       "q": "Para adjuntar a un informe las últimas 50 líneas que systemd guarda del servicio `ejabberd`, sin que se abra el paginador, ¿qué orden usas en Rocky Linux?",
       "options": [
         "`journalctl -f ejabberd -n 50`",
@@ -5950,7 +5929,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t196",
+      "id": "p3b-t195",
       "q": "Quieres entrar en la consola web de ejabberd. Su listener es HTTP sin cifrar en el 5280, no hay nada escuchando en el 5281 y la cuenta administradora es `adminchat` del dominio `chat.test`. ¿Qué URL y qué usuario escribes?",
       "options": [
         "`https://chat.test:5281/admin/` con usuario `adminchat@chat.test`",
@@ -5971,7 +5950,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t197",
+      "id": "p3b-t196",
       "q": "Vas a abrir a la vez dos sesiones de Pidgin en el mismo Windows, cada una con su propio perfil de cuentas. ¿Qué parámetros de línea de órdenes usas?",
       "options": [
         "`-m` y `-p <carpeta>`",
@@ -5992,7 +5971,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t198",
+      "id": "p3b-t197",
       "q": "Configuras en Pidgin una cuenta que el administrador ya creó con `ejabberdctl`. ¿Por qué debes dejar desmarcada la casilla «Crear esta nueva cuenta en el servidor»?",
       "options": [
         "Porque esa casilla cambia el puerto de conexión del 5222 al 5269",
@@ -6013,7 +5992,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t199",
+      "id": "p3b-t198",
       "q": "En la prueba de chat, el usuario A añade al usuario B como contacto. Para que ambos se vean conectados y puedan chatear con normalidad, ¿qué tiene que hacer B?",
       "options": [
         "Reiniciar el servicio ejabberd en el servidor",
@@ -6035,7 +6014,7 @@
       "lesson": "p3b-l09"
     },
     {
-      "id": "p3b-t200",
+      "id": "p3b-t199",
       "q": "En FreeBSD quieres ver qué paquetes y dependencias se instalarían con `ejabberd`, sin modificar el sistema. ¿Qué orden usas?",
       "options": [
         "`pkg info ejabberd`",
@@ -6056,7 +6035,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t201",
+      "id": "p3b-t200",
       "q": "Acabas de instalar ejabberd con `pkg` en FreeBSD. ¿Dónde quedan su fichero de configuración y la herramienta `ejabberdctl`?",
       "options": [
         "Config en `/etc/ejabberd/ejabberd.yml`; herramienta en `/usr/bin/ejabberdctl`",
@@ -6077,7 +6056,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t202",
+      "id": "p3b-t201",
       "q": "En FreeBSD quieres que ejabberd arranque con el sistema y ponerlo en marcha ahora mismo. ¿Qué haces?",
       "options": [
         "`sysrc ejabberd_enable=YES` seguido de `service ejabberd start`",
@@ -6098,7 +6077,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t203",
+      "id": "p3b-t202",
       "q": "En FreeBSD las órdenes de administración de ejabberd se lanzan como `HOME=/var/spool/ejabberd su -m ejabberd -c 'ejabberdctl status'`. ¿Para qué se hace así?",
       "options": [
         "Para que `ejabberdctl` cargue `ejabberd.yml` desde el `HOME` en vez de `/usr/local/etc`",
@@ -6119,7 +6098,7 @@
       "level": 3
     },
     {
-      "id": "p3b-t204",
+      "id": "p3b-t203",
       "q": "En FreeBSD quieres filtrar el tráfico hacia ejabberd y proteger sus carpetas como harías en Rocky Linux con `firewalld` y SELinux. ¿Qué es cierto en FreeBSD?",
       "options": [
         "Tiene sus propios cortafuegos, como `ipfw`, y no incluye SELinux",
@@ -6140,7 +6119,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t205",
+      "id": "p3b-t204",
       "q": "En el `ejabberd.yml` de un servidor FreeBSD ves la línea `auth_method: internal`. ¿Qué significa?",
       "options": [
         "Que las contraseñas se validan contra las cuentas del sistema operativo",
@@ -6161,7 +6140,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t206",
+      "id": "p3b-t205",
       "q": "Has descargado el ZIP de Openfire, un servidor XMPP, para ponerlo en un Windows Server. Antes de poder arrancarlo, ¿qué necesitas tener instalado?",
       "options": [
         "Erlang/OTP",
@@ -6182,7 +6161,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t207",
+      "id": "p3b-t206",
       "q": "Acabas de iniciar el servicio Openfire en Windows Server, sin haber completado todavía el asistente web inicial. Ejecutas `Get-NetTCPConnection -State Listen` buscando los puertos 9090, 5222 y 5269. ¿Qué verás?",
       "options": [
         "Los tres escuchando, porque el servicio ya está iniciado",
@@ -6203,7 +6182,7 @@
       "level": 3
     },
     {
-      "id": "p3b-t208",
+      "id": "p3b-t207",
       "q": "En Windows Server, con el firewall bloqueando por defecto lo entrante, quieres permitir XMPP de clientes (TCP 5222) solo desde la red `192.168.26.0/24`. ¿Qué parámetros de `New-NetFirewallRule` usas?",
       "options": [
         "`-Direction Outbound -Action Allow -Protocol TCP -LocalPort 5222 -RemoteAddress 192.168.26.0/24`",
@@ -6224,7 +6203,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t209",
+      "id": "p3b-t208",
       "q": "Quieres que Openfire registre en modo depuración. ¿Qué cambias en el fichero `log4j2.xml` de su carpeta `lib`?",
       "options": [
         "Poner `5` en el atributo `level` de `<Root>`",
@@ -6245,7 +6224,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t210",
+      "id": "p3b-t209",
       "q": "Has descomprimido Openfire en Windows Server y quieres registrarlo como servicio de Windows. ¿Qué orden ejecutas desde su carpeta `bin`?",
       "options": [
         "`openfire.bat /install`",
@@ -6266,7 +6245,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t211",
+      "id": "p3b-t210",
       "q": "En la consola web de Openfire, ¿desde qué apartados das de alta usuarios y compruebas después qué clientes están conectados?",
       "options": [
         "Altas en `Servidor`; conexiones en `Usuarios/Grupos`",
@@ -6287,7 +6266,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t212",
+      "id": "p3b-t211",
       "q": "Has creado varias cuentas con `ejabberdctl` y quieres ver cuáles existen en el dominio `chat.test`, estén conectadas o no. ¿Qué orden usas?",
       "options": [
         "`ejabberdctl connected_users chat.test`",
@@ -6309,7 +6288,7 @@
       "lesson": "p3b-l09"
     },
     {
-      "id": "p3b-t213",
+      "id": "p3b-t212",
       "q": "¿Qué es el protocolo XMPP y cómo funciona?",
       "options": [
         "Un protocolo propietario basado en JSON: un servidor central reparte los mensajes de todas las cuentas",
@@ -6330,7 +6309,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t214",
+      "id": "p3b-t213",
       "q": "Un cliente Windows cambia su estado XMPP de `online` a `away`. ¿A quién distribuye ejabberd en Rocky Linux la actualización de presencia?",
       "options": [
         "A todos los usuarios registrados en el servidor",
@@ -6351,7 +6330,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t215",
+      "id": "p3b-t214",
       "q": "En una sesión XMPP de Windows con ejabberd en Rocky Linux se observa `<message type='groupchat'>`. ¿Qué representa ese fragmento del flujo XML?",
       "options": [
         "Una petición de información al servidor",
@@ -6372,7 +6351,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t216",
+      "id": "p3b-t215",
       "q": "Ana y Luis están conectados a la vez al mismo ejabberd. Ana ha escrito a Luis y el servidor recibe su stanza `<message>`. ¿Qué hace con ella?",
       "options": [
         "La guarda hasta que Luis la pida con una consulta `<iq>`",
@@ -6393,7 +6372,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t217",
+      "id": "p3b-t216",
       "q": "Estás escribiendo el bloque `listen:` de ejabberd. ¿Qué `module` pones en el listener del puerto 5222, al que se conectan Gajim y Pidgin?",
       "options": [
         "`ejabberd_service`",
@@ -6415,7 +6394,7 @@
       "lesson": "p3b-l08"
     },
     {
-      "id": "p3b-t218",
+      "id": "p3b-t217",
       "q": "Otro servidor XMPP quiere entregarte un mensaje para uno de tus usuarios. ¿Qué `module` del bloque `listen:` recibe esa conexión de servidor a servidor?",
       "options": [
         "`ejabberd_s2s_in`",
@@ -6437,7 +6416,7 @@
       "lesson": "p3b-l08"
     },
     {
-      "id": "p3b-t219",
+      "id": "p3b-t218",
       "q": "Quieres que los contactos de cada usuario queden guardados en el servidor y aparezcan igual desde cualquier cliente. ¿Qué módulo de ejabberd gestiona esa lista?",
       "options": [
         "`mod_offline`",
@@ -6458,7 +6437,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t220",
+      "id": "p3b-t219",
       "q": "Un usuario quiere publicar su nombre completo y una foto para que los demás los vean junto a su cuenta. ¿Qué módulo de ejabberd gestiona esas fichas (vCard)?",
       "options": [
         "`mod_roster`",
@@ -6479,7 +6458,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t221",
+      "id": "p3b-t220",
       "q": "Has configurado `mod_muc` y notas que cada sala de chat se borra cuando sale el último participante. ¿Qué opción de `default_room_options` evita que desaparezca?",
       "options": [
         "`members_only: true`",
@@ -6500,7 +6479,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t222",
+      "id": "p3b-t221",
       "q": "En Rocky Linux quieres añadir un dominio virtual y cambiar los puertos de escucha de ejabberd. ¿Qué fichero editas?",
       "options": [
         "`/etc/ejabberd/ejabberdctl.cfg`",
@@ -6521,7 +6500,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t223",
+      "id": "p3b-t222",
       "q": "Un cliente no consigue autenticarse en tu ejabberd de Rocky Linux y quieres ver el motivo en el registro del servicio. ¿Qué fichero lees?",
       "options": [
         "`/var/lib/ejabberd/ejabberd.log`",
@@ -6542,7 +6521,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t224",
+      "id": "p3b-t223",
       "q": "Quieres entrar a la consola web `/admin` de ejabberd desde otro equipo, con el listener HTTP habitual sin cifrar. ¿Qué puerto TCP tienes que abrir en el cortafuegos?",
       "options": [
         "5222",
@@ -6564,7 +6543,7 @@
       "lesson": "p3b-l08"
     },
     {
-      "id": "p3b-t225",
+      "id": "p3b-t224",
       "q": "Cambias de móvil y abres tu cuenta XMPP en un cliente nuevo: tus contactos aparecen igual que antes. ¿Cómo se llama esa lista que guarda el servidor?",
       "options": [
         "Roster",
@@ -6585,7 +6564,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t226",
+      "id": "p3b-t225",
       "q": "Al mirar una captura de una sesión XMPP ves bloques como `<message>...</message>` o `<iq>...</iq>`. ¿Cómo se llama cada uno de esos fragmentos XML completos?",
       "options": [
         "Stream",
@@ -6607,7 +6586,7 @@
       "lesson": "p3b-l08"
     },
     {
-      "id": "p3b-t227",
+      "id": "p3b-t226",
       "q": "ejabberd puede mantener decenas de miles de clientes conectados a la vez en un servidor modesto. ¿Qué característica de Erlang lo hace posible?",
       "options": [
         "Un único hilo que atiende a los clientes por turnos",
@@ -6628,7 +6607,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t228",
+      "id": "p3b-t227",
       "q": "Un cliente XMPP se conecta y el servidor le pide credenciales dentro de un flujo ya cifrado con TLS. ¿Qué mecanismo se negocia para autenticarse?",
       "options": [
         "CHAP",
@@ -6649,7 +6628,7 @@
       "level": 2
     },
     {
-      "id": "p3b-t229",
+      "id": "p3b-t228",
       "q": "Quieres chatear desde el escritorio de Windows con una cuenta de tu servidor ejabberd. ¿Cuál de estos programas sirve como cliente?",
       "options": [
         "Openfire",
@@ -6670,7 +6649,7 @@
       "level": 1
     },
     {
-      "id": "p3b-t230",
+      "id": "p3b-t229",
       "q": "En `ejabberd.yml` ya has definido en `acl:` el grupo `admin`. ¿En qué bloque indicas si ese grupo tiene permitida o denegada una acción?",
       "options": [
         "`acl`",
