@@ -598,5 +598,10 @@
   "src": "/video/cap09-l13.mp4?v=6m.vib",
   "poster": "/video/cap09-l13.jpg?v=6m.vib",
   "duration": 44.7
+ },
+ "cap09-l12": {
+  "src": "/video/cap09-l12.mp4?v=0t7.wp",
+  "poster": "/video/cap09-l12.jpg?v=0t7.wp",
+  "duration": 40.1
  }
 }
