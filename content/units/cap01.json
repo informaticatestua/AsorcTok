@@ -1,0 +1,1399 @@
+{
+  "id": "cap01",
+  "order": 1,
+  "block": "bases",
+  "short": "Cap. 1",
+  "title": "Arranque del sistema",
+  "summary": "Del botón al login: BIOS/UEFI, MBR y ESP, GRUB Legacy y GRUB2, init, runlevels, systemd, dmesg y cómo rescatar un sistema.",
+  "lessons": [
+    {
+      "id": "cap01-l01",
+      "title": "El arranque es una carrera de relevos",
+      "concept": "Sabrás el orden firmware → bootloader → kernel → init y qué arranca cada eslabón.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu firmware no sabe cargar Linux. Y aun así, cada vez que pulsas el botón, Linux arranca. Hay un truco.",
+          "visual": { "type": "hook", "text": "Tu firmware no sabe cargar Linux, y aun así Linux arranca", "sub": "El truco está en los relevos" }
+        },
+        {
+          "say": "Al encender, la memoria está vacía. El firmware, grabado en un chip de la placa, solo sabe comprobar el hardware y buscar un programa algo más listo.",
+          "visual": { "type": "fact", "big": "POST", "label": "Power-On Self Test: el firmware comprueba el hardware", "sub": "Es lo primero que se ejecuta, antes que cualquier sistema" }
+        },
+        {
+          "say": "Ese programa es el bootloader, por ejemplo grub. Su trabajo es encontrar el kernel en el disco y cargarlo en memoria.",
+          "visual": {
+            "type": "flow",
+            "title": "La cadena del arranque",
+            "steps": [
+              { "label": "Firmware", "sub": "BIOS o UEFI: POST y busca el bootloader" },
+              { "label": "Bootloader", "sub": "GRUB: carga el kernel" },
+              { "label": "Kernel", "sub": "Se carga en RAM y controla el hardware" },
+              { "label": "init", "sub": "Arranca todos los demás programas" }
+            ]
+          }
+        },
+        {
+          "say": "El kernel controla el hardware, pero no arranca los servicios uno a uno. Lanza un único programa, init, y init arranca todo lo demás.",
+          "visual": {
+            "type": "list",
+            "title": "Quién arranca a quién",
+            "items": [
+              "El firmware lanza el **bootloader**",
+              "El bootloader carga el **kernel**",
+              "El kernel lanza **init**",
+              "`init` arranca la red, SSH, el escritorio…"
+            ]
+          }
+        },
+        {
+          "say": "La trampa de examen: el firmware no carga ni el kernel ni init. Solo encuentra y lanza el bootloader.",
+          "visual": { "type": "trap", "text": "El firmware **no** carga el kernel ni `init`: solo lanza el bootloader", "why": "Cada eslabón carga al siguiente: firmware → bootloader → kernel → init" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l01-q",
+        "q": "Un equipo pasa el POST sin errores, pero nunca llega a aparecer el menú de GRUB. ¿Qué tenía que hacer el firmware justo después del POST?",
+        "options": [
+          "Lanzar el programa `init`",
+          "Cargar el kernel en memoria",
+          "Encontrar y ejecutar el bootloader",
+          "Leer el runlevel de `/etc/inittab`"
+        ],
+        "answer": [2],
+        "why": "Tras el POST, el único trabajo del firmware (BIOS o UEFI) es encontrar un bootloader y ejecutarlo. Si GRUB no aparece, el fallo está en ese eslabón.",
+        "whyNot": {
+          "0": "`init` lo lanza el kernel, dos eslabones después del firmware.",
+          "1": "El kernel lo carga el bootloader, no el firmware.",
+          "3": "`/etc/inittab` lo lee `init` cuando el kernel ya está en marcha."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l01"
+      }
+    },
+    {
+      "id": "cap01-l02",
+      "title": "BIOS y MBR: todo empieza en 512 bytes",
+      "concept": "Sabrás dónde busca la BIOS el bootloader y por qué el arranque se divide en dos partes.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu bootloader no cabe en el sitio donde la BIOS va a buscarlo. Y el sistema arranca igual.",
+          "visual": { "type": "hook", "text": "Tu bootloader no cabe donde la BIOS lo busca", "sub": "Y aun así el sistema arranca" }
+        },
+        {
+          "say": "La BIOS puede arrancar desde un disco interno o externo, un DVD, un USB o incluso desde un servidor de la red.",
+          "visual": {
+            "type": "list",
+            "title": "Desde dónde arranca la BIOS",
+            "items": ["Disco duro interno", "Disco duro externo", "CD o DVD", "Memoria USB", "Servidor de red"]
+          }
+        },
+        {
+          "say": "Si es un disco, mira siempre en el mismo sitio: el MBR, el primer sector del primer disco. Un solo sector, quinientos doce bytes.",
+          "visual": { "type": "fact", "big": "512 bytes", "label": "MBR: el **primer sector** del **primer disco**", "sub": "La BIOS lo copia en memoria y ejecuta lo que contiene" }
+        },
+        {
+          "say": "Ahí no cabe un bootloader completo. Así que en el MBR va un programa diminuto que solo apunta a dónde está el resto, en otra partición.",
+          "visual": {
+            "type": "flow",
+            "title": "Arranque en dos partes",
+            "steps": [
+              { "label": "La BIOS lee el MBR", "sub": "Un sector: un programa diminuto" },
+              { "label": "El MBR apunta", "sub": "«El resto está en tal partición»" },
+              { "label": "Se carga el resto", "sub": "En otra partición, sin límite de tamaño" }
+            ]
+          }
+        },
+        {
+          "say": "Ese programa puede apuntar incluso a otro bootloader, por ejemplo el de Windows. A eso se le llama chainloading, carga en cadena.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Arranque directo", "points": ["El MBR apunta al **kernel**", "Se carga sin intermediarios"] },
+            "right": { "title": "Chainloading", "points": ["El MBR apunta a **otro bootloader**", "Útil para elegir Linux o Windows"] }
+          }
+        },
+        {
+          "say": "Ojo: el MBR no está en una partición cualquiera ni en el último sector. Es el primer sector del primer disco.",
+          "visual": { "type": "trap", "text": "El MBR no es «una partición de arranque»: es el primer sector del primer disco", "why": "La BIOS lee ese sector fijo y ejecuta el programa que hay dentro" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l02-q",
+        "q": "En un equipo con BIOS, el MBR contiene un programa de apenas 512 bytes. En un arranque Linux típico, ¿qué hace ese programa?",
+        "options": [
+          "Arranca todos los servicios del sistema",
+          "Apunta a la partición donde está el resto",
+          "Hace la comprobación de hardware del POST",
+          "Monta la partición ESP en `/boot/efi`"
+        ],
+        "answer": [1],
+        "why": "En un sector no cabe un bootloader completo, así que el MBR guarda un programa diminuto que apunta al bootloader completo o al kernel, que están en otra partición sin límite de tamaño.",
+        "whyNot": {
+          "0": "Los servicios los arranca `init`, mucho después.",
+          "2": "El POST lo hace el propio firmware antes de leer el MBR.",
+          "3": "La ESP es cosa de UEFI, no de BIOS; y montar particiones lo hace Linux ya en marcha."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l02"
+      }
+    },
+    {
+      "id": "cap01-l03",
+      "title": "UEFI: los bootloaders tienen partición propia",
+      "concept": "Sabrás dónde guarda UEFI los bootloaders, cómo se ven desde Linux y cómo se arranca con Secure Boot.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu disco Linux tiene escondida una partición con el formato de Microsoft. Y sin ella no arrancaría.",
+          "visual": { "type": "hook", "text": "¿Por qué tu disco Linux tiene una partición FAT?", "sub": "Sin ella, un equipo UEFI no arranca" }
+        },
+        {
+          "say": "UEFI no se conforma con un sector. Reserva una partición entera para bootloaders: la ESP, partición de sistema EFI. Usa FAT porque cualquier firmware la entiende.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "BIOS", "points": ["Lee el **MBR**: un sector", "Bootloader diminuto, en dos partes"] },
+            "right": { "title": "UEFI", "points": ["Lee la **ESP**: una partición", "Bootloaders de cualquier tamaño", "Varios, uno por sistema"] },
+            "verdict": "La ESP usa el sistema de ficheros **FAT**"
+          }
+        },
+        {
+          "say": "En Linux, esa partición se monta en la carpeta efi, dentro de boot. Cada bootloader es un fichero con extensión punto efi.",
+          "visual": { "type": "fact", "big": "/boot/efi", "label": "Punto de montaje de la ESP en Linux", "sub": "Los bootloaders son ficheros `.efi`, como `grubx64.efi`" }
+        },
+        {
+          "say": "Para que un bootloader salga en el menú de UEFI hay que registrarlo. Desde Linux se hace con efibootmgr: añade, borra y reordena entradas.",
+          "visual": {
+            "type": "list",
+            "title": "efibootmgr",
+            "items": ["Añade entradas al gestor de arranque UEFI", "Borra entradas", "Cambia el orden de arranque"]
+          }
+        },
+        {
+          "say": "Con Secure Boot activo, UEFI solo arranca ficheros firmados. Por eso muchas distros usan shim, que está firmado y luego lanza grub.",
+          "visual": {
+            "type": "flow",
+            "title": "Secure Boot con shim",
+            "steps": [
+              { "label": "UEFI comprueba la firma", "sub": "Solo acepta bootloaders firmados" },
+              { "label": "Arranca shim.efi", "sub": "Mini-bootloader firmado, de Fedora" },
+              { "label": "shim lanza grubx64.efi", "sub": "Cambias GRUB2 sin volver a firmar" }
+            ]
+          }
+        },
+        {
+          "say": "Quédate con esto: partición ESP en FAT, montada en boot efi, ficheros punto efi y efibootmgr para el menú.",
+          "visual": {
+            "type": "recap",
+            "points": ["ESP: partición **FAT** para los bootloaders", "Se monta en `/boot/efi`", "Bootloaders con extensión `.efi`", "Secure Boot: solo firmados → `shim` o preloader"]
+          }
+        }
+      ],
+      "check": {
+        "id": "cap01-l03-q",
+        "q": "En un portátil UEFI con Linux quieres ver qué bootloaders hay guardados en la ESP. ¿Qué buscas y dónde?",
+        "options": [
+          "Ficheros `.efi` dentro de `/boot/efi`",
+          "El fichero `menu.lst` dentro del MBR",
+          "Ficheros `.cfg` dentro de `/etc/grub.d`",
+          "Ficheros `.conf` dentro de `/etc/init`"
+        ],
+        "answer": [0],
+        "why": "La ESP se monta en `/boot/efi` y cada bootloader UEFI es un fichero con extensión `.efi` (por ejemplo `grubx64.efi`).",
+        "whyNot": {
+          "1": "`menu.lst` es la configuración de GRUB Legacy y vive en `/boot/grub`; el MBR es cosa de BIOS.",
+          "2": "`/etc/grub.d` guarda las piezas con las que se genera la configuración de GRUB2, no bootloaders.",
+          "3": "`/etc/init` es la carpeta de configuración de Upstart."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l03"
+      }
+    },
+    {
+      "id": "cap01-l04",
+      "title": "GRUB Legacy: se cuenta desde cero",
+      "concept": "Sabrás leer un menu.lst de GRUB Legacy, cómo nombra los discos y cómo se instala en el MBR.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Ves hd cero coma cero y crees que es un error. Pues es tu primer disco y tu primera partición.",
+          "visual": { "type": "hook", "text": "`(hd0,0)` no es un error: es tu primera partición", "sub": "GRUB Legacy cuenta desde cero" }
+        },
+        {
+          "say": "GRUB Legacy sustituyó a LILO, el primer bootloader de Linux. Su configuración vive en la carpeta grub de boot: menu punto lst, o grub punto conf en Red Hat.",
+          "visual": { "type": "fact", "big": "menu.lst", "label": "Config. de GRUB Legacy en `/boot/grub` · Red Hat: `grub.conf`", "sub": "Sustituyó a LILO, el primer bootloader de Linux (`/etc/lilo.conf`)" }
+        },
+        {
+          "say": "Arriba van los ajustes globales, como la opción por defecto y los segundos de espera. Luego, una sección por sistema, que empieza con title.",
+          "visual": {
+            "type": "file",
+            "path": "/boot/grub/menu.lst",
+            "lines": ["default 0", "timeout 10", "title CentOS Linux", "   root (hd1,0)", "   kernel (hd1,0)/boot/vmlinuz", "title Windows", "   rootnoverify (hd0,0)"],
+            "highlight": [2, 5],
+            "note": "`title` abre cada sección; `rootnoverify`, para sistemas no Linux"
+          }
+        },
+        {
+          "say": "Discos y particiones empiezan en cero: hd uno coma cero es el segundo disco, primera partición.",
+          "visual": {
+            "type": "table",
+            "title": "Nombres de GRUB Legacy",
+            "headers": ["GRUB Legacy", "Significa"],
+            "rows": [["(hd0,0)", "1.er disco, 1.ª part."], ["(hd0,1)", "1.er disco, 2.ª part."], ["(hd1,0)", "2.º disco, 1.ª part."]],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Al terminar, lo instalas en el MBR con grub install. Si luego cambias la configuración, no reinstalas: la lee en cada arranque.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "grub-install /dev/sda", "root": true },
+              { "note": "Instala GRUB Legacy en el MBR del primer disco" },
+              { "note": "Cambiar menu.lst después no obliga a reinstalar" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: en GRUB dos los discos siguen en cero, pero las particiones empiezan en uno. Allí hd cero coma uno es la primera.",
+          "visual": { "type": "trap", "text": "En GRUB2, `(hd0,1)` es la **primera** partición, no la segunda", "why": "GRUB2 cuenta los discos desde 0 y las particiones desde 1; GRUB Legacy, ambos desde 0" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l04-q",
+        "q": "En un `menu.lst` de GRUB Legacy encuentras la línea `root (hd0,2)`. ¿Dónde está la carpeta `/boot`?",
+        "options": [
+          "Primer disco, segunda partición",
+          "Primer disco, tercera partición",
+          "Tercer disco, primera partición",
+          "Segundo disco, tercera partición"
+        ],
+        "answer": [1],
+        "why": "GRUB Legacy empieza a contar en 0 tanto los discos como las particiones: `hd0` es el primer disco y `2` la tercera partición.",
+        "whyNot": {
+          "0": "Eso sería contar las particiones desde 1, como hace GRUB2, no Legacy.",
+          "2": "El primer número es el disco y el segundo la partición, no al revés.",
+          "3": "`hd0` es el primer disco: los discos también empiezan en 0."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l04"
+      }
+    },
+    {
+      "id": "cap01-l05",
+      "title": "GRUB2: grub.cfg no se toca a mano",
+      "concept": "Sabrás qué ficheros editas en GRUB2 y cómo se genera grub.cfg con grub-mkconfig.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si editas a mano el fichero de configuración de grub dos, tus cambios desaparecerán la próxima vez que se regenere.",
+          "visual": { "type": "hook", "text": "Si editas `grub.cfg` a mano, perderás tus cambios", "sub": "GRUB2 lo regenera él solo" }
+        },
+        {
+          "say": "Grub dos lee su menú de grub punto cfg, en la carpeta grub de boot. Pero ese fichero no se escribe: se genera a partir de otros.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Lo que editas", "points": ["`/etc/default/grub`: ajustes globales", "`/etc/grub.d/`: un fichero por opción"] },
+            "right": { "title": "Lo que se genera", "points": ["`/boot/grub/grub.cfg`", "Nunca se edita a mano"] },
+            "verdict": "Nombre distinto al de Legacy: así pueden convivir los dos"
+          }
+        },
+        {
+          "say": "Los ajustes globales ya no son comandos sueltos: ahora son variables, en mayúsculas, dentro del fichero grub de la carpeta default.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/default/grub",
+            "lines": ["GRUB_TIMEOUT=10"],
+            "highlight": [0],
+            "note": "En GRUB Legacy era `timeout 10`; ahora es una variable"
+          }
+        },
+        {
+          "say": "Para juntarlo todo, ejecutas grub mkconfig. Con la opción o le dices dónde escribir; sin ella, solo lo enseña por pantalla.",
+          "visual": {
+            "type": "anatomy",
+            "command": "grub-mkconfig -o /boot/grub/grub.cfg",
+            "parts": [
+              { "token": "grub-mkconfig", "label": "lee `/etc/grub.d` y `/etc/default/grub`" },
+              { "token": "-o", "label": "fichero de salida; sin él, solo pantalla" },
+              { "token": "/boot/grub/grub.cfg", "label": "el menú que lee GRUB2 al arrancar" }
+            ]
+          }
+        },
+        {
+          "say": "En Debian y Ubuntu tienes el atajo update grub. Y no hay que reinstalar grub dos: basta con regenerar el fichero.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "update-grub", "root": true },
+              { "note": "Atajo de Debian/Ubuntu: hace lo mismo" },
+              { "note": "GRUB2 no se reinstala tras un cambio" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: grub install es el que mete GRUB Legacy en el MBR. Para regenerar el menú de grub dos, grub mkconfig.",
+          "visual": { "type": "trap", "text": "Para regenerar `grub.cfg` no es `grub-install`: es `grub-mkconfig`", "why": "`grub-install` instala GRUB Legacy en el MBR; GRUB2 solo necesita regenerar su menú" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l05-q",
+        "q": "Cambias `GRUB_TIMEOUT=10` por `GRUB_TIMEOUT=3` en `/etc/default/grub`, reinicias y el menú sigue esperando 10 segundos. ¿Qué olvidaste?",
+        "options": [
+          "Reinstalar GRUB con `grub-install`",
+          "Copiar el cambio también a `menu.lst`",
+          "Mover el fichero a `/etc/grub.d`",
+          "Regenerar el menú con `grub-mkconfig`"
+        ],
+        "answer": [3],
+        "why": "GRUB2 arranca leyendo `/boot/grub/grub.cfg`, que no cambia hasta que lo regeneras con `grub-mkconfig -o /boot/grub/grub.cfg` (o `update-grub` en Debian/Ubuntu).",
+        "whyNot": {
+          "0": "GRUB2 no hay que reinstalarlo tras un cambio: basta con regenerar `grub.cfg`.",
+          "1": "`menu.lst` es de GRUB Legacy; GRUB2 no lo lee.",
+          "2": "Los ajustes globales van precisamente en `/etc/default/grub`; `/etc/grub.d` guarda un fichero por opción del menú."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l05"
+      }
+    },
+    {
+      "id": "cap01-l06",
+      "title": "init: el proceso número 1",
+      "concept": "Sabrás qué programa lanza el kernel, dónde lo busca y qué pasa si no lo encuentra.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si este programa desaparece del disco, el kernel entra en pánico y tu sistema se para en seco.",
+          "visual": { "type": "hook", "text": "Si falta este programa, el kernel entra en pánico", "sub": "Es el padre de todos los procesos" }
+        },
+        {
+          "say": "El kernel no arranca la red, ni el SSH, ni el escritorio. Lanza un único programa, init, y init se encarga de todo lo demás.",
+          "visual": { "type": "fact", "big": "PID 1", "label": "`init`: el primer proceso, padre de todos", "sub": "A esto se le llama proceso de inicialización" }
+        },
+        {
+          "say": "Lo busca en tres sitios, por este orden. Si no aparece, intenta abrir una consola básica. Y si tampoco, kernel panic.",
+          "visual": {
+            "type": "flow",
+            "title": "Dónde busca el kernel a init",
+            "steps": [
+              { "label": "/sbin/init" },
+              { "label": "/etc/init" },
+              { "label": "/bin/init" },
+              { "label": "/bin/sh", "sub": "Si no hay init: una consola básica" },
+              { "label": "kernel panic", "sub": "Si tampoco: el sistema se detiene" }
+            ]
+          }
+        },
+        {
+          "say": "A lo largo de la historia, ese papel lo han hecho tres sistemas distintos. Hoy casi todas las distribuciones usan systemd.",
+          "visual": {
+            "type": "table",
+            "title": "Los tres sistemas init",
+            "headers": ["Sistema", "Lo creó", "Idea clave"],
+            "rows": [["SysV", "Unix System V", "Runlevels y scripts"], ["systemd", "Red Hat", "Units y targets"], ["Upstart", "Ubuntu", "Eventos (hot-plug)"]],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Ojo: el kernel no busca init en la carpeta boot, ni en usr. Solo en esos tres sitios, y por ese orden.",
+          "visual": { "type": "trap", "text": "`init` se busca en `/sbin/init`, `/etc/init` y `/bin/init`, por ese orden", "why": "Ni en `/boot` ni en `/usr`. Si no hay ninguno, prueba `/bin/sh`; si falla, kernel panic" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l06-q",
+        "q": "En un sistema dañado no existe `/sbin/init`, pero sí `/bin/init`. ¿Qué hace el kernel al terminar de cargarse?",
+        "options": [
+          "Entra en kernel panic al no ver `/sbin/init`",
+          "Abre directamente una consola con `/bin/sh`",
+          "Devuelve el control al menú del bootloader",
+          "Prueba `/etc/init` y acaba lanzando `/bin/init`"
+        ],
+        "answer": [3],
+        "why": "El kernel busca `init` en `/sbin/init`, `/etc/init` y `/bin/init`, en ese orden. Basta con que exista uno para que lo lance como proceso 1.",
+        "whyNot": {
+          "0": "El kernel panic solo llega si no encuentra ningún `init` y además falla `/bin/sh`.",
+          "1": "`/bin/sh` es el último recurso, cuando no existe ninguna de las tres rutas de `init`.",
+          "2": "Una vez cargado, el kernel no vuelve al bootloader."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l06"
+      }
+    },
+    {
+      "id": "cap01-l07",
+      "title": "Runlevels: los modos de SysV",
+      "concept": "Sabrás qué significa cada runlevel y dónde se fija el runlevel de arranque en SysV.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Ese tres escondido entre dos puntos decide en qué modo arranca tu sistema entero, con escritorio o sin él.",
+          "visual": { "type": "hook", "text": "¿Te has fijado en el número de `id:3:initdefault:`?", "sub": "Decide en qué modo arranca tu sistema" }
+        },
+        {
+          "say": "Un runlevel es un modo de funcionamiento, según qué servicios están en marcha. Hay siete, del cero al seis, y algunos son iguales en todas partes.",
+          "visual": {
+            "type": "table",
+            "title": "Runlevels comunes",
+            "headers": ["Runlevel", "Qué es"],
+            "rows": [["0", "Apagar"], ["1", "Monousuario: reparar"], ["4", "Sin definir"], ["6", "Reiniciar"]]
+          }
+        },
+        {
+          "say": "Los modos multiusuario dependen de la familia. Red Hat usa el tres en texto y el cinco con escritorio. Debian lo hace todo en el dos.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Red Hat", "points": ["**3**: multiusuario en texto", "**5**: multiusuario gráfico"] },
+            "right": { "title": "Debian", "points": ["**2**: todos los modos multiusuario", "Es su runlevel por defecto"] }
+          }
+        },
+        {
+          "say": "El de arranque se fija en inittab, con la acción initdefault. Cada línea tiene cuatro campos separados por dos puntos.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/inittab",
+            "lines": ["id:3:initdefault:"],
+            "highlight": [0],
+            "note": "Formato de cada línea: `id:runlevels:acción:proceso`"
+          }
+        },
+        {
+          "say": "La trampa: el runlevel por defecto de Debian no es el cinco ni el tres. Es el dos.",
+          "visual": { "type": "trap", "text": "En Debian el runlevel por defecto es el **2**, no el 3 ni el 5", "why": "El 3 y el 5 son el modo texto y el gráfico de Red Hat; Debian usa el 2 para todo" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l07-q",
+        "q": "Un CentOS con SysV tiene en `/etc/inittab` la línea `id:5:initdefault:`. ¿En qué modo arranca?",
+        "options": [
+          "Multiusuario con escritorio gráfico",
+          "Multiusuario solo en modo texto",
+          "Monousuario, solo para root",
+          "Arranca y se reinicia sin parar"
+        ],
+        "answer": [0],
+        "why": "`initdefault` fija el runlevel de arranque, y en la familia Red Hat (CentOS incluido) el 5 es multiusuario con escritorio gráfico.",
+        "whyNot": {
+          "1": "El modo texto multiusuario en Red Hat es el runlevel 3.",
+          "2": "Monousuario es el runlevel 1.",
+          "3": "Reiniciar es el runlevel 6."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l07"
+      }
+    },
+    {
+      "id": "cap01-l08",
+      "title": "S y K: qué arranca en cada runlevel",
+      "concept": "Sabrás cómo decide SysV qué servicios arrancan en cada runlevel y qué comando lo cambia en cada familia.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor arranca la red antes que el SSH porque alguien les puso una letra y un número delante del nombre.",
+          "visual": { "type": "hook", "text": "¿Por qué este enlace se llama `S55sshd` y no `sshd`?", "sub": "La letra y el número deciden qué arranca y cuándo" }
+        },
+        {
+          "say": "Cada servicio tiene un script en init punto d. Y para cada runlevel hay una carpeta con enlaces a esos scripts.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ls /etc/rc3.d/" },
+              { "out": "S10network  S55sshd  K80cups" },
+              { "note": "Enlaces a los scripts de /etc/init.d/" }
+            ]
+          }
+        },
+        {
+          "say": "La ese significa arrancar; la ka, parar. El número marca el orden: primero la red, con el diez, y después el SSH.",
+          "visual": {
+            "type": "anatomy",
+            "command": "S55sshd",
+            "parts": [
+              { "token": "S", "label": "Start: arranca al entrar en el runlevel" },
+              { "token": "55", "label": "orden: los números bajos van antes" },
+              { "token": "sshd", "label": "el script del servicio" }
+            ]
+          }
+        },
+        {
+          "say": "Nadie crea esos enlaces a mano. En Red Hat usas chkconfig: con la opción list ves en qué runlevels arranca un servicio, y con levels lo cambias.",
+          "visual": {
+            "type": "terminal",
+            "title": "Red Hat",
+            "lines": [
+              { "cmd": "chkconfig --list network" },
+              { "out": "network  0:off 1:off 2:on 3:on 4:on 5:on 6:off" },
+              { "cmd": "chkconfig --levels 12345 network on", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "En Debian el equivalente es update rc punto d. Con defaults arranca en los runlevels por defecto, y con remove lo quitas.",
+          "visual": {
+            "type": "terminal",
+            "title": "Debian",
+            "lines": [
+              { "cmd": "update-rc.d apache2 defaults", "root": true },
+              { "cmd": "update-rc.d apache2 remove", "root": true },
+              { "note": "El equivalente de chkconfig en Debian" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: chkconfig es de Red Hat y update rc punto d de Debian. Ninguno de los dos cambia el runlevel actual.",
+          "visual": { "type": "trap", "text": "`chkconfig` (Red Hat) y `update-rc.d` (Debian) no cambian el runlevel actual", "why": "Solo deciden en qué runlevels arranca cada servicio; para cambiar de runlevel: `init` o `telinit`" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l08-q",
+        "q": "En `/etc/rc3.d/` hay tres enlaces: `S10network`, `S55sshd` y `K80cups`. ¿Qué pasa al entrar en el runlevel 3?",
+        "options": [
+          "Arranca sshd, después network, y para cups",
+          "Arranca los tres servicios, en ese orden",
+          "Arranca network, después sshd, y para cups",
+          "Para network y sshd, y arranca cups"
+        ],
+        "answer": [2],
+        "why": "`S` significa arrancar y `K` parar; el número fija el orden, de menor a mayor. Así la red (10) está lista antes que SSH (55), y cups se para.",
+        "whyNot": {
+          "0": "El orden lo marca el número: 10 va antes que 55, así que la red arranca primero.",
+          "1": "`K80cups` empieza por K: ese servicio se para, no se arranca.",
+          "3": "Es al revés: la S arranca y la K para."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l08"
+      }
+    },
+    {
+      "id": "cap01-l09",
+      "title": "Cambiar de runlevel sin echar a nadie",
+      "concept": "Sabrás ver el runlevel actual, cambiarlo con init o telinit y apagar o reiniciar avisando.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si tecleas init seis en un servidor con gente conectada, los echas a todos sin avisar.",
+          "visual": { "type": "hook", "text": "Teclea `init 6` y echarás a todos sin avisar", "sub": "Hay formas más educadas" }
+        },
+        {
+          "say": "Primero, mira dónde estás. El comando runlevel te da dos datos: el anterior y el actual. Una ene significa que acabas de arrancar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "runlevel" },
+              { "out": "N 2" },
+              { "note": "N = sin runlevel anterior · actual = 2" }
+            ]
+          }
+        },
+        {
+          "say": "Para cambiar, usas init o telinit seguido del número. Es inmediato: el sistema salta a ese runlevel en el acto.",
+          "visual": {
+            "type": "anatomy",
+            "command": "telinit 1",
+            "parts": [
+              { "token": "telinit", "label": "o `init`: cambia de runlevel en el acto" },
+              { "token": "1", "label": "runlevel de destino: monousuario" }
+            ]
+          }
+        },
+        {
+          "say": "Las formas educadas avisan a los usuarios con un mensaje y dejan programar la hora, por ejemplo dentro de quince minutos.",
+          "visual": {
+            "type": "table",
+            "title": "Cambios educados",
+            "headers": ["Comando", "Pasa al runlevel"],
+            "rows": [["shutdown", "1 (monousuario)"], ["halt · poweroff", "0 (apagar)"], ["reboot", "6 (reiniciar)"]]
+          }
+        },
+        {
+          "say": "La trampa: init seis y reboot llegan al mismo runlevel. La diferencia es que reboot avisa y se puede programar.",
+          "visual": { "type": "trap", "text": "`init 6` y `reboot` acaban en el runlevel 6, pero solo `reboot` avisa", "why": "`init` y `telinit` cambian en el acto; `shutdown`, `halt`, `poweroff` y `reboot` avisan y se programan" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l09-q",
+        "q": "Un servidor SysV tiene 30 usuarios conectados y debes reiniciarlo dentro de 15 minutos, avisándoles antes. ¿Qué usas?",
+        "options": [
+          "`init 6`, que pasa al runlevel 6",
+          "`telinit 6`, más suave que `init`",
+          "`reboot`, programado a `+15`",
+          "`runlevel 6`, que cambia y avisa"
+        ],
+        "answer": [2],
+        "why": "`reboot` pasa al runlevel 6 de forma ordenada: permite enviar un mensaje a los usuarios y programar la hora, como `+15`.",
+        "whyNot": {
+          "0": "`init 6` reinicia en el acto, sin avisar a nadie.",
+          "1": "`telinit` hace lo mismo que `init`: cambio inmediato y sin aviso.",
+          "3": "`runlevel` solo muestra el runlevel anterior y el actual; no cambia nada."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l09"
+      }
+    },
+    {
+      "id": "cap01-l10",
+      "title": "systemd: targets, enable y start",
+      "concept": "Sabrás qué es un target, dónde se fija el de arranque y en qué se diferencian start, enable e isolate.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Has activado el servidor SSH y no está en marcha. No te equivocaste de comando: usaste el que funciona al reiniciar.",
+          "visual": { "type": "hook", "text": "Has activado `sshd` y no está en marcha", "sub": "Y no has escrito mal el comando" }
+        },
+        {
+          "say": "Systemd no habla de scripts ni runlevels. Todo lo que gestiona es una unit, con nombre y tipo. Un target agrupa units: es su runlevel.",
+          "visual": {
+            "type": "table",
+            "title": "Runlevels y targets",
+            "headers": ["Runlevel", "Target"],
+            "rows": [["1", "rescue.target"], ["3", "multi-user.target"], ["5", "graphical.target"], ["0 · 6", "poweroff · reboot"]]
+          }
+        },
+        {
+          "say": "El target de arranque es default punto target, en etc systemd system. No es un fichero normal: es un enlace al target real.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ls -al default.target", "root": true },
+              { "out": "default.target -> /lib/systemd/system/graphical.target" },
+              { "note": "En /etc/systemd/system: arranca en modo gráfico" }
+            ]
+          }
+        },
+        {
+          "say": "Ese es el lío. Start lo arranca ahora, pero al reiniciar no vuelve. Enable lo deja para cada encendido, pero ahora no lo arranca.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "systemctl start", "points": ["Arranca **ahora**", "Al reiniciar, no vuelve solo"] },
+            "right": { "title": "systemctl enable", "points": ["Arranca en **cada encendido**", "No lo arranca ahora"] },
+            "verdict": "¿Lo quieres ya y siempre? Necesitas los dos"
+          }
+        },
+        {
+          "say": "Para cambiar de target en caliente, como antes con telinit, usas isolate: arranca ese target y para todo lo demás.",
+          "visual": {
+            "type": "anatomy",
+            "command": "systemctl isolate rescue.target",
+            "parts": [
+              { "token": "isolate", "label": "arranca esa unit y para todas las demás" },
+              { "token": "rescue.target", "label": "monousuario, como el runlevel 1" }
+            ]
+          }
+        },
+        {
+          "say": "Resumen: units y targets, el de arranque es un enlace, enable no es start, e isolate cambia de target.",
+          "visual": {
+            "type": "recap",
+            "points": ["Target = grupo de units ≈ runlevel", "Arranque: el enlace `default.target`", "`enable` (cada encendido) ≠ `start` (ahora)", "Cambiar de target: `systemctl isolate`"]
+          }
+        }
+      ],
+      "check": {
+        "id": "cap01-l10-q",
+        "q": "Instalas un servidor web en un sistema con systemd y quieres que funcione ya mismo y también después de cada reinicio. ¿Qué haces?",
+        "options": [
+          "Solo `systemctl enable httpd`",
+          "Solo `systemctl start httpd`",
+          "`systemctl isolate httpd.service`",
+          "`systemctl start` y `systemctl enable`"
+        ],
+        "answer": [3],
+        "why": "`start` lo arranca ahora y `enable` lo configura para cada encendido. Cada uno cubre una mitad, así que necesitas los dos.",
+        "whyNot": {
+          "0": "`enable` lo deja preparado para el próximo arranque, pero no lo pone en marcha ahora.",
+          "1": "`start` lo arranca ahora, pero tras reiniciar no volverá a arrancar solo.",
+          "2": "`isolate` cambia de target parando todo lo demás; no sirve para activar un servicio."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l10"
+      }
+    },
+    {
+      "id": "cap01-l11",
+      "title": "dmesg: los mensajes que pasaron volando",
+      "concept": "Sabrás dónde consultar los mensajes del arranque cuando ya han desaparecido de la pantalla.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Los mensajes del arranque pasaron por tu pantalla en dos segundos. Ya no están ahí, y aun así puedes leerlos todos.",
+          "visual": { "type": "hook", "text": "Ya no están en pantalla, pero puedes leerlos todos", "sub": "Los mensajes del arranque se guardan" }
+        },
+        {
+          "say": "El kernel guarda sus mensajes en un trozo de memoria, el kernel ring buffer. Es circular: cuando se llena, lo nuevo borra lo más viejo.",
+          "visual": { "type": "fact", "big": "ring buffer", "label": "Buffer circular del kernel, en memoria RAM", "sub": "Tamaño fijo: los mensajes nuevos expulsan a los viejos" }
+        },
+        {
+          "say": "Dmesg te enseña ese buffer: los mensajes más recientes. El número entre corchetes son los segundos desde que arrancó el kernel.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "dmesg" },
+              { "out": "[ 0.000000] Linux version 3.13.0-37-generic ..." },
+              { "out": "[ 0.000000] BIOS-e820: [mem 0x...] usable" }
+            ]
+          }
+        },
+        {
+          "say": "Para que no se pierdan, casi todas las distros los copian a un fichero de texto en la carpeta log, dentro de var.",
+          "visual": {
+            "type": "table",
+            "title": "Logs de arranque",
+            "headers": ["Familia", "Fichero"],
+            "rows": [["Debian", "/var/log/boot"], ["Red Hat", "/var/log/boot.log"]]
+          }
+        },
+        {
+          "say": "Con systemd, los registros son binarios y se leen con journalctl. Y si una animación los tapa al arrancar, prueba escape o control alt efe uno.",
+          "visual": {
+            "type": "list",
+            "title": "Otras formas de verlos",
+            "items": ["Logs binarios de systemd: `journalctl`", "Animación al arrancar: pulsa `Esc`", "… o `Ctrl+Alt+F1`"]
+          }
+        },
+        {
+          "say": "La trampa: los logs no van en etc ni en boot. Van en var log.",
+          "visual": { "type": "trap", "text": "Los logs de arranque están en `/var/log`, no en `/etc` ni en `/boot`", "why": "En Debian, `/var/log/boot`; en Red Hat, `/var/log/boot.log`" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l11-q",
+        "q": "Ha arrancado un Red Hat con SysV y quieres revisar en un fichero de texto los mensajes de ese arranque. ¿Cuál abres?",
+        "options": [
+          "`/var/log/boot.log`",
+          "`/var/log/boot`",
+          "`/etc/inittab`",
+          "`/boot/grub/grub.conf`"
+        ],
+        "answer": [0],
+        "why": "Las distribuciones copian los mensajes del arranque en `/var/log`; en la familia Red Hat el fichero es `/var/log/boot.log`.",
+        "whyNot": {
+          "1": "`/var/log/boot` es el nombre habitual en Debian, no en Red Hat.",
+          "2": "`/etc/inittab` es la configuración de SysV (runlevel por defecto), no un log.",
+          "3": "`grub.conf` es la configuración de GRUB Legacy en Red Hat, no un log."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l11"
+      }
+    },
+    {
+      "id": "cap01-l12",
+      "title": "Rescatar un Linux que no arranca",
+      "concept": "Sabrás arrancar en monousuario desde GRUB y reparar un disco raíz con fsck y mount.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu Linux no arranca después de actualizar el kernel, y lo rescatas escribiendo una sola palabra.",
+          "visual": { "type": "hook", "text": "Tu Linux no arranca y lo rescatas con una sola palabra", "sub": "Sin reinstalar nada" }
+        },
+        {
+          "say": "Casi todos los fallos de arranque son del kernel o del disco. Si es el kernel, lo más fácil es elegir el anterior en el menú.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Fallo del kernel", "points": ["Típico: un kernel nuevo que falla", "Elige el kernel anterior en GRUB", "O arranca en monousuario"] },
+            "right": { "title": "Fallo del disco", "points": ["El disco raíz está corrupto", "Disco de rescate + `fsck`", "Luego `mount` para revisarlo"] }
+          }
+        },
+        {
+          "say": "Para monousuario: en grub pulsas e, vas a la línea linux, añades al final la palabra single y arrancas con control equis. Solo vale para ese arranque.",
+          "visual": {
+            "type": "flow",
+            "title": "Monousuario desde GRUB2",
+            "steps": [
+              { "label": "Pulsa e", "sub": "Edita la entrada, solo esta vez" },
+              { "label": "Línea linux", "sub": "O linux16: la que carga el kernel" },
+              { "label": "Añade single", "sub": "Al final de la línea" },
+              { "label": "Ctrl+X", "sub": "Arranca en runlevel 1, como root" }
+            ]
+          }
+        },
+        {
+          "say": "Si el disco raíz está corrupto, arrancas con un disco de rescate que vive en memoria y pasas fsck. Con la opción i griega, responde que sí a todo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "fsck /dev/sda1", "root": true },
+              { "note": "Con -y responde «sí» a todas las reparaciones" },
+              { "note": "Repítelo hasta que no encuentre errores" }
+            ]
+          }
+        },
+        {
+          "say": "Después lo montas en una carpeta para revisar los ficheros, y lo desmontas antes de reiniciar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mount /dev/sda1 /mnt", "root": true },
+              { "note": "Los ficheros de sda1 aparecen en /mnt" },
+              { "cmd": "umount /dev/sda1", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: fsck repara, pero no te deja ver los ficheros. Para añadir la partición al árbol de directorios, mount.",
+          "visual": { "type": "trap", "text": "`fsck` repara el sistema de ficheros; añadirlo al árbol de directorios es `mount`", "why": "Y `umount` lo desengancha antes de reiniciar" }
+        }
+      ],
+      "check": {
+        "id": "cap01-l12-q",
+        "q": "Tras actualizar el kernel, el sistema no arranca. Quieres entrar como root en monousuario sin cambiar nada de forma permanente. ¿Qué haces en el menú de GRUB2?",
+        "options": [
+          "Pulsar `c` y teclear `init 1`",
+          "Pulsar `e`, añadir `single` a la línea `linux` y `Ctrl+X`",
+          "Pulsar `e`, añadir `single` a la línea `initrd` y `b`",
+          "Mantener `Shift` y elegir la entrada `rescue.target`"
+        ],
+        "answer": [1],
+        "why": "Con `e` editas la entrada solo para este arranque; `single` al final de la línea `linux` (la que carga el kernel) arranca en runlevel 1, y en GRUB2 se arranca con `Ctrl+X`.",
+        "whyNot": {
+          "0": "`c` abre la línea de comandos de GRUB; `init 1` es un comando de Linux ya arrancado.",
+          "2": "Los parámetros del kernel van en la línea `linux`, no en `initrd`; y `b` es la tecla de GRUB Legacy.",
+          "3": "`Shift` solo muestra el menú oculto en Ubuntu; no existe una entrada `rescue.target` en GRUB."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap01-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap01-t01",
+      "q": "Al encender un PC, el firmware termina el POST. ¿Qué tipo de programa busca y ejecuta a continuación?",
+      "options": ["El programa `init`", "Un bootloader", "El kernel de Linux", "El comando `telinit`"],
+      "answer": [1],
+      "why": "El firmware (BIOS o UEFI) no sabe cargar un sistema operativo: solo encuentra y lanza un bootloader, que es quien carga el kernel.",
+      "whyNot": {
+        "0": "`init` lo lanza el kernel, dos pasos después.",
+        "2": "El kernel lo carga el bootloader, no el firmware.",
+        "3": "`telinit` cambia el runlevel de un Linux que ya está funcionando."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l01"
+    },
+    {
+      "id": "cap01-t02",
+      "q": "¿En qué orden se pasan el testigo los componentes del arranque de Linux?",
+      "options": [
+        "Firmware → kernel → bootloader → init",
+        "Bootloader → firmware → kernel → init",
+        "Firmware → bootloader → init → kernel",
+        "Firmware → bootloader → kernel → init"
+      ],
+      "answer": [3],
+      "why": "El firmware lanza el bootloader, el bootloader carga el kernel y el kernel lanza `init`, que arranca todo lo demás.",
+      "whyNot": {
+        "0": "El firmware no sabe cargar el kernel: necesita un bootloader en medio.",
+        "1": "El firmware es siempre lo primero: está grabado en la placa y la RAM está vacía al encender.",
+        "2": "`init` lo lanza el kernel, así que no puede ir antes que él."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap01-l01"
+    },
+    {
+      "id": "cap01-t03",
+      "q": "Un PC antiguo con BIOS arranca desde su disco duro. ¿Qué es lo primero que lee del disco para encontrar el bootloader?",
+      "options": ["La carpeta `/boot/grub`", "La partición ESP", "El Master Boot Record (MBR)", "El fichero `/etc/inittab`"],
+      "answer": [2],
+      "why": "La BIOS busca el bootloader en un lugar fijo, el MBR, lo copia en memoria y ejecuta el programa que contiene.",
+      "whyNot": {
+        "0": "La BIOS no entiende carpetas; `/boot/grub` lo usa GRUB cuando ya está en marcha.",
+        "1": "La ESP es la partición de bootloaders de UEFI, no de BIOS.",
+        "3": "`/etc/inittab` lo lee `init`, al final de la cadena."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l02"
+    },
+    {
+      "id": "cap01-t04",
+      "q": "¿Desde cuáles de estos dispositivos puede arrancar un equipo con BIOS? (Marca todas las correctas)",
+      "options": ["Un disco duro interno", "Un disco duro externo", "Una unidad de DVD", "Una memoria USB", "Un servidor de la red"],
+      "answer": [0, 1, 2, 3, 4],
+      "why": "En el menú de la BIOS eliges el dispositivo de arranque, y valen todos: disco interno o externo, CD/DVD, USB y también un servidor de red.",
+      "whyNot": {},
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l02"
+    },
+    {
+      "id": "cap01-t05",
+      "q": "Un servidor con BIOS tiene tres discos duros. ¿Dónde está el MBR que usa para arrancar?",
+      "options": [
+        "En el primer sector del primer disco",
+        "En el último sector del primer disco",
+        "En la partición de arranque de cada disco",
+        "En el primer sector del último disco"
+      ],
+      "answer": [0],
+      "why": "El MBR es el primer sector del primer disco del sistema: un único sector de 512 bytes que la BIOS lee al arrancar.",
+      "whyNot": {
+        "1": "Es el primer sector, no el último.",
+        "2": "El MBR no es una partición: es un sector fijo al principio del disco.",
+        "3": "La BIOS usa el primer disco, no el último."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l02"
+    },
+    {
+      "id": "cap01-t06",
+      "q": "En un equipo UEFI con Linux, ¿en qué carpeta aparece montada la EFI System Partition?",
+      "options": ["`/boot`", "`/boot/grub`", "`/etc/efi`", "`/boot/efi`"],
+      "answer": [3],
+      "why": "La ESP, con sistema de ficheros FAT, se monta habitualmente en `/boot/efi`.",
+      "whyNot": {
+        "0": "`/boot` guarda el kernel y lo necesario para arrancar; la ESP cuelga de una subcarpeta suya.",
+        "1": "`/boot/grub` es donde GRUB guarda sus ficheros y su configuración.",
+        "2": "En `/etc` va la configuración del sistema; ahí no se monta la ESP."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l03"
+    },
+    {
+      "id": "cap01-t07",
+      "q": "Revisas la ESP de un equipo UEFI. ¿Qué extensión tienen los ficheros de los bootloaders?",
+      "options": ["`.cfg`", "`.lst`", "`.efi`", "`.uefi`"],
+      "answer": [2],
+      "why": "Los bootloaders UEFI se guardan en la ESP como ficheros `.efi`, por ejemplo `grubx64.efi` o `shim.efi`.",
+      "whyNot": {
+        "0": "`.cfg` es la extensión de `grub.cfg`, un fichero de configuración, no un bootloader.",
+        "1": "`.lst` es la de `menu.lst`, la configuración de GRUB Legacy.",
+        "3": "Es una extensión inventada: aunque el firmware se llame UEFI, los ficheros acaban en `.efi`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l03"
+    },
+    {
+      "id": "cap01-t08",
+      "q": "Un equipo tiene Secure Boot activado y no quieres desactivarlo ni comprar tu propia clave de firma. ¿Qué solución habitual permite arrancar GRUB2?",
+      "options": [
+        "Usar LILO, que no necesita estar firmado",
+        "Arrancar `shim.efi`, firmado, que lanza `grubx64.efi`",
+        "Instalar GRUB en el MBR con `grub-install`",
+        "Hacer chainloading desde la BIOS hacia GRUB"
+      ],
+      "answer": [1],
+      "why": "Secure Boot solo deja arrancar bootloaders firmados. `shim` (de Fedora) ya viene firmado, y al arrancar busca `grubx64.efi`, así que puedes cambiar GRUB2 sin volver a firmar nada.",
+      "whyNot": {
+        "0": "LILO no funciona con UEFI.",
+        "2": "El MBR es el mecanismo de BIOS; con UEFI el bootloader va como fichero `.efi` en la ESP.",
+        "3": "Secure Boot es una función de UEFI; la BIOS no interviene."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l03"
+    },
+    {
+      "id": "cap01-t09",
+      "q": "Antes de que existiera GRUB, ¿qué bootloader usaban las distribuciones de Linux?",
+      "options": ["LILO", "SYSLINUX", "GRUB2", "systemd-boot"],
+      "answer": [0],
+      "why": "LILO (Linux Loader) fue el primer bootloader de Linux y el habitual en los años 90; GRUB Legacy lo sustituyó.",
+      "whyNot": {
+        "1": "SYSLINUX es un bootloader para arrancar desde sistemas FAT como memorias USB, no el original de Linux.",
+        "2": "GRUB2 es la reescritura de GRUB Legacy: llegó después.",
+        "3": "systemd-boot es un bootloader moderno para sistemas con systemd."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l04"
+    },
+    {
+      "id": "cap01-t10",
+      "q": "Administras un equipo antiguo con GRUB Legacy. ¿En qué carpeta buscas sus ficheros de configuración?",
+      "options": ["`/etc/grub.d`", "`/boot/efi`", "`/boot/grub`", "`/etc/default`"],
+      "answer": [2],
+      "why": "GRUB Legacy guarda todo en `/boot/grub`; su configuración es `menu.lst` (o `grub.conf` en Red Hat).",
+      "whyNot": {
+        "0": "`/etc/grub.d` es de GRUB2: un fichero por opción del menú.",
+        "1": "`/boot/efi` es donde se monta la ESP de UEFI.",
+        "3": "En `/etc/default/grub` están los ajustes globales de GRUB2, no de Legacy."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l04"
+    },
+    {
+      "id": "cap01-t11",
+      "q": "En un `grub.cfg` de GRUB2 lees `set root=(hd0,1)`. ¿A qué partición se refiere?",
+      "options": [
+        "Primer disco, segunda partición",
+        "Segundo disco, primera partición",
+        "Segundo disco, segunda partición",
+        "Primer disco, primera partición"
+      ],
+      "answer": [3],
+      "why": "En GRUB2 los discos siguen contándose desde 0, pero las particiones empiezan en 1: `(hd0,1)` es el primer disco, primera partición.",
+      "whyNot": {
+        "0": "Así se leería en GRUB Legacy, que cuenta también las particiones desde 0.",
+        "1": "El primer número es el disco: `hd0` es el primero.",
+        "2": "`hd0` es el primer disco y `1` la primera partición en GRUB2."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l04"
+    },
+    {
+      "id": "cap01-t12",
+      "q": "Acabas de escribir el `menu.lst` de un equipo con BIOS que todavía no tiene GRUB Legacy instalado. ¿Qué te falta para que arranque con él?",
+      "options": [
+        "Instalarlo en el MBR con `grub-install`",
+        "Generar el menú con `grub-mkconfig`",
+        "Regenerarlo con `update-grub`",
+        "Registrarlo con `efibootmgr`"
+      ],
+      "answer": [0],
+      "why": "GRUB Legacy hay que instalarlo en el MBR con `grub-install` (por ejemplo `grub-install /dev/sda`). Después, cambiar `menu.lst` no obliga a reinstalar: lo lee en cada arranque.",
+      "whyNot": {
+        "1": "`grub-mkconfig` genera el `grub.cfg` de GRUB2; GRUB Legacy no lo usa.",
+        "2": "`update-grub` es el atajo de Debian/Ubuntu para regenerar `grub.cfg` de GRUB2.",
+        "3": "`efibootmgr` gestiona entradas de arranque UEFI; este equipo tiene BIOS."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap01-l04"
+    },
+    {
+      "id": "cap01-t13",
+      "q": "¿En qué carpetas se guardan los ficheros de configuración de GRUB2? (Marca todas las correctas)",
+      "options": ["`/etc/grub.d`", "`/boot/efi`", "`/boot/grub`", "`/etc/init`"],
+      "answer": [0, 2],
+      "why": "En `/etc/grub.d` hay un fichero por cada opción del menú, y el resultado final, `grub.cfg`, está en `/boot/grub` (los ajustes globales van además en `/etc/default/grub`).",
+      "whyNot": {
+        "1": "`/boot/efi` es el punto de montaje de la ESP, donde están los bootloaders `.efi`.",
+        "3": "`/etc/init` es la carpeta de configuración de Upstart."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l05"
+    },
+    {
+      "id": "cap01-t14",
+      "q": "¿Qué comando lee los ficheros de configuración de GRUB2 y los junta en `grub.cfg`?",
+      "options": ["`grub-install`", "`grub-mkconfig`", "`chkconfig`", "`update-rc.d`"],
+      "answer": [1],
+      "why": "`grub-mkconfig` lee `/etc/grub.d` (y `/etc/default/grub`) y genera `grub.cfg`; con `-o` indicas dónde guardarlo.",
+      "whyNot": {
+        "0": "`grub-install` instala GRUB Legacy en el MBR; no genera `grub.cfg`.",
+        "2": "`chkconfig` decide en qué runlevels arranca un servicio en Red Hat.",
+        "3": "`update-rc.d` hace eso mismo en Debian; no tiene nada que ver con GRUB."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l05"
+    },
+    {
+      "id": "cap01-t15",
+      "q": "En un sistema con GRUB2 quieres que el menú espere 5 segundos en lugar de 10. ¿Qué fichero editas?",
+      "options": ["`/boot/grub/grub.cfg`", "`/boot/grub/menu.lst`", "`/etc/default/grub`", "`/etc/inittab`"],
+      "answer": [2],
+      "why": "Los ajustes globales de GRUB2 son variables, como `GRUB_TIMEOUT`, en `/etc/default/grub`. Después regeneras `grub.cfg`.",
+      "whyNot": {
+        "0": "`grub.cfg` se genera automáticamente: lo que cambies a mano se pierde al regenerarlo.",
+        "1": "`menu.lst` es de GRUB Legacy.",
+        "3": "`/etc/inittab` es la configuración de SysV init, no del bootloader."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap01-l05"
+    },
+    {
+      "id": "cap01-t16",
+      "q": "Tras editar `/etc/default/grub` ejecutas `grub-mkconfig` sin ninguna opción. ¿Qué ocurre?",
+      "options": [
+        "Sobrescribe `/boot/grub/grub.cfg` con los cambios",
+        "Muestra la nueva configuración por pantalla y no guarda nada",
+        "Instala GRUB2 en el MBR del primer disco",
+        "Falla porque no le has indicado ningún disco"
+      ],
+      "answer": [1],
+      "why": "Por defecto `grub-mkconfig` escribe en la salida estándar. Para guardar hay que usar `-o /boot/grub/grub.cfg` o redirigir con `>`.",
+      "whyNot": {
+        "0": "Sin `-o` ni redirección no escribe en ningún fichero.",
+        "2": "`grub-mkconfig` no instala nada; solo genera la configuración.",
+        "3": "No necesita ningún disco: lee los ficheros de configuración."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l05"
+    },
+    {
+      "id": "cap01-t17",
+      "q": "Cuando el kernel termina de cargarse, ¿qué programa lanza para que arranque todo lo demás?",
+      "options": ["`systemctl`", "`telinit`", "`init`", "GRUB2"],
+      "answer": [2],
+      "why": "El kernel lanza un único programa, `init` (proceso 1), y `init` se encarga de arrancar todos los demás.",
+      "whyNot": {
+        "0": "`systemctl` es la herramienta para controlar systemd, no lo que lanza el kernel.",
+        "1": "`telinit` sirve para cambiar de runlevel con el sistema ya en marcha.",
+        "3": "GRUB2 es el bootloader: actúa antes que el kernel, no después."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l06"
+    },
+    {
+      "id": "cap01-t18",
+      "q": "¿En cuáles de estas rutas busca el kernel el programa `init`? (Marca todas las correctas)",
+      "options": ["`/sbin/init`", "`/boot/init`", "`/etc/init`", "`/usr/init`", "`/bin/init`"],
+      "answer": [0, 2, 4],
+      "why": "El kernel prueba `/sbin/init`, `/etc/init` y `/bin/init`, por ese orden. Si no encuentra ninguno, intenta `/bin/sh`, y si eso falla, kernel panic.",
+      "whyNot": {
+        "1": "`/boot` contiene el kernel y lo necesario para arrancarlo, no `init`.",
+        "3": "`/usr/init` no está entre las rutas que prueba el kernel."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l06"
+    },
+    {
+      "id": "cap01-t19",
+      "q": "En un sistema con SysV quieres que arranque siempre en otro runlevel. ¿Qué fichero editas?",
+      "options": ["`/etc/inittab`", "`/etc/init.d/rc`", "`/etc/systemd/system/default.target`", "`/etc/default/grub`"],
+      "answer": [0],
+      "why": "El runlevel por defecto de SysV se fija en `/etc/inittab` con la acción `initdefault`, por ejemplo `id:3:initdefault:`.",
+      "whyNot": {
+        "1": "`rc` es el script que ejecuta los scripts de un runlevel; no fija el de arranque.",
+        "2": "`default.target` cumple ese papel en systemd, no en SysV.",
+        "3": "`/etc/default/grub` contiene los ajustes globales de GRUB2."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l07"
+    },
+    {
+      "id": "cap01-t20",
+      "q": "¿En qué runlevel arranca por defecto un sistema Debian con SysV?",
+      "options": ["1", "2", "3", "5"],
+      "answer": [1],
+      "why": "Debian usa el runlevel 2 para todos los modos multiusuario, y es el de arranque por defecto.",
+      "whyNot": {
+        "0": "El 1 es el modo monousuario, para mantenimiento.",
+        "2": "El 3 es el multiusuario en modo texto de Red Hat.",
+        "3": "El 5 es el multiusuario gráfico de Red Hat."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l07"
+    },
+    {
+      "id": "cap01-t21",
+      "q": "En un Red Hat con SysV quieres consultar en qué runlevels arranca el servicio `network`. ¿Qué ejecutas?",
+      "options": ["`runlevel network`", "`update-rc.d network defaults`", "`telinit network`", "`chkconfig --list network`"],
+      "answer": [3],
+      "why": "`chkconfig --list` muestra para cada runlevel si el servicio está en `on` u `off`, por ejemplo `network 0:off 1:off 2:on 3:on…`.",
+      "whyNot": {
+        "0": "`runlevel` solo muestra el runlevel anterior y el actual del sistema; no admite servicios.",
+        "1": "`update-rc.d` es de Debian, y con `defaults` configura el servicio, no lo consulta.",
+        "2": "`telinit` cambia el runlevel del sistema; recibe un número, no un servicio."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l08"
+    },
+    {
+      "id": "cap01-t22",
+      "q": "En una Debian con SysV quieres que `apache2` arranque en los runlevels por defecto. ¿Qué comando usas?",
+      "options": ["`chkconfig apache2 on`", "`systemctl isolate apache2`", "`update-rc.d apache2 defaults`", "`telinit apache2`"],
+      "answer": [2],
+      "why": "En la familia Debian, los runlevels en que arranca un servicio se gestionan con `update-rc.d`; con `defaults` arranca en los runlevels por defecto.",
+      "whyNot": {
+        "0": "`chkconfig` es la herramienta de la familia Red Hat.",
+        "1": "`isolate` es de systemd y cambia de target; no configura un servicio de SysV.",
+        "3": "`telinit` cambia el runlevel actual; no configura servicios."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l08"
+    },
+    {
+      "id": "cap01-t23",
+      "q": "¿Con qué comandos puedes pasar un sistema SysV en marcha a otro runlevel indicando el número? (Marca todas las correctas)",
+      "options": ["`chkconfig`", "`telinit`", "`runlevel`", "`init`", "`update-rc.d`"],
+      "answer": [1, 3],
+      "why": "`init` y `telinit`, seguidos del número de runlevel, cambian el runlevel en el acto (por ejemplo `init 6` reinicia).",
+      "whyNot": {
+        "0": "`chkconfig` configura en qué runlevels arranca un servicio; no cambia el actual.",
+        "2": "`runlevel` solo muestra el runlevel anterior y el actual.",
+        "4": "`update-rc.d` configura los servicios por runlevel en Debian; no cambia el actual."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l09"
+    },
+    {
+      "id": "cap01-t24",
+      "q": "Ejecutas `runlevel` y obtienes `N 3`. ¿Qué te está diciendo?",
+      "options": [
+        "Que el sistema está en el 3 y va a pasar al N",
+        "Que no hubo runlevel anterior y el actual es el 3",
+        "Que el runlevel 3 está desactivado (N de «no»)",
+        "Que hay N usuarios conectados en el runlevel 3"
+      ],
+      "answer": [1],
+      "why": "El primer carácter es el runlevel anterior y el segundo el actual. `N` significa que no ha habido cambio desde el arranque.",
+      "whyNot": {
+        "0": "El orden es anterior y actual; `runlevel` no anuncia cambios futuros.",
+        "2": "`N` no significa «desactivado»: indica que no hay runlevel anterior.",
+        "3": "`runlevel` no informa de usuarios conectados."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap01-l09"
+    },
+    {
+      "id": "cap01-t25",
+      "q": "En un servidor SysV con usuarios conectados, ¿qué diferencia hay entre ejecutar `init 0` y `poweroff`?",
+      "options": [
+        "Ninguna: los dos avisan antes de pasar al 0",
+        "`init 0` reinicia y `poweroff` apaga",
+        "`poweroff` pasa al runlevel 1, no al 0",
+        "Los dos van al 0, pero `poweroff` avisa y se programa"
+      ],
+      "answer": [3],
+      "why": "Ambos llevan al runlevel 0 (apagar). `init` lo hace en el acto; `poweroff` es una forma ordenada que avisa a los usuarios y permite programar la hora.",
+      "whyNot": {
+        "0": "`init` cambia de inmediato y sin avisar a nadie.",
+        "1": "El runlevel 0 es apagar; reiniciar es el 6.",
+        "2": "El que pasa al runlevel 1 es `shutdown`; `poweroff` va al 0."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l09"
+    },
+    {
+      "id": "cap01-t26",
+      "q": "Ejecutas `systemctl start sshd`, compruebas que funciona y reinicias. Tras el reinicio, sshd no está activo. ¿Por qué?",
+      "options": [
+        "`start` solo lo arranca ahora; faltaba `enable`",
+        "Hacía falta `systemctl restart sshd`",
+        "`start` solo funciona dentro de `rescue.target`",
+        "Había que lanzar después `systemctl reload sshd`"
+      ],
+      "answer": [0],
+      "why": "`start` arranca la unit en ese momento, pero no la configura para el próximo encendido. Eso lo hace `enable`.",
+      "whyNot": {
+        "1": "`restart` para y vuelve a arrancar el servicio ahora; tampoco lo deja configurado para el arranque.",
+        "2": "`start` funciona en cualquier target; el problema es que no persiste.",
+        "3": "`reload` hace que relea su configuración; no afecta al arranque."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap01-l10"
+    },
+    {
+      "id": "cap01-t27",
+      "q": "En un sistema con systemd quieres saber en qué target arranca por defecto. ¿Qué compruebas?",
+      "options": [
+        "La línea `initdefault` de `/etc/inittab`",
+        "El fichero `/etc/init/default.conf`",
+        "A qué apunta el enlace `/etc/systemd/system/default.target`",
+        "La variable `GRUB_DEFAULT` de `/etc/default/grub`"
+      ],
+      "answer": [2],
+      "why": "systemd busca `/etc/systemd/system/default.target`, un enlace simbólico al target real de `/lib/systemd/system` (por ejemplo `graphical.target`).",
+      "whyNot": {
+        "0": "`initdefault` en `/etc/inittab` es el mecanismo de SysV.",
+        "1": "`/etc/init` es la carpeta de Upstart, y ese fichero no fija ningún target.",
+        "3": "La configuración de GRUB2 no decide el target de systemd."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap01-l10"
+    },
+    {
+      "id": "cap01-t28",
+      "q": "Con systemd y el sistema en marcha, quieres pasar ya al modo de rescate (monousuario), parando todo lo demás. ¿Qué ejecutas?",
+      "options": [
+        "`systemctl enable rescue.target`",
+        "`systemctl default`",
+        "`telinit rescue`",
+        "`systemctl isolate rescue.target`"
+      ],
+      "answer": [3],
+      "why": "`isolate` arranca la unit indicada y para todas las demás: es la forma de cambiar de target, y `rescue.target` es el modo monousuario.",
+      "whyNot": {
+        "0": "`enable` configura el arranque en el próximo encendido; no cambia nada ahora.",
+        "1": "`systemctl default` vuelve al target por defecto, no al de rescate.",
+        "2": "`telinit` recibe un número de runlevel, no el nombre de un target."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap01-l10"
+    },
+    {
+      "id": "cap01-t29",
+      "q": "Tu Linux acaba de arrancar y quieres leer los mensajes más recientes que dejó el kernel durante el arranque. ¿Qué comando usas?",
+      "options": ["`fsck`", "`dmesg`", "`runlevel`", "`chkconfig`"],
+      "answer": [1],
+      "why": "`dmesg` muestra el kernel ring buffer, donde el kernel guarda sus mensajes más recientes, incluidos los del arranque.",
+      "whyNot": {
+        "0": "`fsck` comprueba y repara sistemas de ficheros.",
+        "2": "`runlevel` muestra el runlevel anterior y el actual.",
+        "3": "`chkconfig` gestiona en qué runlevels arrancan los servicios."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l11"
+    },
+    {
+      "id": "cap01-t30",
+      "q": "Quieres revisar los ficheros de log del arranque en una distribución cualquiera. ¿En qué carpeta los buscas?",
+      "options": ["`/var/log`", "`/etc`", "`/boot`", "`/proc`"],
+      "answer": [0],
+      "why": "La mayoría de distribuciones guarda los logs de arranque en `/var/log`: `/var/log/boot` en Debian y `/var/log/boot.log` en Red Hat.",
+      "whyNot": {
+        "1": "En `/etc` va la configuración del sistema, no los logs.",
+        "2": "En `/boot` están el kernel y lo necesario para arrancar.",
+        "3": "`/proc` no guarda los logs de arranque."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap01-l11"
+    },
+    {
+      "id": "cap01-t31",
+      "q": "Arrancas con un disco de rescate porque la partición raíz `/dev/sda1` está corrupta. ¿Qué herramienta la comprueba y repara?",
+      "options": ["`mount`", "`umount`", "`fsck`", "`dmesg`"],
+      "answer": [2],
+      "why": "`fsck` revisa la estructura del sistema de ficheros y corrige las incoherencias; con `-y` responde «sí» a todas las reparaciones.",
+      "whyNot": {
+        "0": "`mount` engancha la partición al árbol de directorios, pero no la repara.",
+        "1": "`umount` la desengancha del árbol de directorios.",
+        "3": "`dmesg` muestra los mensajes del kernel; no repara nada."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l12"
+    },
+    {
+      "id": "cap01-t32",
+      "q": "Ya has reparado `/dev/sda1` y quieres ver sus ficheros desde el sistema de rescate. ¿Qué comando la añade al árbol de directorios?",
+      "options": ["`mount`", "`fsck`", "`umount`", "`telinit`"],
+      "answer": [0],
+      "why": "`mount` engancha la partición en una carpeta del árbol de directorios, por ejemplo `mount /dev/sda1 /mnt`.",
+      "whyNot": {
+        "1": "`fsck` repara la partición, pero no la hace visible en el árbol.",
+        "2": "`umount` hace lo contrario: la desengancha.",
+        "3": "`telinit` cambia de runlevel."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap01-l12"
+    }
+  ]
+}

@@ -1,0 +1,1927 @@
+{
+  "id": "p3b",
+  "order": 16,
+  "block": "practicas",
+  "short": "P3·B",
+  "title": "Git, correo, groupware, chat, LDAP y perímetro",
+  "summary": "Práctica 3, UD6–UD11: Git bare y Nextcloud, Postfix con Postgrey y RBL, SOGo, ejabberd, OpenLDAP con SSSD, NAT, firewalld y WireGuard.",
+  "lessons": [
+    {
+      "id": "p3b-l01",
+      "title": "Git en el servidor: un repositorio bare",
+      "concept": "Sabrás por qué el repositorio central se crea con git init --bare y cómo se clona por SSH con el usuario git.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este repositorio del servidor no tiene ni un fichero tuyo a la vista. Y aun así todo el equipo hace push contra él.",
+          "visual": { "type": "hook", "text": "Este repositorio no tiene ni un fichero a la vista", "sub": "y aun así todos hacen `push` contra él" }
+        },
+        {
+          "say": "Un repositorio normal tiene carpeta de trabajo con ficheros editables. El bare guarda solo lo de dentro de punto git: objetos, ramas y referencias.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "git init", "points": ["Con **árbol de trabajo** (ficheros editables)", "Pensado para trabajar en local"] },
+            "right": { "title": "git init --bare", "points": ["Solo la estructura interna de `.git`", "Sin working tree", "Punto central de `push` y `pull`"] }
+          }
+        },
+        {
+          "say": "En el servidor lo creas con la opción bare, con la extensión punto git en el nombre, y se lo das al usuario git.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mkdir -p /srv/git/proyecto.git", "root": true },
+              { "cmd": "git init --bare /srv/git/proyecto.git", "root": true },
+              { "cmd": "chown -R git:git /srv/git/proyecto.git", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Desde Windows clonas por SSH, por el puerto veintidós, entrando como el usuario git del servidor.",
+          "visual": {
+            "type": "anatomy",
+            "command": "git@192.168.26.10:/srv/git/proyecto.git",
+            "parts": [
+              { "token": "git@", "label": "usuario de sistema `git` del servidor" },
+              { "token": "192.168.26.10", "label": "Rocky Linux, por SSH (TCP 22)" },
+              { "token": ":/srv/git/proyecto.git", "label": "ruta del repositorio bare" }
+            ]
+          }
+        },
+        {
+          "say": "Sin contraseña: tu clave pública va al authorized keys del usuario git. Setecientos la carpeta, seiscientos el fichero. SSH es estricto con los permisos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "cat /tmp/id_rsa.pub >> /srv/git/.ssh/authorized_keys", "root": true },
+              { "cmd": "chmod 700 /srv/git/.ssh", "root": true },
+              { "cmd": "chmod 600 /srv/git/.ssh/authorized_keys", "root": true },
+              { "cmd": "chown -R git:git /srv/git/.ssh", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Y todo en su propia partición: si los repositorios llenan el disco, solo se llena la de Git y el sistema sigue en pie.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "`git init --bare`: solo `.git`, sin árbol de trabajo",
+              "Clon por SSH como `git@192.168.26.10`",
+              "`.ssh` 700 · `authorized_keys` 600",
+              "`/srv/git` en partición propia (ej. `/dev/sdb6`)"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l01-q",
+        "q": "En la defensa, el profesor entra en `/srv/git/proyecto.git` del servidor y encuentra `README.md` y `app.py` como ficheros editables. ¿Qué te dirá?",
+        "options": [
+          "Que falta copiar la clave pública en `authorized_keys`",
+          "Que el repo central no es bare: sobra el árbol de trabajo",
+          "Que es correcto: el servidor siempre guarda una copia de trabajo",
+          "Que falta el contexto SELinux `git_stor_t` en `/srv/git`"
+        ],
+        "answer": [1],
+        "why": "Un repositorio creado con `git init --bare` solo contiene la estructura interna de `.git`, sin working tree. Ver ficheros editables indica que se inicializó como repositorio normal.",
+        "whyNot": {
+          "0": "La clave afecta a la autenticación SSH, no a si el repositorio tiene ficheros de trabajo.",
+          "2": "Es al revés: el repositorio central es bare precisamente para no tener copia de trabajo.",
+          "3": "El contexto SELinux controla el acceso, no crea ni quita el árbol de trabajo."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l01"
+      }
+    },
+    {
+      "id": "p3b-l02",
+      "title": "Nextcloud: datos aparte y SELinux de escritura",
+      "concept": "Sabrás dónde guarda Nextcloud los ficheros, qué contexto SELinux necesita y qué se ajusta en config.php.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "El directorio de datos es de apache, con permisos de grupo, y aun así Apache no puede escribir en él.",
+          "visual": { "type": "hook", "text": "La carpeta es de `apache`… y Apache no puede escribir", "sub": "Los permisos no son la única capa" }
+        },
+        {
+          "say": "Nextcloud tiene tres capas. Apache con PHP atiende la web y WebDAV, MariaDB guarda usuarios y metadatos, y el disco guarda los ficheros.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Navegador / cliente", "sub": "`http://192.168.26.10/nextcloud`" },
+              { "label": "Apache + PHP-FPM", "sub": "web y WebDAV por TCP 80" },
+              { "label": "MariaDB `db_nextcloud`", "sub": "usuarios, permisos, metadatos (3306)" },
+              { "label": "`/srv/nextcloud_data`", "sub": "el contenido de los ficheros" }
+            ]
+          }
+        },
+        {
+          "say": "Los datos van a su propia partición, fuera de la raíz web. Si los usuarios la llenan, el sistema sigue en pie.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mount /dev/sdb7 /srv/nextcloud_data", "root": true },
+              { "cmd": "chown -R apache:apache /srv/nextcloud_data", "root": true },
+              { "cmd": "chmod -R 770 /srv/nextcloud_data", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Pero con SELinux en Enforcing los permisos no bastan. El directorio necesita el tipo de lectura y escritura para Apache, y un booleano para hablar con MariaDB.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "semanage fcontext -a -t httpd_sys_rw_content_t \\", "root": true },
+              { "note": "  \"/srv/nextcloud_data(/.*)?\"" },
+              { "cmd": "restorecon -R -v /srv/nextcloud_data", "root": true },
+              { "cmd": "setsebool -P httpd_can_network_connect_db 1", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "En config punto php fijas los dominios de confianza desde los que se entra y el nivel de log que exige la práctica.",
+          "visual": {
+            "type": "file",
+            "path": "nextcloud/config/config.php",
+            "lines": [
+              "'trusted_domains' =>",
+              "  array (",
+              "    1 => '192.168.26.10',",
+              "    2 => 'almendraslaavellana.com',",
+              "  ),",
+              "'datadirectory' => '/srv/nextcloud_data',",
+              "'loglevel' => 0,"
+            ],
+            "highlight": [2, 3, 6],
+            "note": "Está en `/var/www/html/nextcloud/config/`"
+          }
+        },
+        {
+          "say": "Ojo: nivel cero no apaga el log. Es el más detallado, el de depuración.",
+          "visual": {
+            "type": "trap",
+            "text": "`'loglevel' => 0` es el **más** verboso, no el que apaga los logs",
+            "why": "La práctica exige registros detallados: 0 registra todos los eventos de depuración"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l02-q",
+        "q": "`/srv/nextcloud_data` es de `apache:apache` con 770 y SELinux está en Enforcing, pero Nextcloud no puede guardar lo que subes. No aplicaste ningún contexto. ¿Qué haces?",
+        "options": [
+          "`chmod -R 777 /srv/nextcloud_data` y reiniciar `httpd` y `php-fpm`",
+          "`setsebool -P httpd_can_network_connect_db 1`",
+          "`semanage fcontext` con `httpd_sys_rw_content_t` y `restorecon -R`",
+          "`semanage fcontext` con `mail_spool_t` y `restorecon -R`"
+        ],
+        "answer": [2],
+        "why": "Con SELinux en Enforcing, Apache solo escribe donde el contexto lo permite. La práctica asigna `httpd_sys_rw_content_t` a `/srv/nextcloud_data(/.*)?` y lo aplica con `restorecon`.",
+        "whyNot": {
+          "0": "Los permisos POSIX ya permiten escribir a `apache`; lo que bloquea es SELinux.",
+          "1": "Ese booleano deja a Apache conectar con la base de datos, no escribir en disco.",
+          "3": "`mail_spool_t` es el contexto de los buzones de `/var/vmail`, no el de Apache."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l02"
+      }
+    },
+    {
+      "id": "p3b-l03",
+      "title": "SMTP: 25 entre servidores, 587 para clientes",
+      "concept": "Sabrás qué puerto usa cada tramo del correo (25, 587, 465, 143/993) y qué servicios abre firewalld.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Un mismo protocolo para enviar correo, y tres puertos distintos. Elegir el equivocado es un fallo clásico de examen.",
+          "visual": { "type": "hook", "text": "Un protocolo, SMTP, y tres puertos distintos", "sub": "¿Cuál usa tu cliente y cuál los servidores?" }
+        },
+        {
+          "say": "Tu cliente entrega el mensaje a Postfix. Postfix pregunta al DNS por el registro MX del destino, se lo pasa a otro servidor, y allí Dovecot lo deja en el buzón.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Cliente → Postfix", "sub": "Submission, TCP 587" },
+              { "label": "Consulta DNS MX", "sub": "¿quién recibe ese dominio?" },
+              { "label": "Postfix → MTA destino", "sub": "SMTP, TCP 25" },
+              { "label": "Entrega a Dovecot", "sub": "buzón `Maildir/`" }
+            ]
+          }
+        },
+        {
+          "say": "Entre servidores se habla por el veinticinco. Los clientes envían por el quinientos ochenta y siete, con usuario, contraseña y STARTTLS. Para leer, IMAP.",
+          "visual": {
+            "type": "table",
+            "headers": ["Puerto", "Uso", "Detalle"],
+            "rows": [
+              ["TCP 25", "MTA → MTA", "relay entre servidores"],
+              ["TCP 587", "Cliente → MTA", "AUTH SASL + STARTTLS"],
+              ["TCP 465", "SMTPS (legacy)", "TLS desde el inicio"],
+              ["TCP 143 / 993", "IMAP / IMAPS", "lectura de buzones"]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "En firewalld abres cada uno por su nombre de servicio, y no olvides recargar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --permanent --add-service=smtp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-service=smtp-submission", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-service=imap", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-service=imaps", "root": true },
+              { "cmd": "firewall-cmd --reload", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el cuatrocientos sesenta y cinco no es el moderno. Es el SMTPS histórico, cifrado desde el primer momento.",
+          "visual": {
+            "type": "trap",
+            "text": "El **465** no es el puerto «nuevo»: es el SMTPS histórico, con TLS implícito",
+            "why": "Para clientes, la RFC 6409 recomienda el **587** con autenticación SASL y STARTTLS"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l03-q",
+        "q": "Configuras Thunderbird en el Host para que envíe con usuario y contraseña y cifre con STARTTLS. ¿Qué puerto usa y qué servicio de firewalld lo abre?",
+        "options": [
+          "TCP 587, servicio `smtp-submission`",
+          "TCP 25, servicio `smtp`",
+          "TCP 143, servicio `imap`",
+          "TCP 993, servicio `imaps`"
+        ],
+        "answer": [0],
+        "why": "El envío de cliente a servidor es Submission: TCP 587, con AUTH SASL y STARTTLS. En firewalld es el servicio `smtp-submission`.",
+        "whyNot": {
+          "1": "El 25 queda para la retransmisión entre servidores (MTA a MTA).",
+          "2": "El 143 es IMAP: sirve para leer buzones, no para enviar.",
+          "3": "El 993 es IMAPS, lectura cifrada de buzones, no envío."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l03"
+      }
+    },
+    {
+      "id": "p3b-l04",
+      "title": "Antispam: lista gris (451) y lista negra (RBL)",
+      "concept": "Sabrás cómo encadena Postfix Postgrey y las RBL en smtpd_recipient_restrictions y cómo responde cada filtro.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Postgrey rechaza el primer intento de cualquier remitente desconocido. Y aun así el correo legítimo acaba llegando.",
+          "visual": { "type": "hook", "text": "Postgrey rechaza el primer intento de todo desconocido", "sub": "y el correo legítimo llega igual" }
+        },
+        {
+          "say": "En main punto cf, una sola directiva encadena los filtros. Primero acepta a tu red y a los autenticados, y corta el relay abierto.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/postfix/main.cf",
+            "lines": [
+              "smtpd_recipient_restrictions =",
+              "    permit_mynetworks,",
+              "    permit_sasl_authenticated,",
+              "    reject_unauth_destination,",
+              "    check_policy_service inet:127.0.0.1:10023,",
+              "    reject_rbl_client zen.spamhaus.org,",
+              "    reject_rbl_client b.barracudacentral.org"
+            ],
+            "highlight": [4, 5, 6]
+          }
+        },
+        {
+          "say": "Luego, dos filtros distintos. La lista gris contesta con un error temporal; la lista negra pregunta por DNS si esa IP es de spammers y la rechaza.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Lista gris", "points": ["**Postgrey** en `127.0.0.1:10023`", "`check_policy_service`", "Primer intento: **451** temporal"] },
+            "right": { "title": "Lista negra (RBL)", "points": ["`reject_rbl_client` + zona DNS", "`zen.spamhaus.org`, Barracuda", "IP listada: rechazo directo"] }
+          }
+        },
+        {
+          "say": "Ese error es el cuatro cinco uno. El emisor reintenta más tarde y entonces pasa. Los códigos que empiezan por cinco son definitivos.",
+          "visual": {
+            "type": "fact",
+            "big": "451",
+            "label": "Respuesta de Postgrey: fallo temporal, reintenta luego",
+            "sub": "4xx = temporal, con reintento · 5xx = fallo permanente"
+          }
+        },
+        {
+          "say": "Postgrey tiene que estar escuchando en el diez mil veintitrés. Y el antivirus: freshclam actualiza las firmas y arrancas clamd arroba scan.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "systemctl enable --now postgrey", "root": true },
+              { "cmd": "ss -tunlp | grep :10023", "root": true },
+              { "cmd": "freshclam", "root": true },
+              { "cmd": "systemctl enable --now clamd@scan", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "No los confundas: la lista gris no rechaza para siempre, solo retrasa. La que corta en seco es la lista negra.",
+          "visual": {
+            "type": "trap",
+            "text": "El **451** de Postgrey no es un rechazo definitivo: solo fuerza el reintento",
+            "why": "La lista gris retrasa; la lista negra (`reject_rbl_client`) rechaza la IP listada en la DNSBL"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l04-q",
+        "q": "En `/var/log/maillog` ves que un servidor que nunca te había escrito recibe un `451` y, minutos después, su mensaje entra sin problema. ¿Qué filtro actuó?",
+        "options": [
+          "`reject_rbl_client zen.spamhaus.org`",
+          "`reject_unauth_destination`",
+          "El antivirus `clamd@scan`",
+          "Postgrey, vía `check_policy_service`"
+        ],
+        "answer": [3],
+        "why": "Es la lista gris: Postgrey responde 451 (fallo temporal) al primer intento de un remitente desconocido y deja pasar el reintento diferido.",
+        "whyNot": {
+          "0": "Una RBL rechaza la IP listada; no deja entrar el mensaje en un segundo intento.",
+          "1": "Esa restricción corta el relay a dominios ajenos; no tiene nada de temporal.",
+          "2": "ClamAV escanea adjuntos en busca de virus; no responde 451 por remitente nuevo."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l04"
+      }
+    },
+    {
+      "id": "p3b-l05",
+      "title": "Roundcube lee por IMAP: Dovecot sirve buzones",
+      "concept": "Sabrás qué papel tienen Postfix, Dovecot y Roundcube y qué necesita Apache para que el webmail funcione.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Postfix te entrega el correo, pero Postfix no te lo deja leer. Eso es trabajo de otro demonio.",
+          "visual": { "type": "hook", "text": "Postfix entrega el correo… y no te lo deja leer", "sub": "La lectura es cosa de otro demonio" }
+        },
+        {
+          "say": "Postfix es el MTA: mueve mensajes por SMTP. Dovecot es quien sirve los buzones por IMAP a quien quiera leerlos.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Postfix (MTA)", "points": ["Transfiere por **SMTP**", "Config: `main.cf` y `master.cf`", "Deja el mensaje en `Maildir/`"] },
+            "right": { "title": "Dovecot (IMAP)", "points": ["Sirve los buzones por **IMAP**", "`protocols = imap` en `dovecot.conf`", "TCP 143 / 993"] }
+          }
+        },
+        {
+          "say": "Los dos tienen que mirar al mismo sitio: el formato Maildir dentro de la carpeta de cada usuario, en la partición del correo.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dovecot/conf.d/10-mail.conf",
+            "lines": ["mail_location = maildir:~/Maildir"],
+            "highlight": [0],
+            "note": "En `main.cf` de Postfix: `home_mailbox = Maildir/`"
+          }
+        },
+        {
+          "say": "Roundcube es una web en PHP. No abre los buzones del disco: le pregunta a Dovecot por IMAP y envía a través de Postfix.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/roundcubemail/config.inc.php",
+            "lines": [
+              "$config['imap_host'] = '127.0.0.1:143';",
+              "$config['smtp_host'] = '127.0.0.1:25';",
+              "$config['debug_level'] = 1;",
+              "$config['log_dir'] = '/var/log/roundcubemail/';"
+            ],
+            "highlight": [0]
+          }
+        },
+        {
+          "say": "Por eso Apache necesita permiso de SELinux para conectarse por red y para enviar correo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "setsebool -P httpd_can_network_connect 1", "root": true },
+              { "cmd": "setsebool -P httpd_can_sendmail 1", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Si el login de Roundcube falla, no mires el disco. Mira si Apache puede llegar a Dovecot.",
+          "visual": {
+            "type": "trap",
+            "text": "Roundcube no lee `Maildir/` del disco: se lo pide a Dovecot por **IMAP 143**",
+            "why": "Sin `httpd_can_network_connect`, SELinux impide a Apache conectar con Dovecot"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l05-q",
+        "q": "Roundcube muestra su pantalla, pero al entrar con `mailuser1` falla la conexión con el servidor IMAP. Postfix y Dovecot están activos y SELinux en Enforcing. ¿Qué booleano revisas primero?",
+        "options": [
+          "`httpd_can_network_connect_db`",
+          "`httpd_can_network_connect`",
+          "`httpd_can_sendmail`",
+          "`authlogin_nsswitch_use_ldap`"
+        ],
+        "answer": [1],
+        "why": "Roundcube corre dentro de Apache y abre una conexión de red a Dovecot (`127.0.0.1:143`). La práctica la autoriza con `setsebool -P httpd_can_network_connect 1`.",
+        "whyNot": {
+          "0": "Ese booleano cubre la conexión con la base de datos, no con el servidor IMAP.",
+          "2": "Afecta al envío de correo desde Apache, no a la lectura del buzón por IMAP.",
+          "3": "Es el booleano de la UD10 para que SSSD y PAM consulten LDAP."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l05"
+      }
+    },
+    {
+      "id": "p3b-l06",
+      "title": "SOGo: groupware encima de Postfix y Dovecot",
+      "concept": "Sabrás qué añade un groupware como SOGo y por qué se apoya en el correo de la UD7 en lugar de sustituirlo.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "SOGo te da correo, calendario y contactos. Y no es un servidor de correo.",
+          "visual": { "type": "hook", "text": "SOGo trae correo… y no es un servidor de correo", "sub": "Entonces, ¿de dónde saca los mensajes?" }
+        },
+        {
+          "say": "Un groupware junta en un solo sitio el correo, los calendarios compartidos, los contactos y la sincronización con el móvil.",
+          "visual": {
+            "type": "list",
+            "title": "Lo que unifica un groupware",
+            "items": [
+              "Correo integrado (IMAP / SMTP)",
+              "Calendarios compartidos (**CalDAV**)",
+              "Contactos y libretas (**CardDAV**)",
+              "Móvil y Outlook (**ActiveSync**, EAS)"
+            ]
+          }
+        },
+        {
+          "say": "Pero el correo no lo gestiona él. En sogo punto conf lo apuntas al Dovecot y al Postfix de la unidad siete, en local.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/sogo/sogo.conf",
+            "lines": [
+              "SOGoMailServer = \"127.0.0.1\";",
+              "SOGoSMTPServer = \"127.0.0.1:25\";",
+              "SOGoMailingMechanism = \"smtp\";",
+              "SOGoTimeZone = Europe/Madrid;",
+              "SOGoDebugRequests = YES;",
+              "SOGoLogFile = \"/var/log/sogo/sogo.log\";"
+            ],
+            "highlight": [0, 1]
+          }
+        },
+        {
+          "say": "¿Por qué SOGo? Está escrito en C sobre GNUstep y gasta menos de quinientos megas. Zimbra pediría de ocho a dieciséis gigas.",
+          "visual": {
+            "type": "table",
+            "headers": ["Groupware", "RAM", "Veredicto"],
+            "rows": [
+              ["Zimbra", "8–16 GB", "Descartado"],
+              ["OpenXchange", "4–8 GB", "Descartado"],
+              ["Nextcloud", "1–2 GB", "Foco: almacenamiento"],
+              ["SOGo", "< 500 MB", "Seleccionado"]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "La trampa: SOGo no sustituye a Postfix ni a Dovecot. Si los quitas, el correo de SOGo se queda sin servidor.",
+          "visual": {
+            "type": "trap",
+            "text": "SOGo **no** reemplaza a Postfix ni a Dovecot: se integra encima",
+            "why": "Lee el correo por IMAP (`SOGoMailServer`) y lo envía por SMTP (`SOGoSMTPServer`)"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l06-q",
+        "q": "Tras instalar SOGo, un compañero propone desinstalar Dovecot «porque SOGo ya trae correo». ¿Qué pasaría?",
+        "options": [
+          "Nada: SOGo incluye su propio servidor IMAP interno y no lo necesita",
+          "Solo dejaría de funcionar la sincronización ActiveSync",
+          "SOGo se quedaría sin buzones: los lee por IMAP de Dovecot",
+          "SOGo pasaría a leer el correo desde MariaDB"
+        ],
+        "answer": [2],
+        "why": "SOGo no reemplaza la pila de la UD7: `SOGoMailServer = \"127.0.0.1\"` apunta al Dovecot local para leer el correo por IMAP. Sin él, el módulo de correo no tiene de dónde leer.",
+        "whyNot": {
+          "0": "SOGo no trae servidor IMAP propio; añade la capa de colaboración sobre Postfix y Dovecot.",
+          "1": "Fallaría todo el correo, no solo ActiveSync.",
+          "3": "MariaDB guarda perfiles, carpetas y sesiones de SOGo, no los mensajes."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l06"
+      }
+    },
+    {
+      "id": "p3b-l07",
+      "title": "SOGo por dentro: puerto 20000 detrás de Apache",
+      "concept": "Sabrás cómo llega una petición a sogod, de dónde salen los usuarios y cómo se demuestra la actividad.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "SOGo escucha en un puerto que tú nunca escribes en el navegador.",
+          "visual": { "type": "hook", "text": "SOGo escucha en un puerto que nunca escribes", "sub": "Tú entras por el 80" }
+        },
+        {
+          "say": "Entras por el ochenta. Apache, con la plantilla de SOGo, reenvía las rutas de SOGo y de ActiveSync al demonio sogod, que escucha en el veinte mil.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Navegador / Outlook", "sub": "`http://192.168.26.10/SOGo/`" },
+              { "label": "Apache (TCP 80/443)", "sub": "`SOGo.conf`: `/SOGo` y ActiveSync" },
+              { "label": "`sogod` en TCP 20000", "sub": "con caché `memcached`" },
+              { "label": "MariaDB `sogo_db`", "sub": "usuarios en la vista `sogo_view`" }
+            ]
+          }
+        },
+        {
+          "say": "Los usuarios salen de una vista SQL en MariaDB, con las columnas que SOGo espera. Ahí metiste a mailuser1 y mailuser2.",
+          "visual": {
+            "type": "file",
+            "path": "sogo_db (MariaDB)",
+            "lines": [
+              "CREATE OR REPLACE VIEW sogo_view AS",
+              "SELECT c_uid, c_name, c_password, c_cn, mail",
+              "FROM sogo_users_table;"
+            ],
+            "note": "En `sogo.conf`, `SOGoUserSources` apunta a esta vista"
+          }
+        },
+        {
+          "say": "Abres la web y el veinte mil, y arrancas memcached, que es su caché, junto a sogod. Después reinicias Apache.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --permanent --add-port=20000/tcp", "root": true },
+              { "cmd": "firewall-cmd --reload", "root": true },
+              { "cmd": "systemctl enable --now memcached sogod", "root": true },
+              { "cmd": "systemctl restart httpd", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Para demostrarlo: entra en la web, crea una reunión invitando a mailuser2, y conecta Outlook con una cuenta ActiveSync.",
+          "visual": {
+            "type": "list",
+            "title": "Pruebas desde Windows",
+            "items": [
+              "Web: `/SOGo/` con `mailuser1`",
+              "Calendario: evento invitando a `mailuser2` (CalDAV)",
+              "Outlook: cuenta **Exchange ActiveSync**, servidor `.10`"
+            ]
+          }
+        },
+        {
+          "say": "Quédate con los nombres: el demonio es sogod, y su log está en la carpeta de logs de SOGo.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Apache (80/443) → `sogod` en **TCP 20000**",
+              "Usuarios: vista SQL `sogo_view` en `sogo_db`",
+              "Arranque: `memcached` + `sogod`",
+              "Log: `/var/log/sogo/sogo.log`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l07-q",
+        "q": "Desde Outlook en el Host añades una cuenta Exchange ActiveSync con servidor `192.168.26.10`. ¿Qué ruta reenvía Apache a `sogod` para atenderla?",
+        "options": [
+          "`/SOGo`",
+          "`/admin`",
+          "`/nextcloud`",
+          "`/Microsoft-Server-ActiveSync`"
+        ],
+        "answer": [3],
+        "why": "La plantilla `SOGo.conf` incluye el ProxyPass de `/SOGo` para la web y de `/Microsoft-Server-ActiveSync` para los clientes EAS como Outlook.",
+        "whyNot": {
+          "0": "Es la ruta de la interfaz web en el navegador, no la de ActiveSync.",
+          "1": "`/admin` es la consola web de ejabberd, en el puerto 5280.",
+          "2": "Es el Alias de Nextcloud en Apache, de la UD6."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l07"
+      }
+    },
+    {
+      "id": "p3b-l08",
+      "title": "XMPP: los tres puertos de ejabberd",
+      "concept": "Sabrás qué es un JID, qué stanzas viajan en XMPP y para qué sirve cada puerto de ejabberd.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "ejabberd abre tres puertos, y tu cliente de chat solo usa uno.",
+          "visual": { "type": "hook", "text": "ejabberd abre tres puertos y tu chat solo usa uno", "sub": "¿Cuál?" }
+        },
+        {
+          "say": "En XMPP cada usuario tiene un JID, que parece un correo con el recurso al final. Y por dentro viajan trozos de XML: message, presence e iq.",
+          "visual": {
+            "type": "fact",
+            "big": "JID",
+            "label": "`chatuser1@almendraslaavellana.com/Desktop`",
+            "sub": "usuario@dominio/recurso · stanzas `message`, `presence`, `iq`"
+          }
+        },
+        {
+          "say": "El cliente se conecta al cinco dos dos dos. El cinco dos seis nueve une servidores federados. Y el cinco dos ocho cero es la consola web.",
+          "visual": {
+            "type": "table",
+            "headers": ["Puerto", "Nombre", "Para qué"],
+            "rows": [
+              ["TCP 5222", "c2s", "clientes de chat"],
+              ["TCP 5269", "s2s", "federación"],
+              ["TCP 5280 / 5281", "web admin", "consola `/admin`"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "En ejabberd punto yml, cada puerto es un listener con su módulo: c2s para clientes, s2s para servidores, http para la web.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ejabberd/ejabberd.yml",
+            "lines": [
+              "listen:",
+              "  - port: 5222",
+              "    module: ejabberd_c2s",
+              "  - port: 5269",
+              "    module: ejabberd_s2s_in",
+              "  - port: 5280",
+              "    module: ejabberd_http"
+            ],
+            "highlight": [1, 2]
+          }
+        },
+        {
+          "say": "La práctica los abre en firewalld como puertos, uno a uno, y recarga.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --permanent --add-port=5222/tcp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-port=5269/tcp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-port=5280/tcp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-port=5281/tcp", "root": true },
+              { "cmd": "firewall-cmd --reload", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Si la consola web abre pero Gajim no conecta, no es la contraseña: te falta el cinco dos dos dos.",
+          "visual": {
+            "type": "trap",
+            "text": "La consola `:5280` abre y Gajim no conecta → falta **5222/tcp**",
+            "why": "El 5280 es la web de administración; los clientes XMPP entran por el c2s (5222)"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l08-q",
+        "q": "Gajim no conecta como `chatuser1@almendraslaavellana.com`, pero `http://almendraslaavellana.com:5280/admin/` abre bien. `firewall-cmd --list-ports` muestra `5269/tcp 5280/tcp 5281/tcp`. ¿Qué falta?",
+        "options": [
+          "`firewall-cmd --permanent --add-port=5222/tcp` y `--reload`",
+          "Poner `starttls_required: true` en el listener 5222",
+          "`firewall-cmd --permanent --add-service=xmpp-server`",
+          "Registrar de nuevo `chatuser1` con `ejabberdctl`"
+        ],
+        "answer": [0],
+        "why": "Los clientes de chat usan el puerto c2s, TCP 5222, y no aparece en la lista. Hay que abrirlo como puerto y recargar, igual que hace la práctica.",
+        "whyNot": {
+          "1": "Hacer TLS obligatorio no abre el puerto; el cortafuegos seguiría bloqueando la conexión.",
+          "2": "La práctica abre los puertos de XMPP con `--add-port`; y el s2s (5269) ya está abierto.",
+          "3": "La cuenta no es el problema: la conexión ni siquiera llega al servidor."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l08"
+      }
+    },
+    {
+      "id": "p3b-l09",
+      "title": "ejabberd: cuentas, admin y la demo en vivo",
+      "concept": "Sabrás crear usuarios con ejabberdctl, declarar el administrador y qué demostración exige la actividad de chat.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "El servicio ejabberd en verde no te aprueba la actividad de chat.",
+          "visual": { "type": "hook", "text": "`ejabberd` en verde… y la actividad sin aprobar", "sub": "Falta lo que de verdad se evalúa" }
+        },
+        {
+          "say": "Primero, las cuentas. Con ejabberdctl registras usuario, dominio y contraseña: el administrador y los dos clientes. Luego compruebas que están.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "note": "ejabberdctl register <usuario> <dominio> <clave>" },
+              { "cmd": "ejabberdctl registered_users almendraslaavellana.com", "root": true },
+              { "out": "adminchat" },
+              { "out": "chatuser1" },
+              { "out": "chatuser2" }
+            ]
+          }
+        },
+        {
+          "say": "Registrar al administrador no basta: en ejabberd punto yml lo declaras en la lista de control admin, con su dominio.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ejabberd/ejabberd.yml",
+            "lines": [
+              "loglevel: 5",
+              "acl:",
+              "  admin:",
+              "     user:",
+              "       - \"adminchat\": \"almendraslaavellana.com\""
+            ],
+            "highlight": [4],
+            "note": "`loglevel: 5` = depuración, el log verboso que pide la práctica"
+          }
+        },
+        {
+          "say": "Para que Windows encuentre el dominio sin DNS, lo añades al fichero hosts de Windows apuntando al servidor.",
+          "visual": {
+            "type": "file",
+            "path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+            "lines": ["192.168.26.10       almendraslaavellana.com"],
+            "highlight": [0]
+          }
+        },
+        {
+          "say": "Y la prueba de verdad: dos clientes, como Gajim o Pidgin. Uno añade al otro, el otro acepta la presencia, y chatean en los dos sentidos.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "chatuser1 conecta", "sub": "`192.168.26.10`, puerto 5222" },
+              { "label": "Añade a chatuser2", "sub": "a su lista de contactos (roster)" },
+              { "label": "chatuser2 acepta", "sub": "la solicitud de presencia" },
+              { "label": "Mensajes en vivo", "sub": "en los dos sentidos" }
+            ]
+          }
+        },
+        {
+          "say": "El enunciado pide dos clientes gestionados chateando. Enséñalo en vivo, no solo el estado del servicio.",
+          "visual": {
+            "type": "trap",
+            "text": "`systemctl status` en verde + consola `:5280` **no** demuestran la actividad",
+            "why": "El enunciado pide dos clientes de mensajería gestionados chateando: la conversación se enseña en vivo"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l09-q",
+        "q": "Has registrado `adminchat` con `ejabberdctl`, pero al entrar en `/admin/` con `adminchat@almendraslaavellana.com` no tienes privilegios de administración. ¿Qué revisas?",
+        "options": [
+          "Que el listener del 5280 use `module: ejabberd_c2s`",
+          "Que `acl: admin` del yml incluya `adminchat` y su dominio",
+          "Que `adminchat` esté en `SOGoSuperUsernames`",
+          "Que `mod_muc` tenga `access_admin` con `allow: admin` en el yml"
+        ],
+        "answer": [1],
+        "why": "Registrar la cuenta solo la crea. Para que sea administrador, la práctica la declara en `ejabberd.yml` bajo `acl: admin: user:` como `\"adminchat\": \"almendraslaavellana.com\"`.",
+        "whyNot": {
+          "0": "El 5280 usa `ejabberd_http` con el manejador `/admin`; `ejabberd_c2s` es para clientes de chat.",
+          "2": "Esa directiva es de `sogo.conf` (UD8), no de ejabberd.",
+          "3": "Eso regula quién administra las salas de grupo; no declara quién es administrador del servidor."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l09"
+      }
+    },
+    {
+      "id": "p3b-l10",
+      "title": "OpenLDAP: el árbol y dos formas de cargar LDIF",
+      "concept": "Sabrás cómo es el DIT de la práctica y cuándo se usa ldapmodify -Y EXTERNAL y cuándo ldapadd -x -D cn=admin.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Dos ldapadd seguidos en la práctica, y solo uno lleva usuario y contraseña.",
+          "visual": { "type": "hook", "text": "Dos `ldapadd` seguidos y solo uno lleva contraseña", "sub": "No es un descuido" }
+        },
+        {
+          "say": "El directorio es un árbol. Arriba el dominio, debajo las unidades People y Group, y en People cada usuario con su identificador.",
+          "visual": {
+            "type": "flow",
+            "title": "DIT de la práctica",
+            "steps": [
+              { "label": "Raíz", "sub": "`dc=almendraslaavellana,dc=com`" },
+              { "label": "ou=People · ou=Group", "sub": "usuarios y grupos" },
+              { "label": "uid=ldapuser1", "sub": "uidNumber 5001, gidNumber 5000" }
+            ]
+          }
+        },
+        {
+          "say": "Primero configuras el servidor: el sufijo del árbol y el administrador, el root DN, con la contraseña cifrada que genera slappasswd.",
+          "visual": {
+            "type": "file",
+            "path": "/tmp/db.ldif",
+            "lines": [
+              "dn: olcDatabase={2}mdb,cn=config",
+              "changetype: modify",
+              "replace: olcSuffix",
+              "olcSuffix: dc=almendraslaavellana,dc=com",
+              "replace: olcRootDN",
+              "olcRootPW: {SSHA}x8Z9K..."
+            ],
+            "highlight": [3, 4, 5],
+            "note": "`olcRootDN: cn=admin,dc=…` · hash: `slappasswd -s Password123!`"
+          }
+        },
+        {
+          "say": "Esa configuración y los esquemas se cargan por el socket local, con EXTERNAL, sin contraseña. Los datos del árbol, autenticándote como el administrador.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "-Y EXTERNAL", "points": ["`-H ldapi:///`: socket local", "`db.ldif` con `ldapmodify`", "Esquemas `cosine`, `nis`, `inetorgperson`"] },
+            "right": { "title": "-x -D cn=admin", "points": ["Bind con el **RootDN** y `-w`", "`base.ldif`: raíz, People, Group", "`users.ldif`: grupo y usuarios"] },
+            "verdict": "`cn=config` por EXTERNAL; los datos del árbol, con `cn=admin`"
+          }
+        },
+        {
+          "say": "Para comprobarlo, ldapsearch busca las cuentas POSIX y te devuelve cada usuario con su DN.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ldapsearch -x -b \"dc=almendraslaavellana,dc=com\" \\" },
+              { "note": "  \"(objectClass=posixAccount)\" uid cn uidNumber" },
+              { "out": "# ldapuser1, People, almendraslaavellana.com" },
+              { "out": "uid: ldapuser1" },
+              { "out": "uidNumber: 5001" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: db punto ldif no se carga con el administrador del árbol. Toca la configuración del servidor, y eso va por EXTERNAL.",
+          "visual": {
+            "type": "trap",
+            "text": "`db.ldif` toca `cn=config`: va con `ldapmodify -Y EXTERNAL -H ldapi:///`",
+            "why": "El bind `-x -D \"cn=admin,…\"` es para los datos del árbol: `base.ldif` y `users.ldif`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l10-q",
+        "q": "Ya tienes cargados `olcSuffix`, `olcRootDN` y la estructura base. Ahora quieres insertar `/tmp/users.ldif` con `ldapuser1` y `ldapuser2`. ¿Qué comando usa la práctica?",
+        "options": [
+          "`ldapmodify -Y EXTERNAL -H ldapi:/// -f /tmp/users.ldif`",
+          "`ldappasswd -x -D \"cn=admin,dc=…\" -w … -f /tmp/users.ldif`",
+          "`ldapadd -x -D \"cn=admin,dc=…\" -w … -f /tmp/users.ldif`",
+          "`slappasswd -s Password123! -f /tmp/users.ldif`"
+        ],
+        "answer": [2],
+        "why": "Los usuarios son datos del árbol: se añaden con `ldapadd -x -D \"cn=admin,dc=almendraslaavellana,dc=com\" -w Password123! -f /tmp/users.ldif`.",
+        "whyNot": {
+          "0": "EXTERNAL por `ldapi:///` se usa para `cn=config` (`db.ldif`) y los esquemas, no para los usuarios.",
+          "1": "`ldappasswd` cambia la contraseña de una entrada; no carga ficheros LDIF.",
+          "3": "`slappasswd` solo genera el hash `{SSHA}` de una contraseña."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l10"
+      }
+    },
+    {
+      "id": "p3b-l11",
+      "title": "SSSD: entrar sin estar en /etc/passwd",
+      "concept": "Sabrás cómo SSSD, PAM y authselect delegan el login en LDAP y cómo se demuestra el cambio de contraseña en vivo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "ldapuser1 no está en el fichero de usuarios del sistema, y aun así inicia sesión.",
+          "visual": { "type": "hook", "text": "`ldapuser1` no está en `/etc/passwd`… y entra", "sub": "Alguien responde por él" }
+        },
+        {
+          "say": "Al iniciar sesión, PAM no busca en los ficheros locales: le pasa la pregunta a SSSD, que consulta al servidor LDAP.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "`su - ldapuser1`", "sub": "no está en `/etc/passwd`" },
+              { "label": "PAM", "sub": "perfil `sssd` de authselect" },
+              { "label": "SSSD", "sub": "`ldap://127.0.0.1:389`" },
+              { "label": "slapd valida", "sub": "y `oddjob-mkhomedir` crea el home" }
+            ]
+          }
+        },
+        {
+          "say": "En sssd punto conf declaras el dominio, y que LDAP da la identidad, la autenticación y el cambio de contraseña. Con permisos seiscientos y dueño root.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/sssd/sssd.conf",
+            "lines": [
+              "[sssd]",
+              "services = nss, pam",
+              "domains = ALMENDRAS",
+              "[domain/ALMENDRAS]",
+              "id_provider = ldap",
+              "auth_provider = ldap",
+              "chpass_provider = ldap"
+            ],
+            "highlight": [4, 5, 6],
+            "note": "Exigido por SSSD: `chmod 600` y `chown root:root`"
+          }
+        },
+        {
+          "say": "Con authselect eliges el perfil sssd con creación de home, y arrancas sssd y oddjobd, que crea la carpeta personal al primer inicio.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "authselect select sssd with-mkhomedir --force", "root": true },
+              { "cmd": "systemctl enable --now sssd oddjobd", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La prueba: getent passwd devuelve a ldapuser1 aunque no exista en local. Luego entras con su menos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "getent passwd ldapuser1",
+            "parts": [
+              { "token": "getent", "label": "consulta NSS: ficheros locales y SSSD" },
+              { "token": "passwd", "label": "la base de cuentas de usuario" },
+              { "token": "ldapuser1", "label": "solo existe en LDAP: uid 5001, gid 5000" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el cambio de contraseña en vivo se hace siendo ldapuser1 con passwd, o con ldappasswd. Passwd como root local no toca el directorio.",
+          "visual": {
+            "type": "trap",
+            "text": "Cambio en vivo: `passwd` **como `ldapuser1`** o `ldappasswd`, no `passwd` como root",
+            "why": "Con `chpass_provider = ldap`, SSSD actualiza `userPassword` en el directorio, no un fichero local"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l11-q",
+        "q": "`ldapsearch -x` muestra a `ldapuser1` sin problema, pero `getent passwd ldapuser1` no devuelve nada en el mismo servidor. ¿Qué es lo más probable?",
+        "options": [
+          "Falta activar el perfil `sssd` con authselect y arrancar `sssd`",
+          "Falta importar `nis.ldif` con `ldapadd -Y EXTERNAL`",
+          "Falta abrir el servicio `ldaps` en firewalld",
+          "Falta crear `ldapuser1` en local con `useradd` y darle contraseña"
+        ],
+        "answer": [0],
+        "why": "El directorio responde, así que el fallo está en el cliente: sin el perfil `sssd` de authselect y el demonio `sssd` activo, NSS solo mira los ficheros locales.",
+        "whyNot": {
+          "1": "Si faltara el esquema, `ldapsearch` no devolvería una cuenta `posixAccount`.",
+          "2": "SSSD consulta `ldap://127.0.0.1:389` en local; LDAPS (636) no interviene.",
+          "3": "Precisamente se trata de no crear cuentas locales: la identidad viene de LDAP."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l11"
+      }
+    },
+    {
+      "id": "p3b-l12",
+      "title": "Router con NAT: ip_forward y masquerade",
+      "concept": "Sabrás convertir Rocky en router: reenvío IPv4 persistente, zonas external e internal y masquerade en firewalld.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor tiene dos tarjetas de red y aun así tira los paquetes que no son para él.",
+          "visual": { "type": "hook", "text": "Dos tarjetas de red… y tira los paquetes ajenos", "sub": "Hasta que se lo pides al kernel" }
+        },
+        {
+          "say": "Por defecto Linux se porta como un equipo final. Para que reenvíe entre interfaces activas ip forward en el kernel, y lo guardas para que sobreviva al reinicio.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/sysctl.d/99-ipforward.conf",
+            "lines": ["net.ipv4.ip_forward = 1"],
+            "highlight": [0],
+            "note": "En caliente: `sysctl -w net.ipv4.ip_forward=1` · aplica: `sysctl -p`"
+          }
+        },
+        {
+          "say": "Además la red del laboratorio es privada. Al salir, el servidor pone su IP externa como origen y lo apunta en conntrack para deshacerlo a la vuelta.",
+          "visual": {
+            "type": "flow",
+            "title": "Masquerading (SNAT)",
+            "steps": [
+              { "label": "Windows → 8.8.8.8", "sub": "origen 192.168.26.1, entra por enp0s8" },
+              { "label": "Sale por enp0s3", "sub": "origen reescrito a 10.0.2.15" },
+              { "label": "conntrack lo apunta", "sub": "tabla de seguimiento de conexiones" },
+              { "label": "Vuelve la respuesta", "sub": "destino reescrito a 192.168.26.1" }
+            ]
+          }
+        },
+        {
+          "say": "En firewalld, la tarjeta de fuera va a la zona externa con enmascaramiento, y la de dentro a la interna con reenvío.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --zone=external --add-interface=enp0s3", "root": true },
+              { "cmd": "firewall-cmd --zone=internal --add-interface=enp0s8", "root": true },
+              { "cmd": "firewall-cmd --zone=external --add-masquerade", "root": true },
+              { "cmd": "firewall-cmd --zone=internal --add-forward", "root": true },
+              { "note": "Todas con --permanent; después firewall-cmd --reload" }
+            ]
+          }
+        },
+        {
+          "say": "En Windows pones el servidor como puerta de enlace. Un tracert debe mostrar primero al servidor y luego la pasarela de VirtualBox.",
+          "visual": {
+            "type": "terminal",
+            "title": "CMD en el Host Windows",
+            "lines": [
+              { "cmd": "tracert -d 8.8.8.8" },
+              { "note": "Salto 1: 192.168.26.10 (Rocky)" },
+              { "note": "Salto 2: 10.0.2.1 (pasarela de VirtualBox)" }
+            ]
+          }
+        },
+        {
+          "say": "El enmascaramiento va en la zona externa, la que sale hacia Internet.",
+          "visual": {
+            "type": "trap",
+            "text": "`--add-masquerade` va en la zona **external** (enp0s3), no en la internal",
+            "why": "La internal (enp0s8) lleva `--add-forward`; el NAT se aplica al salir hacia Internet"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l12-q",
+        "q": "Ayer el Host navegaba a través de Rocky. Hoy, tras reiniciar el servidor, `tracert -d 8.8.8.8` no pasa de `192.168.26.10`. Habías activado el reenvío con `sysctl -w net.ipv4.ip_forward=1`. ¿Qué faltó?",
+        "options": [
+          "Añadir `--add-masquerade` también a la zona internal",
+          "Cambiar el gateway del Host Windows a `10.0.2.1`, la pasarela de VirtualBox",
+          "Abrir el servicio `ssh` en la zona external",
+          "Guardar `net.ipv4.ip_forward = 1` en `/etc/sysctl.d/99-ipforward.conf`"
+        ],
+        "answer": [3],
+        "why": "`sysctl -w` solo cambia el valor en tiempo de ejecución. La práctica lo hace persistente en `/etc/sysctl.d/99-ipforward.conf`; sin él, tras reiniciar el kernel vuelve a descartar el tráfico ajeno.",
+        "whyNot": {
+          "0": "El masquerade va en la zona external; además, las reglas `--permanent` sí sobreviven al reinicio.",
+          "1": "El Host debe usar como gateway a Rocky (`192.168.26.10`); `10.0.2.1` es la pasarela de VirtualBox, en otra red.",
+          "2": "SSH no tiene nada que ver con reenviar paquetes entre interfaces."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p3b-l12"
+      }
+    },
+    {
+      "id": "p3b-l13",
+      "title": "Cortafuegos stateful: conntrack y rich rules",
+      "concept": "Sabrás cómo decide un cortafuegos con estado, cómo se escribe una rich rule con log y dónde se leen los bloqueos.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tu cortafuegos deja pasar paquetes sin mirar ni una sola de tus reglas.",
+          "visual": { "type": "hook", "text": "Tu cortafuegos deja pasar paquetes sin mirar tus reglas", "sub": "Y es justo lo que quieres" }
+        },
+        {
+          "say": "Un cortafuegos con estado consulta antes la tabla conntrack. Lo establecido o relacionado pasa directo; lo nuevo se evalúa con las reglas; lo inválido se tira.",
+          "visual": {
+            "type": "table",
+            "headers": ["Estado", "Qué es", "Acción"],
+            "rows": [
+              ["NEW", "primer SYN / datagrama", "evaluar reglas"],
+              ["ESTABLISHED", "conexión ya validada", "permitir"],
+              ["RELATED", "FTP activo, ICMP error", "permitir"],
+              ["INVALID", "no encaja en ninguna", "DROP"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Las reglas enriquecidas afinan más. Esta acepta SSH, pero como mucho tres conexiones por minuto, y deja huella en el log con un prefijo.",
+          "visual": {
+            "type": "file",
+            "path": "--zone=external --add-rich-rule",
+            "lines": [
+              "rule service name=\"ssh\"",
+              "log prefix=\"FIREWALL_SSH_LIMIT: \" level=\"notice\"",
+              "limit value=\"3/m\" accept"
+            ],
+            "highlight": [1, 2],
+            "note": "Máximo 3 conexiones SSH por minuto por IP origen, registradas"
+          }
+        },
+        {
+          "say": "Para la auditoría que pide la práctica, haces que firewalld registre todo lo que deniega.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --set-log-denied=all", "root": true },
+              { "cmd": "firewall-cmd --get-log-denied", "root": true },
+              { "out": "all" }
+            ]
+          }
+        },
+        {
+          "say": "Debajo de firewalld, el motor real es nftables. Y los bloqueos se ven en vivo en el log del kernel, filtrando por el prefijo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "nft list ruleset", "root": true },
+              { "cmd": "journalctl -k -f | grep FIREWALL", "root": true },
+              { "note": "FIREWALL_SSH_LIMIT, FIREWALL_BLOCKED_HOST…" }
+            ]
+          }
+        },
+        {
+          "say": "No busques esos registros en un fichero propio de firewalld: están en el log del kernel.",
+          "visual": {
+            "type": "trap",
+            "text": "Los prefijos `FIREWALL_…` se leen con `journalctl -k`: son logs del **kernel**",
+            "why": "nftables filtra en el kernel; `nft list ruleset` enseña las reglas, no los paquetes bloqueados"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l13-q",
+        "q": "Lanzas un escaneo desde `192.168.26.200`, que tiene una rich rule con `log prefix=\"FIREWALL_BLOCKED_HOST: \"` y `drop`. ¿Qué ejecutas en Rocky para ver los bloqueos en vivo?",
+        "options": [
+          "`nft list ruleset`",
+          "`journalctl -k -f | grep FIREWALL`",
+          "`firewall-cmd --get-log-denied`",
+          "`tail -f /var/log/maillog`"
+        ],
+        "answer": [1],
+        "why": "Los paquetes descartados con `log prefix` quedan en el log del kernel. `journalctl -k -f` lo sigue en vivo y `grep FIREWALL` filtra los prefijos personalizados.",
+        "whyNot": {
+          "0": "Muestra el conjunto de reglas traducidas a nftables, no los paquetes que se bloquean.",
+          "2": "Solo dice el nivel de registro configurado (por ejemplo `all`), no los eventos.",
+          "3": "`maillog` es el registro de Postfix y Dovecot, no del cortafuegos."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l13"
+      }
+    },
+    {
+      "id": "p3b-l14",
+      "title": "WireGuard: claves, AllowedIPs y UDP 51820",
+      "concept": "Sabrás montar el túnel wg0: pares de claves, wg0.conf con AllowedIPs, puerto UDP y cómo se comprueba con wg show.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Esta VPN no tiene usuarios ni contraseñas: solo dos pares de claves.",
+          "visual": { "type": "hook", "text": "Una VPN sin usuarios ni contraseñas", "sub": "Solo dos pares de claves" }
+        },
+        {
+          "say": "Con wg genkey generas una clave privada, y con wg pubkey sacas su pública. La práctica crea un par para el servidor y otro para Windows.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "`wg genkey`", "sub": "privada → `server_private.key`" },
+              { "label": "`wg pubkey`", "sub": "pública → `server_public.key`" },
+              { "label": "Igual para el cliente", "sub": "`client_private.key` / `client_public.key`" },
+              { "label": "`chmod 600`", "sub": "sobre todas las claves" }
+            ]
+          }
+        },
+        {
+          "say": "En wg cero punto conf, el servidor pone su privada, escucha en el cincuenta y un mil ochocientos veinte, y declara al cliente por su clave pública.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/wireguard/wg0.conf",
+            "lines": [
+              "[Interface]",
+              "Address = 10.8.0.1/24",
+              "ListenPort = 51820",
+              "PrivateKey = <CONTENIDO_DE_SERVER_PRIVATE_KEY>",
+              "[Peer]",
+              "PublicKey = <CONTENIDO_DE_CLIENT_PUBLIC_KEY>",
+              "AllowedIPs = 10.8.0.2/32"
+            ],
+            "highlight": [2, 6],
+            "note": "Cliente Windows: `Endpoint = 192.168.26.10:51820`"
+          }
+        },
+        {
+          "say": "Esas IPs permitidas son el criptoenrutamiento: la clave pública queda atada a una IP del túnel. Si no cuadra, el paquete se descarta en silencio.",
+          "visual": {
+            "type": "fact",
+            "big": "AllowedIPs",
+            "label": "Cada clave pública queda ligada a sus IPs del túnel",
+            "sub": "Windows: `10.8.0.2/32` · si el origen no coincide, se descarta sin respuesta"
+          }
+        },
+        {
+          "say": "Abres el puerto en UDP, levantas la interfaz con wg quick, y wg show debe mostrar un último handshake reciente.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "firewall-cmd --permanent --add-port=51820/udp", "root": true },
+              { "cmd": "systemctl enable --now wg-quick@wg0", "root": true },
+              { "cmd": "wg show", "root": true },
+              { "out": "  allowed ips: 10.8.0.2/32" },
+              { "out": "  latest handshake: 12 seconds ago" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: WireGuard va por UDP. Abrir ese puerto en TCP deja el túnel sin handshake.",
+          "visual": {
+            "type": "trap",
+            "text": "WireGuard usa **UDP 51820**: abrir `51820/tcp` no sirve",
+            "why": "Sin el puerto UDP no llega la negociación y `wg show` no muestra `latest handshake`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3b-l14-q",
+        "q": "El cliente WireGuard de Windows dice «Activo», pero en Rocky `wg show` lista el peer sin línea `latest handshake`. `firewall-cmd --list-ports` muestra `51820/tcp`. ¿Qué corriges?",
+        "options": [
+          "Cambiar `AllowedIPs` del servidor a `10.8.0.0/24`",
+          "Reiniciar con `systemctl restart wg-quick@wg0`",
+          "Abrir `51820/udp` en firewalld y recargar",
+          "Poner `PersistentKeepalive = 25` en el servidor"
+        ],
+        "answer": [2],
+        "why": "El túnel de WireGuard viaja por UDP 51820. Con solo el TCP abierto, la negociación criptográfica nunca llega y no aparece `latest handshake`.",
+        "whyNot": {
+          "0": "`AllowedIPs = 10.8.0.2/32` es lo correcto en el servidor; el problema está antes, en el cortafuegos.",
+          "1": "Reiniciar la interfaz no abre el puerto UDP que falta.",
+          "3": "En la práctica, `PersistentKeepalive` va en el cliente y mantiene el túnel vivo; no salta un puerto cerrado."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3b-l14"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "p3b-t01",
+      "q": "En el servidor Git de la práctica, ¿qué contiene un repositorio creado con `git init --bare`?",
+      "options": [
+        "Solo la estructura interna de `.git`, sin árbol de trabajo",
+        "Los ficheros editables y además la carpeta `.git`",
+        "Una copia de trabajo sin historial de commits",
+        "Solo las ramas y etiquetas, sin objetos ni commits guardados"
+      ],
+      "answer": [0],
+      "why": "Un repositorio bare guarda objetos, árboles, commits, referencias y configuración, pero no tiene working tree. Su único fin es ser el punto central de `push` y `pull`.",
+      "whyNot": {
+        "1": "Eso es un repositorio normal, con árbol de trabajo.",
+        "2": "Es al revés: tiene todo el historial y le falta la copia de trabajo.",
+        "3": "Contiene los objetos y los commits; sin ellos no habría nada que clonar."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l01"
+    },
+    {
+      "id": "p3b-t02",
+      "q": "Desde Git Bash en el Host Windows vas a clonar el repositorio central. ¿Qué orden usa la práctica?",
+      "options": [
+        "`git clone http://192.168.26.10/srv/git/proyecto.git`",
+        "`git clone root@192.168.26.10:/srv/git/proyecto`",
+        "`git clone git@192.168.26.10:/srv/git/proyecto.git`",
+        "`git clone git@192.168.26.1:/srv/git/proyecto.git`"
+      ],
+      "answer": [2],
+      "why": "El clon va por SSH (TCP 22) autenticándose como el usuario de sistema `git` contra el servidor `192.168.26.10` y la ruta del repositorio bare.",
+      "whyNot": {
+        "0": "La práctica no sirve Git por HTTP: usa SSH.",
+        "1": "No se entra como root; existe un usuario `git` dedicado por mínimo privilegio, y falta la extensión `.git`.",
+        "3": "`192.168.26.1` es el propio Host Windows, no el servidor Rocky."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l01"
+    },
+    {
+      "id": "p3b-t03",
+      "q": "Tras añadir la clave pública del Host a `/srv/git/.ssh/authorized_keys`, ¿qué permisos deja la práctica?",
+      "options": [
+        "`.ssh` 755 y `authorized_keys` 644",
+        "`.ssh` 700 y `authorized_keys` 600",
+        "`.ssh` 770 y `authorized_keys` 660",
+        "`.ssh` 750 y `authorized_keys` 640"
+      ],
+      "answer": [1],
+      "why": "SSH exige permisos estrictos: la práctica hace `chmod 700 /srv/git/.ssh`, `chmod 600` sobre `authorized_keys` y `chown -R git:git /srv/git/.ssh`.",
+      "whyNot": {
+        "0": "Deja leer la carpeta y el fichero a cualquiera; no son los permisos estrictos de la práctica.",
+        "2": "Dar escritura al grupo es justo lo que SSH no tolera.",
+        "3": "Siguen abriendo lectura al grupo; la práctica fija 700 y 600."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l01"
+    },
+    {
+      "id": "p3b-t04",
+      "q": "Un usuario sube a Git repositorios con binarios enormes hasta llenar el espacio. Según la práctica, ¿qué impide que el sistema operativo se degrade?",
+      "options": [
+        "Que el usuario `git` se creó con `useradd -r`",
+        "El contexto SELinux aplicado a `/srv/git`",
+        "Los permisos 700 de `/srv/git/.ssh`",
+        "Que `/srv/git` está montado en su propia partición"
+      ],
+      "answer": [3],
+      "why": "Es el particionado preventivo: `/srv/git` va en una partición o volumen propio (ej. `/dev/sdb6`), así que llenarlo no agota la raíz `/`.",
+      "whyNot": {
+        "0": "Ser usuario de sistema no limita cuánto puede ocupar en disco.",
+        "1": "SELinux controla accesos, no reserva ni limita espacio.",
+        "2": "Esos permisos protegen las claves SSH, no el espacio libre."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l01"
+    },
+    {
+      "id": "p3b-t05",
+      "q": "En la instalación desatendida con `sudo -u apache php occ maintenance:install`, ¿qué opción envía los ficheros de los usuarios a la partición aislada?",
+      "options": [
+        "`--database-name \"db_nextcloud\"`",
+        "`--admin-user \"admincloud\"`",
+        "`--data-dir \"/srv/nextcloud_data\"`",
+        "`--database \"mysql\"`"
+      ],
+      "answer": [2],
+      "why": "`--data-dir` fija el directorio de datos; la práctica lo apunta a `/srv/nextcloud_data`, montado en su propia partición y fuera de la raíz web.",
+      "whyNot": {
+        "0": "Es el nombre de la base de datos en MariaDB, donde van los metadatos, no los ficheros.",
+        "1": "Crea la cuenta de administrador de Nextcloud.",
+        "3": "Elige el motor de base de datos."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l02"
+    },
+    {
+      "id": "p3b-t06",
+      "q": "Quieres que Nextcloud acepte conexiones que llegan como `almendraslaavellana.com` además de por IP. ¿Qué ajustas en `config.php`?",
+      "options": [
+        "Añadir el dominio a la matriz `'trusted_domains'`",
+        "Cambiar `'dbhost'` a `almendraslaavellana.com`",
+        "Cambiar `'datadirectory'` al dominio",
+        "Poner `'log_type' => 'file'`"
+      ],
+      "answer": [0],
+      "why": "`'trusted_domains'` lista los nombres e IPs autorizados; la práctica incluye `localhost`, `192.168.26.10` y `almendraslaavellana.com`.",
+      "whyNot": {
+        "1": "`dbhost` es dónde está MariaDB (`localhost`), no por qué nombre entran los usuarios.",
+        "2": "`datadirectory` es una ruta de disco (`/srv/nextcloud_data`).",
+        "3": "Solo dice que el log se escribe en fichero."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l02"
+    },
+    {
+      "id": "p3b-t07",
+      "q": "¿Qué valor de `'loglevel'` pone la práctica en el `config.php` de Nextcloud para registrar todos los eventos de depuración?",
+      "options": [
+        "`5`",
+        "`2`",
+        "`0`",
+        "`1`"
+      ],
+      "answer": [2],
+      "why": "En Nextcloud, `'loglevel' => 0` es el nivel más detallado (DEBUG), el que exige la práctica.",
+      "whyNot": {
+        "0": "El 5 es el `loglevel` de depuración de ejabberd, no de Nextcloud.",
+        "1": "El 2 es el `debug_peer_level` de Postfix.",
+        "3": "El 1 es el `debug_level` de Roundcube."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l02"
+    },
+    {
+      "id": "p3b-t08",
+      "q": "Con SELinux en Enforcing, Nextcloud no logra conectar con MariaDB. ¿Qué booleano activa la práctica para eso?",
+      "options": [
+        "`httpd_can_sendmail`",
+        "`httpd_can_network_connect_db`",
+        "`authlogin_nsswitch_use_ldap`",
+        "`nis_enabled`"
+      ],
+      "answer": [1],
+      "why": "`setsebool -P httpd_can_network_connect_db 1` permite a Apache (y a PHP dentro de él) conectar con la base de datos.",
+      "whyNot": {
+        "0": "Permite a Apache enviar correo; es de la UD7.",
+        "2": "Es el booleano de SSSD/PAM para consultar LDAP (UD10).",
+        "3": "La práctica lo usa en SOGo y ejabberd, no para la conexión de Nextcloud a MariaDB."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l02"
+    },
+    {
+      "id": "p3b-t09",
+      "q": "¿Qué puerto reserva la práctica para la retransmisión de correo entre servidores, de MTA a MTA?",
+      "options": [
+        "TCP 587",
+        "TCP 465",
+        "TCP 143",
+        "TCP 25"
+      ],
+      "answer": [3],
+      "why": "El TCP 25 es el SMTP estándar entre servidores de correo; los ISP suelen bloquearlo en conexiones domésticas.",
+      "whyNot": {
+        "0": "El 587 es Submission, para que los clientes entreguen su correo.",
+        "1": "El 465 es el SMTPS histórico con TLS implícito.",
+        "2": "El 143 es IMAP, para leer buzones."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l03"
+    },
+    {
+      "id": "p3b-t10",
+      "q": "Un cliente móvil antiguo envía correo con la conexión cifrada por SSL/TLS desde el primer byte, sin negociar STARTTLS. ¿Qué puerto usa?",
+      "options": [
+        "TCP 587",
+        "TCP 465",
+        "TCP 25",
+        "TCP 993"
+      ],
+      "answer": [1],
+      "why": "El 465 es SMTPS: cifrado implícito desde el inicio. Se declaró obsoleto en favor de STARTTLS en el 587, pero sigue muy usado en móviles.",
+      "whyNot": {
+        "0": "El 587 empieza en claro y cifra después con STARTTLS.",
+        "2": "El 25 es el relay entre servidores.",
+        "3": "El 993 es IMAPS: lectura cifrada, no envío."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l03"
+    },
+    {
+      "id": "p3b-t11",
+      "q": "Marca los servicios de firewalld que abre la práctica para el servidor de correo de la UD7 (respuesta múltiple).",
+      "options": [
+        "`smtp`",
+        "`smtp-submission`",
+        "`imaps`",
+        "`pop3`"
+      ],
+      "answer": [0, 1, 2],
+      "why": "La práctica abre `smtp`, `smtp-submission`, `imap`, `imaps` y `http` (para Roundcube), y recarga.",
+      "whyNot": {
+        "3": "Dovecot se configura con `protocols = imap`; POP3 no se usa ni se abre."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l03"
+    },
+    {
+      "id": "p3b-t12",
+      "q": "En `smtpd_recipient_restrictions`, ¿qué entrada conecta Postfix con Postgrey?",
+      "options": [
+        "`reject_rbl_client zen.spamhaus.org`",
+        "`check_policy_service inet:127.0.0.1:10023`",
+        "`permit_sasl_authenticated`",
+        "`reject_unauth_destination`"
+      ],
+      "answer": [1],
+      "why": "Postgrey es un servicio de políticas que escucha en el TCP 10023 de localhost; Postfix lo consulta con `check_policy_service`.",
+      "whyNot": {
+        "0": "Consulta la lista negra de Spamhaus por DNS, no a Postgrey.",
+        "2": "Acepta a quien se ha autenticado por SASL.",
+        "3": "Impide usar el servidor como relay abierto hacia dominios ajenos."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l04"
+    },
+    {
+      "id": "p3b-t13",
+      "q": "Un servidor desconocido intenta entregarte un correo por primera vez y Postgrey interviene. ¿Qué código SMTP recibe?",
+      "options": [
+        "550, usuario de destino inexistente",
+        "553, dirección no válida",
+        "451, fallo temporal: reintenta",
+        "354, empieza a enviar los datos"
+      ],
+      "answer": [2],
+      "why": "El greylisting responde con un 4xx temporal, el 451, para forzar el reintento diferido. El emisor legítimo vuelve a intentarlo y entonces pasa.",
+      "whyNot": {
+        "0": "Es un fallo permanente (5xx) por buzón inexistente; Postgrey no rechaza para siempre.",
+        "1": "También es 5xx permanente, ligado a direcciones o autenticación rechazadas.",
+        "3": "Es la respuesta normal tras `DATA`, no un filtro."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l04"
+    },
+    {
+      "id": "p3b-t14",
+      "q": "Del bloque `smtpd_recipient_restrictions` de la práctica, ¿qué entradas aceptan directamente al emisor sin pasar por los filtros antispam? (respuesta múltiple)",
+      "options": [
+        "`reject_unauth_destination`",
+        "`permit_mynetworks`",
+        "`check_policy_service inet:127.0.0.1:10023`",
+        "`permit_sasl_authenticated`"
+      ],
+      "answer": [1, 3],
+      "why": "Las dos `permit_` van primero: aceptan a las redes de `mynetworks` (`127.0.0.0/8, 192.168.26.0/24`) y a los usuarios autenticados por SASL antes de llegar a Postgrey y a las RBL.",
+      "whyNot": {
+        "0": "Es un rechazo: corta el relay a dominios que no son tuyos.",
+        "2": "Es el filtro de greylisting, no una aceptación."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l04"
+    },
+    {
+      "id": "p3b-t15",
+      "q": "¿Qué dos pasos ponen en marcha el antivirus del servidor de correo en la práctica?",
+      "options": [
+        "`freshclam` y `systemctl enable --now postgrey`",
+        "`spamassassin` y `systemctl enable --now clamd`",
+        "`clamscan` y `systemctl enable --now clamav`",
+        "`freshclam` y `systemctl enable --now clamd@scan`"
+      ],
+      "answer": [3],
+      "why": "`freshclam` actualiza la base de firmas de virus y `systemctl enable --now clamd@scan` arranca el demonio de escaneo de ClamAV.",
+      "whyNot": {
+        "0": "Postgrey es el greylisting, no el antivirus.",
+        "1": "SpamAssassin es el filtro heurístico antispam, y la unidad de la práctica es `clamd@scan`.",
+        "2": "La práctica no usa esos nombres: el servicio es `clamd@scan`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l04"
+    },
+    {
+      "id": "p3b-t16",
+      "q": "Postfix entrega en `Maildir/`, pero Roundcube muestra la bandeja vacía. ¿Qué directiva de Dovecot debe apuntar al mismo buzón, y en qué fichero?",
+      "options": [
+        "`home_mailbox = Maildir/` en `10-mail.conf`",
+        "`protocols = imap` en `10-auth.conf`",
+        "`mail_location = maildir:~/Maildir` en `10-mail.conf`",
+        "`auth_mechanisms = plain login` en `10-mail.conf`"
+      ],
+      "answer": [2],
+      "why": "Dovecot localiza los buzones con `mail_location = maildir:~/Maildir` en `/etc/dovecot/conf.d/10-mail.conf`, en sintonía con `home_mailbox = Maildir/` de Postfix.",
+      "whyNot": {
+        "0": "`home_mailbox` es la directiva de Postfix en `main.cf`, no de Dovecot.",
+        "1": "`protocols = imap` va en `dovecot.conf` y solo activa IMAP.",
+        "3": "`auth_mechanisms` va en `10-auth.conf` y trata de la autenticación."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l05"
+    },
+    {
+      "id": "p3b-t17",
+      "q": "¿En qué fichero auditas las transacciones SMTP y las autenticaciones IMAP del servidor de correo de la práctica?",
+      "options": [
+        "`/var/log/maillog`",
+        "`/var/log/sogo/sogo.log`",
+        "`/var/log/roundcubemail/`",
+        "`/var/log/ejabberd/ejabberd.log`"
+      ],
+      "answer": [0],
+      "why": "`/var/log/maillog` (fijado con `maillog_file` en `main.cf`) recoge las transacciones SMTP, las autenticaciones IMAP y las firmas de filtrado.",
+      "whyNot": {
+        "1": "Es el log de SOGo: CalDAV, CardDAV y ActiveSync.",
+        "2": "Es el directorio de logs del webmail Roundcube, no de Postfix y Dovecot.",
+        "3": "Es el log del servidor de chat XMPP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l05"
+    },
+    {
+      "id": "p3b-t18",
+      "q": "¿Qué motivo da la práctica para elegir SOGo como groupware y descartar Zimbra?",
+      "options": [
+        "SOGo trae su propio MTA y no necesita Postfix",
+        "Zimbra no soporta CalDAV ni CardDAV",
+        "SOGo está escrito en Java sobre Jetty",
+        "SOGo gasta menos de 500 MB; Zimbra pide 8–16 GB"
+      ],
+      "answer": [3],
+      "why": "SOGo, en C sobre GNUstep, consume menos de 500 MB de RAM. Zimbra necesita entre 8 y 16 GB y colapsaría la máquina virtual del laboratorio.",
+      "whyNot": {
+        "0": "SOGo no trae MTA: se integra sobre el Postfix y el Dovecot de la UD7.",
+        "1": "La tabla de la práctica le reconoce a Zimbra CalDAV, CardDAV y ActiveSync.",
+        "2": "Java/Jetty es Zimbra; SOGo es C/GNUstep."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l06"
+    },
+    {
+      "id": "p3b-t19",
+      "q": "En `/etc/sogo/sogo.conf`, ¿qué directiva hace que SOGo envíe el correo a través del Postfix local?",
+      "options": [
+        "`SOGoSMTPServer = \"127.0.0.1:25\";`",
+        "`SOGoMailServer = \"127.0.0.1\";`",
+        "`SOGoProfileURL = \"mysql://…/sogo_user_profile\";`",
+        "`SOGoLogFile = \"/var/log/sogo/sogo.log\";`"
+      ],
+      "answer": [0],
+      "why": "`SOGoSMTPServer` apunta al Postfix local (`127.0.0.1:25`), junto con `SOGoMailingMechanism = \"smtp\"`.",
+      "whyNot": {
+        "1": "Apunta al servidor IMAP (Dovecot) para leer el correo, no para enviarlo.",
+        "2": "Es la tabla de perfiles de usuario en MariaDB.",
+        "3": "Solo fija dónde escribe SOGo su registro."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l06"
+    },
+    {
+      "id": "p3b-t20",
+      "q": "Además de `http` y `https`, ¿qué abre la práctica en firewalld para SOGo?",
+      "options": [
+        "`--add-port=5280/tcp`",
+        "`--add-port=20000/tcp`",
+        "`--add-port=10023/tcp`",
+        "`--add-port=3306/tcp`"
+      ],
+      "answer": [1],
+      "why": "El demonio `sogod` escucha internamente en el TCP 20000; la práctica lo abre junto a los servicios web.",
+      "whyNot": {
+        "0": "El 5280 es la consola web de ejabberd.",
+        "2": "El 10023 es Postgrey, y solo escucha en localhost.",
+        "3": "El 3306 es MariaDB; SOGo conecta con ella en local."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l07"
+    },
+    {
+      "id": "p3b-t21",
+      "q": "En la práctica, `mailuser1` entra en `http://192.168.26.10/SOGo/`. ¿De dónde lee SOGo la cuenta y su contraseña?",
+      "options": [
+        "De `/etc/passwd` a través de PAM",
+        "De `ou=People` en el OpenLDAP",
+        "De la base Mnesia de ejabberd",
+        "De la vista SQL `sogo_view` en `sogo_db`"
+      ],
+      "answer": [3],
+      "why": "`SOGoUserSources` es de tipo `sql` con `canAuthenticate = YES` y `viewURL` apuntando a `sogo_view`, una vista sobre `sogo_users_table` con `mailuser1` y `mailuser2`.",
+      "whyNot": {
+        "0": "SOGo no autentica contra las cuentas locales en esta práctica.",
+        "1": "LDAP es la UD10; la fuente de usuarios de SOGo es SQL.",
+        "2": "Mnesia guarda las cuentas del chat, no las de SOGo."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l07"
+    },
+    {
+      "id": "p3b-t22",
+      "q": "¿Qué puerto usa ejabberd para la interconexión entre servidores federados (s2s)?",
+      "options": [
+        "TCP 5222",
+        "TCP 5280",
+        "TCP 5269",
+        "TCP 5281"
+      ],
+      "answer": [2],
+      "why": "El 5269 es el puerto s2s, con el módulo `ejabberd_s2s_in`, para federar servidores XMPP.",
+      "whyNot": {
+        "0": "El 5222 es c2s, por donde entran los clientes de chat.",
+        "1": "El 5280 es la consola web de administración.",
+        "3": "El 5281 también es de la consola web."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l08"
+    },
+    {
+      "id": "p3b-t23",
+      "q": "`chatuser1` cambia su estado de «Disponible» a «Ausente». ¿En qué tipo de stanza XMPP viaja ese cambio?",
+      "options": [
+        "`<message>`",
+        "`<presence>`",
+        "`<iq>`",
+        "`<stream>`"
+      ],
+      "answer": [1],
+      "why": "La stanza `<presence>` transmite el estado de disponibilidad (online, away, dnd, offline), y el servidor la reparte a los contactos autorizados.",
+      "whyNot": {
+        "0": "`<message>` lleva el contenido del chat.",
+        "2": "`<iq>` son peticiones y respuestas de información (Info/Query).",
+        "3": "Un stream XML es el flujo que contiene las stanzas, no un tipo de stanza."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l08"
+    },
+    {
+      "id": "p3b-t24",
+      "q": "En la defensa enseñas `systemctl status ejabberd` en verde y la consola `http://almendraslaavellana.com:5280/admin/`. El profesor no da la actividad por buena. ¿Por qué?",
+      "options": [
+        "Porque falta enseñar dos clientes gestionados chateando en vivo",
+        "Porque la consola solo es válida en el 5281 con TLS",
+        "Porque falta abrir el 5269 para la federación",
+        "Porque `loglevel` debería valer 0 en `ejabberd.yml`, como en Nextcloud"
+      ],
+      "answer": [0],
+      "why": "El enunciado pide la configuración de dos clientes de mensajería gestionados para chatear: hay que demostrar la conversación y la presencia entre `chatuser1` y `chatuser2`.",
+      "whyNot": {
+        "1": "La práctica usa la consola en el 5280; el problema no es el puerto.",
+        "2": "La federación no forma parte de la demostración entre dos clientes del mismo dominio.",
+        "3": "En ejabberd el nivel de depuración que pone la práctica es `loglevel: 5`."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l09"
+    },
+    {
+      "id": "p3b-t25",
+      "q": "Gajim en el Host Windows no resuelve `almendraslaavellana.com` y no hay DNS para ese dominio. ¿Qué hace la práctica?",
+      "options": [
+        "Añadir el dominio a la lista `hosts:` de `ejabberd.yml` y reiniciar",
+        "Cambiar el listener 5222 a `ip: \"192.168.26.1\"`",
+        "Activar `mod_disco` en `ejabberd.yml`",
+        "Añadir `192.168.26.10 almendraslaavellana.com` al `hosts` de Windows"
+      ],
+      "answer": [3],
+      "why": "La práctica edita `C:\\Windows\\System32\\drivers\\etc\\hosts` para que el dominio apunte a la IP de Rocky (`192.168.26.10`).",
+      "whyNot": {
+        "0": "`hosts:` del yml define los dominios virtuales que sirve ejabberd; no hace que Windows resuelva el nombre.",
+        "1": "Esa IP es la del propio Host; el listener escucha en `0.0.0.0` y no resuelve nombres.",
+        "2": "Es un módulo de descubrimiento de servicios XMPP, no resolución de nombres."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l09"
+    },
+    {
+      "id": "p3b-t26",
+      "q": "Intentas cargar `/tmp/db.ldif` (que modifica `olcDatabase={2}mdb,cn=config`) con `ldapadd -x -D \"cn=admin,dc=almendraslaavellana,dc=com\" -w Password123!` y falla. ¿Qué haces?",
+      "options": [
+        "Generar otra vez el hash con `slappasswd` y repetir",
+        "Cargar antes `base.ldif` para que exista la raíz",
+        "Usar `ldapmodify -Y EXTERNAL -H ldapi:/// -f /tmp/db.ldif`",
+        "Cambiar `-x` por `-Y EXTERNAL` y mantener `-D cn=admin`"
+      ],
+      "answer": [2],
+      "why": "`db.ldif` toca la configuración (`cn=config`) con `changetype: modify`; la práctica lo aplica con `ldapmodify` por SASL EXTERNAL sobre el socket `ldapi:///`. Además, es ese fichero el que crea el propio `cn=admin`.",
+      "whyNot": {
+        "0": "El hash no es el problema: `db.ldif` es justo el que configura `olcRootDN` y `olcRootPW`.",
+        "1": "`base.ldif` necesita que el sufijo y el RootDN ya existan, que es lo que hace `db.ldif`.",
+        "3": "La práctica usa `-Y EXTERNAL -H ldapi:///` sin `-D`, y con `ldapmodify` para los cambios."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l10"
+    },
+    {
+      "id": "p3b-t27",
+      "q": "¿Qué puerto abre el servicio `ldaps` de firewalld para LDAP sobre SSL/TLS directo?",
+      "options": [
+        "TCP 389",
+        "TCP 636",
+        "TCP 443",
+        "TCP 993"
+      ],
+      "answer": [1],
+      "why": "LDAPS cifrado usa el TCP 636; la práctica abre los servicios `ldap` (389) y `ldaps` (636).",
+      "whyNot": {
+        "0": "El 389 es LDAP estándar, en claro o con STARTTLS.",
+        "2": "El 443 es HTTPS.",
+        "3": "El 993 es IMAPS."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3b-l10"
+    },
+    {
+      "id": "p3b-t28",
+      "q": "Haces `su - ldapuser1` y aparece `/home/ldapuser1`, que no existía. ¿Qué lo ha creado?",
+      "options": [
+        "`oddjob-mkhomedir`, activado con el perfil `with-mkhomedir`",
+        "`slapd`, al leer el atributo `homeDirectory` de `users.ldif`",
+        "`cache_credentials = true` de `sssd.conf`",
+        "`ldapadd`, al importar el usuario en el directorio"
+      ],
+      "answer": [0],
+      "why": "`authselect select sssd with-mkhomedir --force` y el servicio `oddjobd` hacen que `oddjob-mkhomedir` cree la carpeta personal en el primer inicio de sesión.",
+      "whyNot": {
+        "1": "`slapd` guarda el atributo `homeDirectory`, pero no crea carpetas en el cliente.",
+        "2": "Esa opción guarda en caché las credenciales; no crea directorios.",
+        "3": "Importar el usuario solo crea la entrada LDAP, no su home."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l11"
+    },
+    {
+      "id": "p3b-t29",
+      "q": "El profesor pide un cambio de contraseña en vivo de un usuario del directorio. ¿Qué demostración es válida según la práctica?",
+      "options": [
+        "Como root local, ejecutar `passwd` sin argumentos",
+        "Ejecutar `slappasswd -s NuevaClave2026!`",
+        "Editar el hash de `ldapuser1` en `/etc/shadow`",
+        "Como `ldapuser1`, ejecutar `passwd` y cambiarla"
+      ],
+      "answer": [3],
+      "why": "Autenticado como `ldapuser1`, `passwd` pasa por PAM y SSSD (`chpass_provider = ldap`) y actualiza `userPassword` en el servidor, sin tocar ficheros locales. La otra vía es `ldappasswd` con el RootDN.",
+      "whyNot": {
+        "0": "Así cambias la contraseña de root local, no la del usuario del directorio.",
+        "1": "`slappasswd` solo genera un hash; no cambia nada en el directorio.",
+        "2": "`ldapuser1` no existe en los ficheros locales: su contraseña vive en LDAP."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l11"
+    },
+    {
+      "id": "p3b-t30",
+      "q": "¿Dónde deja la práctica el reenvío IPv4 activado de forma persistente para que Rocky siga actuando como router tras reiniciar?",
+      "options": [
+        "En `/etc/sysctl.d/99-ipforward.conf`",
+        "En `/etc/wireguard/wg0.conf`",
+        "En la zona `internal` con `--add-forward`",
+        "En `/etc/sssd/sssd.conf`"
+      ],
+      "answer": [0],
+      "why": "La práctica escribe `net.ipv4.ip_forward = 1` en `/etc/sysctl.d/99-ipforward.conf` y lo aplica con `sysctl -p`; `sysctl -w` solo lo cambia hasta el próximo reinicio.",
+      "whyNot": {
+        "1": "Es la configuración del túnel VPN, no del parámetro del kernel.",
+        "2": "`--add-forward` permite el reenvío entre zonas en firewalld, pero no activa `ip_forward` en el kernel.",
+        "3": "Es la configuración del cliente de autenticación LDAP."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l12"
+    },
+    {
+      "id": "p3b-t31",
+      "q": "Para la Act. 11 montas Router+NAT en Rocky, cortafuegos stateful en FreeBSD y, en Windows Server, otra vez Router NAT porque WireGuard te dio problemas. ¿Qué ocurre?",
+      "options": [
+        "Es válido: lo que cuenta es tener tres servicios de perímetro",
+        "Es válido si el Router de Windows usa otra subred",
+        "Incumple: cada SO debe llevar un servicio distinto (Router, Cortafuegos y VPN)",
+        "Incumple solo si el cortafuegos de FreeBSD no registra los paquetes denegados"
+      ],
+      "answer": [2],
+      "why": "El enunciado exige repartir los tres servicios perimetrales de forma disjunta: Router, Cortafuegos y VPN, uno distinto en cada sistema operativo. Repetir el Router deja la VPN sin hacer.",
+      "whyNot": {
+        "0": "No basta con tres servicios: tienen que ser los tres distintos.",
+        "1": "Cambiar la subred no convierte el Router en una VPN.",
+        "3": "Los logs son otro requisito; aquí el fallo es repetir un servicio."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l12"
+    },
+    {
+      "id": "p3b-t32",
+      "q": "Con FTP en modo activo, el servidor abre una conexión de datos asociada a una sesión de control ya autorizada. ¿Qué estado le asigna conntrack?",
+      "options": [
+        "NEW",
+        "ESTABLISHED",
+        "INVALID",
+        "RELATED"
+      ],
+      "answer": [3],
+      "why": "RELATED es un paquete que no pertenece a una conexión existente pero está asociado a una ya autorizada, como los datos del FTP activo o un ICMP de error. Pasa sin evaluar el resto de reglas.",
+      "whyNot": {
+        "0": "NEW es el primer paquete de una conexión sin relación con otra autorizada.",
+        "1": "ESTABLISHED es un paquete de la misma conexión ya validada por el handshake.",
+        "2": "INVALID es lo que no se puede asociar a nada; se descarta."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l13"
+    },
+    {
+      "id": "p3b-t33",
+      "q": "La práctica exige auditar todo paquete que el cortafuegos bloquee o descarte. ¿Qué orden lo activa en firewalld?",
+      "options": [
+        "`firewall-cmd --get-log-denied`",
+        "`firewall-cmd --set-log-denied=all`",
+        "`firewall-cmd --add-rich-rule='… drop'`",
+        "`firewall-cmd --list-all-zones`"
+      ],
+      "answer": [1],
+      "why": "`--set-log-denied=all` hace que firewalld registre todos los paquetes denegados; con `--get-log-denied` compruebas que vale `all`.",
+      "whyNot": {
+        "0": "Solo consulta el valor actual; no lo cambia.",
+        "2": "Una rich rule registra solo el tráfico que coincide con ella, no todo lo denegado.",
+        "3": "Lista la configuración de las zonas; no activa ningún registro."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3b-l13"
+    },
+    {
+      "id": "p3b-t34",
+      "q": "El servidor WireGuard tiene el peer de Windows con `AllowedIPs = 10.8.0.2/32`. Llega un paquete cifrado con la clave de ese cliente que, al descifrarlo, trae origen `10.8.0.7`. ¿Qué pasa?",
+      "options": [
+        "Se descarta sin enviar ninguna respuesta de error",
+        "Se acepta, porque la clave pública es válida",
+        "Se responde con un ICMP de destino inalcanzable",
+        "Se reenvía a la zona external con masquerade"
+      ],
+      "answer": [0],
+      "why": "Es el cripto-enrutamiento: cada clave pública queda ligada a sus `AllowedIPs`. Si la IP de origen descifrada no coincide con la de esa clave, el paquete se descarta sin emitir respuestas de error.",
+      "whyNot": {
+        "1": "La clave sola no basta: la IP de origen también tiene que estar en sus `AllowedIPs`.",
+        "2": "WireGuard descarta en silencio; no avisa al emisor.",
+        "3": "El paquete no supera la comprobación de `AllowedIPs`, así que nunca llega a enrutarse."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3b-l14"
+    }
+  ]
+}

@@ -1,0 +1,2373 @@
+{
+  "id": "cap08",
+  "order": 8,
+  "block": "servicios",
+  "short": "Cap. 8",
+  "title": "DNS y BIND",
+  "summary": "Cómo se resuelve un nombre, BIND y named.conf, caching-only, rndc, zonas y registros, zona inversa, maestro y esclavo, dig, chroot, DNSSEC y TSIG.",
+  "lessons": [
+    {
+      "id": "cap08-l01",
+      "title": "El viaje de una consulta DNS",
+      "concept": "Sabrás qué hace el resolver y en qué orden pregunta el servidor recursivo: raíz, TLD y zona.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Ningún servidor de Internet tiene la lista completa de nombres. Y aun así, cualquier nombre que escribes se resuelve en milisegundos.",
+          "visual": {
+            "type": "hook",
+            "text": "Nadie tiene la lista completa de nombres, y aun así se resuelven todos",
+            "sub": "Cada servidor solo sabe quién es el siguiente"
+          }
+        },
+        {
+          "say": "Las máquinas solo hablan con direcciones IP. Traducir un nombre completo, un FQDN, a su IP se llama resolución de nombres, y de eso se encarga DNS.",
+          "visual": {
+            "type": "fact",
+            "big": "DNS",
+            "label": "Traduce un FQDN a su IP con una base de datos distribuida",
+            "sub": "Ese proceso se llama **name resolution**"
+          }
+        },
+        {
+          "say": "Los nombres forman un árbol invertido. Arriba, el dominio raíz, que es un simple punto. Debajo, los TLD como edu o com. Debajo, el dominio de cada organización.",
+          "visual": {
+            "type": "table",
+            "title": "El árbol de www.ivytech.edu",
+            "headers": [
+              "Nivel",
+              "Ejemplo"
+            ],
+            "rows": [
+              [
+                "Root domain",
+                "`.`"
+              ],
+              [
+                "TLD",
+                "`.edu` `.com` `.us`"
+              ],
+              [
+                "First-level domain",
+                "`ivytech`"
+              ],
+              [
+                "Host",
+                "`www`"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Tu equipo tiene un resolver: crea la consulta, mira su caché y, si no está, se la pasa a un servidor recursivo, que hace el viaje por ti.",
+          "visual": {
+            "type": "flow",
+            "title": "Resolviendo www.example.com",
+            "steps": [
+              {
+                "label": "Resolver",
+                "sub": "Crea la consulta y mira su caché"
+              },
+              {
+                "label": "Recursive Name Server",
+                "sub": "Mira su caché; si no está, sale fuera"
+              },
+              {
+                "label": "Root server",
+                "sub": "Le dice dónde está el servidor de `.com`"
+              },
+              {
+                "label": "Servidor TLD .com",
+                "sub": "Le dice dónde está el de `example`"
+              },
+              {
+                "label": "Servidor de la zona",
+                "sub": "Da la IP de `www`: respuesta autoritativa"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el punto es el dominio raíz, edu es un TLD e ivytech sería un first level domain. ICANN no es ningún dominio: es una organización.",
+          "visual": {
+            "type": "trap",
+            "text": "`.edu` es un **TLD**: ni el root domain ni un first-level domain",
+            "why": "Root = el punto `.`; first-level = `ivytech`; ICANN es la organización que gestiona la raíz"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l01-q",
+        "q": "Un Recursive Name Server acaba de arrancar, con la caché vacía, y le piden la IP de `www.example.com`. ¿A quién pregunta primero?",
+        "options": [
+          "Al servidor autoritativo de la zona `example.com`",
+          "Al servidor del TLD `.com`",
+          "A un root server",
+          "Al resolver del cliente que hizo la consulta"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Sin nada en caché, el recorrido empieza por arriba: el root server le dice dónde está el servidor de `.com`, este el de `example.com`, y ese da la IP.",
+        "whyNot": {
+          "0": "Aún no sabe dónde está ese servidor: se lo dirá el servidor del TLD.",
+          "1": "La dirección del servidor de `.com` se la da antes un root server.",
+          "3": "El resolver es quien le ha preguntado a él; no tiene la respuesta."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l01"
+      }
+    },
+    {
+      "id": "cap08-l02",
+      "title": "Zonas y tipos de servidor",
+      "concept": "Sabrás qué es una zona, los cuatro tipos de servidor y qué pareja mínima necesita cada zona.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tienes dos servidores DNS para tu zona y aun así te falta uno.",
+          "visual": {
+            "type": "hook",
+            "text": "Tienes dos servidores DNS para tu zona y aun así te falta uno",
+            "sub": "Hay un tipo que no puede faltar"
+          }
+        },
+        {
+          "say": "Una zona es un trozo del árbol sobre el que un servidor tiene autoridad: sus datos son los oficiales.",
+          "visual": {
+            "type": "fact",
+            "big": "Zona",
+            "label": "Trozo del Domain Name Space con autoridad de un servidor",
+            "sub": "La root zone, también llamada hint zone, es una zona especial"
+          }
+        },
+        {
+          "say": "Hay cuatro tipos. El primario tiene los datos originales y el secundario se los copia. El de caché y el de reenvío solo guardan o pasan respuestas.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Tipo",
+              "Sus datos",
+              "¿Autoritativo?"
+            ],
+            "rows": [
+              [
+                "Primario (master)",
+                "los originales",
+                "Sí"
+              ],
+              [
+                "Secundario (slave)",
+                "copia del primario",
+                "Sí"
+              ],
+              [
+                "Caching",
+                "lo que ya preguntó",
+                "No"
+              ],
+              [
+                "Forwarding",
+                "reenvía si no lo sabe",
+                "No"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Cada zona necesita al menos dos servidores. Uno tiene que ser el primario, sí o sí. El otro, cualquiera de los demás.",
+          "visual": {
+            "type": "list",
+            "title": "Parejas mínimas",
+            "items": [
+              "Primario + secundario ✓",
+              "Primario + caching ✓",
+              "Primario + forwarding ✓",
+              "Secundario + caching ✗ (falta el primario)"
+            ]
+          }
+        },
+        {
+          "say": "El de reenvío tiene dos modos. Con only, solo pregunta a su lista. Con first, si su lista no contesta, lo intenta él.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "forward only",
+              "points": [
+                "Solo pregunta a sus `forwarders`",
+                "Nunca resuelve por su cuenta"
+              ]
+            },
+            "right": {
+              "title": "forward first",
+              "points": [
+                "Primero pregunta a sus `forwarders`",
+                "Si no responden, resuelve él"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: secundario más caché suena bien, pero no vale. Sin primario, el secundario no tiene de quién copiar.",
+          "visual": {
+            "type": "trap",
+            "text": "Secundario + caching **no** es una pareja válida",
+            "why": "Sin primario no hay nadie con los datos originales; y un root server es un servidor, no una zona"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l02-q",
+        "q": "Tu zona tiene dos name servers: `serv1`, secundario, y `serv2`, forwarding. ¿Qué cambio la deja bien montada?",
+        "options": [
+          "Convertir `serv1` en el servidor primario",
+          "Añadir un tercer servidor de caché",
+          "Poner `forward first` en `serv2`",
+          "Convertir `serv2` también en secundario"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Toda zona necesita un primario: es el único con los datos originales. Con `serv1` como primario, la pareja primario + forwarding ya vale.",
+        "whyNot": {
+          "1": "Un servidor de caché más no arregla nada: sigue faltando el primario.",
+          "2": "Cambia cómo reenvía `serv2`, pero la zona sigue sin primario.",
+          "3": "Dos secundarios no tendrían de quién copiar los datos."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l02"
+      }
+    },
+    {
+      "id": "cap08-l03",
+      "title": "El servicio es bind9, el programa es named",
+      "concept": "Sabrás cómo se llaman el paquete, el servicio, el demonio y el usuario de BIND en cada distribución.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Arrancas el servicio bind9 en Ubuntu y en la lista de procesos no aparece ningún bind9. No ha fallado nada.",
+          "visual": {
+            "type": "hook",
+            "text": "Arrancas `bind9` y en los procesos no hay ningún `bind9`",
+            "sub": "Y no ha fallado nada"
+          }
+        },
+        {
+          "say": "BIND es el programa que implementa DNS en Linux, el más usado. Pero cada distribución pone nombres distintos al paquete, al servicio y al usuario.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Qué",
+              "CentOS",
+              "Ubuntu"
+            ],
+            "rows": [
+              [
+                "Paquete",
+                "`bind`",
+                "`bind9`"
+              ],
+              [
+                "Servicio",
+                "`named`",
+                "`bind9`"
+              ],
+              [
+                "Usuario",
+                "`named`",
+                "`bind`"
+              ],
+              [
+                "Configuración",
+                "`/etc/named.conf`",
+                "`/etc/bind/named.conf`"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Mira los procesos. El usuario cambia según la distribución, pero el programa que corre es siempre el mismo: named, el name daemon.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ps -ef | grep ^named",
+                "root": true
+              },
+              {
+                "out": "named  2956 … /usr/sbin/named -u named"
+              },
+              {
+                "cmd": "sudo ps -ef | grep ^bind"
+              },
+              {
+                "out": "bind   1242 … /usr/sbin/named -u bind"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La opción u hace que el demonio corra con un usuario sin privilegios, no como root. Es una medida de seguridad.",
+          "visual": {
+            "type": "anatomy",
+            "command": "/usr/sbin/named -u named",
+            "parts": [
+              {
+                "token": "/usr/sbin/named",
+                "label": "el demonio, igual en todas las distribuciones"
+              },
+              {
+                "token": "-u",
+                "label": "corre con un usuario sin privilegios"
+              },
+              {
+                "token": "-u named",
+                "label": "en CentOS `named`; en Ubuntu `bind`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: bind y bind9 son paquetes, y named punto conf es la configuración. El demonio siempre es named.",
+          "visual": {
+            "type": "trap",
+            "text": "El demonio de BIND es `named`, no `bind9`",
+            "why": "`bind` y `bind9` son paquetes; `named.conf`, la configuración; `bindutils`, las utilidades"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l03-q",
+        "q": "Acabas de instalar BIND en un CentOS con systemd. ¿Con qué orden arrancas el servicio?",
+        "options": [
+          "`systemctl start bind9`",
+          "`systemctl start bind`",
+          "`systemctl start named`",
+          "`systemctl start named.conf`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "En CentOS el servicio se llama igual que el demonio: `named`. `bind9` es el nombre del servicio en Ubuntu.",
+        "whyNot": {
+          "0": "`bind9` es el servicio de Ubuntu, no el de CentOS.",
+          "1": "`bind` es el nombre del paquete en CentOS, no del servicio.",
+          "3": "`named.conf` es el fichero de configuración, no un servicio."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l03"
+      }
+    },
+    {
+      "id": "cap08-l04",
+      "title": "named.conf por cláusulas",
+      "concept": "Sabrás cómo se organiza named.conf, qué hacen channel y category, y cómo se revisa con named-checkconf.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si borras un solo punto y coma de este fichero, BIND no arranca. Es el error más típico.",
+          "visual": {
+            "type": "hook",
+            "text": "Si borras un punto y coma de este fichero, BIND no arranca",
+            "sub": "`named.conf`, el fichero principal"
+          }
+        },
+        {
+          "say": "Named punto conf va por bloques entre llaves, y cada directiva termina en punto y coma. Options lleva lo global; zone define cada zona.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "options {",
+              "    listen-on port 53 { 127.0.0.1; };",
+              "    directory \"/var/named\";",
+              "    allow-query { localhost; };",
+              "    recursion yes;",
+              "};",
+              "zone \".\" IN { type hint; file \"named.ca\"; };"
+            ],
+            "highlight": [
+              0,
+              6
+            ],
+            "note": "Bloques entre llaves; cada directiva acaba en `;`"
+          }
+        },
+        {
+          "say": "Esos bloques se llaman cláusulas. Además de options y zone, include trae otro fichero, logging configura los registros y hay comentarios.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Cláusula",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "`options`",
+                "ajustes globales"
+              ],
+              [
+                "`zone`",
+                "define una zona"
+              ],
+              [
+                "`include`",
+                "carga otro fichero"
+              ],
+              [
+                "`logging`",
+                "qué registrar y dónde"
+              ],
+              [
+                "comments",
+                "`//`, `/* */` o `#`"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Dentro de logging hay dos piezas. El canal dice dónde se guarda y con qué filtro. La categoría dice qué tipos de mensaje se registran.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "channel",
+              "points": [
+                "**Dónde**: fichero, syslog, stderr o null",
+                "**Cómo se filtra**: `severity`"
+              ]
+            },
+            "right": {
+              "title": "category",
+              "points": [
+                "**Qué** mensajes: `queries`, `security`…",
+                "Los manda a uno o varios canales"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Antes de recargar, pasa el corrector. Si no dice nada, la sintaxis está bien. Si hay fallo, te da el número de línea.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "named-checkconf /etc/named.conf",
+                "root": true
+              },
+              {
+                "note": "Sin salida = sintaxis correcta"
+              },
+              {
+                "note": "No revisa los ficheros cargados con `include`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ojo en el examen: named checkconf no es una cláusula del fichero. Es una utilidad que lo revisa desde fuera.",
+          "visual": {
+            "type": "trap",
+            "text": "`named-checkconf` **no** es una cláusula de `named.conf`",
+            "why": "Es la utilidad que comprueba su sintaxis; cláusulas son options, logging, zone, include…"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l04-q",
+        "q": "En `logging` tienes `category queries { mi_canal; };`. Quieres que esas consultas se guarden en otro fichero. ¿Qué cambias?",
+        "options": [
+          "El nombre de la categoría `queries`",
+          "La directiva `file` dentro de `channel mi_canal`",
+          "Añadir `file` a la línea `category`",
+          "La `severity` de la categoría `queries`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El destino es cosa del `channel`: su directiva `file` dice dónde se escribe. La categoría solo decide qué mensajes van a ese canal.",
+        "whyNot": {
+          "0": "Cambiar la categoría cambia qué mensajes se registran, no dónde.",
+          "2": "La categoría no lleva `file`: solo nombra los canales a los que envía.",
+          "3": "La `severity` es un filtro del canal, y filtra; no cambia el destino."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l04"
+      }
+    },
+    {
+      "id": "cap08-l05",
+      "title": "Montar un caching-only",
+      "concept": "Sabrás las cuatro directivas de un servidor caching-only y cómo se prueba y se usa desde los clientes.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este servidor DNS no es dueño de ningún nombre, y aun así hace más rápida toda tu red.",
+          "visual": {
+            "type": "hook",
+            "text": "Este servidor no es dueño de ningún nombre y acelera toda tu red",
+            "sub": "El servidor caching-only"
+          }
+        },
+        {
+          "say": "Un caching only no tiene autoridad sobre ninguna zona. Pregunta fuera, se apunta las respuestas en memoria y las sirve rápido.",
+          "visual": {
+            "type": "fact",
+            "big": "53",
+            "label": "Puerto de `named`, por UDP y por TCP",
+            "sub": "La caché vive en memoria: se pierde al caducar el TTL o al reiniciar"
+          }
+        },
+        {
+          "say": "Cuatro piezas: una acl con las máquinas elegidas, allow query para dejarlas consultar, listen on para escucharlas y recursion en yes.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "acl chosen { 192.168.52.0/24;",
+              "             localhost; localnets; };",
+              "options {",
+              "    listen-on port 53 { chosen; };",
+              "    allow-query { chosen; };",
+              "    recursion yes;",
+              "};"
+            ],
+            "highlight": [
+              0,
+              3,
+              4,
+              5
+            ],
+            "note": "Mientras pruebas, `any`; cuando funcione, el nombre de la acl"
+          }
+        },
+        {
+          "say": "Después revisas la sintaxis, abres el puerto en el firewall, arrancas el servicio y lo activas.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "`named-checkconf`",
+                "sub": "Revisa la sintaxis"
+              },
+              {
+                "label": "Abrir el puerto 53",
+                "sub": "En el firewall, antes de arrancar"
+              },
+              {
+                "label": "`systemctl start named`",
+                "sub": "En Ubuntu: `service bind9 start`"
+              },
+              {
+                "label": "`systemctl enable named`",
+                "sub": "Arranca con el sistema"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Lo pruebas preguntándole a él directamente. Una respuesta no autoritativa significa que sale de su caché: funciona.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "nslookup www.sybex.com 192.168.0.103"
+              },
+              {
+                "out": "Server:    192.168.0.103"
+              },
+              {
+                "out": "Non-authoritative answer:"
+              },
+              {
+                "out": "Address:   208.215.179.132"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para que los clientes lo usen, pon su IP la primera en el resolv punto conf de cada cliente.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/resolv.conf",
+            "lines": [
+              "nameserver 192.168.0.103",
+              "nameserver 127.0.1.1"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "El resolver pregunta en ese orden"
+          }
+        },
+        {
+          "say": "La trampa: con recursion en no, nadie usa la caché aunque la acl lo permita. Y logging no hace falta.",
+          "visual": {
+            "type": "trap",
+            "text": "Con `recursion no;` nadie usa la caché, aunque `allow-query` lo permita",
+            "why": "Un caching-only necesita `acl`, `allow-query`, `listen-on` y `recursion yes`; `logging` es opcional"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l05-q",
+        "q": "Tu caching-only tiene `acl`, `allow-query { chosen; };` y `listen-on`, el puerto 53 está abierto y `named-checkconf` no da errores. Aun así, ninguna máquina de la acl puede usar su caché. ¿Qué revisas?",
+        "options": [
+          "Que exista una cláusula `logging`",
+          "Que la zona `\".\"` sea `type master`",
+          "Que `allow-update` esté en `{ none; }`",
+          "Que `recursion` esté en `yes`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Si `recursion` está en `no`, nadie tiene acceso a la caché, le hayas dado el permiso que le hayas dado con `allow-query`.",
+        "whyNot": {
+          "0": "El `logging` es recomendable, pero no es necesario para que el caching-only funcione.",
+          "1": "La zona raíz se declara con `type hint`, la lista de root servers; `master` sería incorrecto.",
+          "2": "`allow-update` controla las actualizaciones dinámicas de una zona, no el uso de la caché."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l05"
+      }
+    },
+    {
+      "id": "cap08-l06",
+      "title": "rndc para, pero no arranca",
+      "concept": "Sabrás qué hacen rndc stop, halt, flush y reload, y las demás formas de parar o recargar BIND.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Con rndc puedes parar BIND. Pero luego no puedes volver a arrancarlo con rndc.",
+          "visual": {
+            "type": "hook",
+            "text": "Con `rndc` puedes parar BIND, pero no volver a arrancarlo",
+            "sub": "La herramienta propia de BIND tiene un límite"
+          }
+        },
+        {
+          "say": "Rndc es la utilidad principal para gestionar BIND, incluso en remoto. Ves el estado, recargas, vacías la caché o lo paras.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Orden",
+              "Qué hace"
+            ],
+            "rows": [
+              [
+                "`rndc status`",
+                "estado del servidor"
+              ],
+              [
+                "`rndc reload`",
+                "recarga config y zonas"
+              ],
+              [
+                "`rndc stop`",
+                "para guardando cambios"
+              ],
+              [
+                "`rndc halt`",
+                "para sin guardar"
+              ],
+              [
+                "`rndc flush`",
+                "vacía la caché"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Pídele que reinicie y se niega: no está implementado. Y con BIND parado, status ni siquiera consigue conectar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "rndc restart",
+                "root": true
+              },
+              {
+                "out": "'restart' is not implemented"
+              },
+              {
+                "cmd": "rndc status",
+                "root": true
+              },
+              {
+                "out": "connect failed: 127.0.0.1#953: connection refused"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para arrancar usas systemctl o service. Para parar tienes cuatro caminos, y uno de ellos es mandarle una señal con kill.",
+          "visual": {
+            "type": "list",
+            "title": "Cuatro formas de parar BIND",
+            "items": [
+              "`systemctl stop named`",
+              "`service bind9 stop`",
+              "`kill -s SIGTERM PID` (o `SIGINT`)",
+              "`rndc stop`"
+            ]
+          }
+        },
+        {
+          "say": "Con la señal SIGHUP, en cambio, no lo paras: le pides que vuelva a leer su configuración. El PID lo sacas de su fichero.",
+          "visual": {
+            "type": "anatomy",
+            "command": "kill -s SIGHUP $(cat /run/named/named.pid)",
+            "parts": [
+              {
+                "token": "-s SIGHUP",
+                "label": "«relee tu configuración», sin parar"
+              },
+              {
+                "token": "$(cat /run/named/named.pid)",
+                "label": "el PID de `named`, leído de su fichero"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: rndc flush suena a limpiar y cerrar, pero solo vacía la caché. El servidor sigue funcionando.",
+          "visual": {
+            "type": "trap",
+            "text": "`rndc flush` **no** para BIND: solo vacía sus cachés",
+            "why": "Paran: `rndc stop`, `systemctl stop named`, `service bind9 stop` y `kill -s SIGTERM`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l06-q",
+        "q": "Has parado BIND con `rndc stop` para hacer mantenimiento en un CentOS. ¿Cómo lo vuelves a poner en marcha?",
+        "options": [
+          "`rndc start`",
+          "`rndc restart`",
+          "`systemctl start named`",
+          "`rndc reload`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`rndc` puede parar BIND, pero no arrancarlo ni reiniciarlo: para arrancar hay que usar `systemctl start` o `service … start`.",
+        "whyNot": {
+          "0": "`rndc` no arranca BIND; con el servidor parado ni siquiera puede conectar con él.",
+          "1": "`rndc restart` responde que no está implementado.",
+          "3": "`rndc reload` recarga un BIND que ya funciona; parado, no hay nadie que recargar."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l06"
+      }
+    },
+    {
+      "id": "cap08-l07",
+      "title": "La directiva zone: tipos y clases",
+      "concept": "Sabrás distinguir la directiva zone de la zone database y qué tipos y clases de zona son legales.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Cada zona vive en dos sitios distintos, y en uno de ellos no hay ni un solo dato de la zona.",
+          "visual": {
+            "type": "hook",
+            "text": "Cada zona vive en dos sitios, y uno no tiene ni un dato",
+            "sub": "El índice y el libro"
+          }
+        },
+        {
+          "say": "La directiva zone es el índice: dice qué zona hay y dónde están sus datos. La zone database es el libro: lleva los registros.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Directiva zone",
+              "points": [
+                "En `named.conf` o en un `include`",
+                "Dice **qué** zona y **dónde** está"
+              ]
+            },
+            "right": {
+              "title": "Zone database",
+              "points": [
+                "En `/var/named/` o `/etc/bind/`",
+                "Los **datos**: SOA, NS, A, MX…"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La directiva lleva el nombre de la zona entre comillas, la clase, el tipo y, dentro, el fichero con los datos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "zone \"example.com\" IN { type master; };",
+            "parts": [
+              {
+                "token": "\"example.com\"",
+                "label": "nombre de la zona, entre comillas"
+              },
+              {
+                "token": "IN",
+                "label": "la clase: Internet"
+              },
+              {
+                "token": "type master",
+                "label": "este servidor es el primario"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El tipo dice qué papel tiene tu servidor en esa zona: primario, secundario, reenvío, o la lista de root servers.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "type",
+              "Significado"
+            ],
+            "rows": [
+              [
+                "`master`",
+                "primario de la zona"
+              ],
+              [
+                "`slave`",
+                "secundario"
+              ],
+              [
+                "`forward`",
+                "reenvía a `forwarders`"
+              ],
+              [
+                "`hint`",
+                "lista de root servers"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Clases legales solo hay tres: IN de Internet, CH de Chaosnet y HS de Hesiod. En la práctica verás siempre IN.",
+          "visual": {
+            "type": "fact",
+            "big": "IN · CH · HS",
+            "label": "Las tres clases legales de una zona",
+            "sub": "Internet, Chaosnet y Hesiod"
+          }
+        },
+        {
+          "say": "La trampa: secondary no existe, se dice slave. Y la zona raíz no es type root, sino type hint.",
+          "visual": {
+            "type": "trap",
+            "text": "`type secondary` y `type root` no existen",
+            "why": "El secundario es `slave`; la zona raíz `\".\"` se declara con `type hint`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l07-q",
+        "q": "Vas a montar un servidor secundario de `example.com`. ¿Qué tipo pones en su directiva `zone`?",
+        "options": [
+          "`type slave;`",
+          "`type secondary;`",
+          "`type hint;`",
+          "`type forward;`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "En BIND el secundario de una zona se declara con `type slave`, y se le indica el primario con `masters`.",
+        "whyNot": {
+          "1": "`secondary` no es un tipo legal de zona: el nombre correcto es `slave`.",
+          "2": "`hint` es para la zona raíz, la lista de root servers.",
+          "3": "`forward` es para un servidor que reenvía las consultas, no para uno que copia la zona."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l07"
+      }
+    },
+    {
+      "id": "cap08-l08",
+      "title": "La zone database por dentro",
+      "concept": "Sabrás leer una zone database: $TTL, $ORIGIN, el SOA primero, los registros NS, A, AAAA, MX y CNAME y el punto final.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "¿Te has fijado en el punto que hay al final de cada nombre en un fichero de zona? No es decoración.",
+          "visual": {
+            "type": "hook",
+            "text": "Ese punto al final de cada nombre no es decoración",
+            "sub": "En un fichero de zona cambia el significado"
+          }
+        },
+        {
+          "say": "La zone database es texto plano. Empieza con directivas en mayúsculas: el TTL por defecto y el origen. Después, siempre primero, el registro SOA.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/example.com.zone",
+            "lines": [
+              "$TTL 604800",
+              "$ORIGIN example.com.",
+              "@ IN SOA serv1.example.com.",
+              "         hostmaster.example.com. ( … )"
+            ],
+            "highlight": [
+              2
+            ],
+            "note": "SOA = Start Of Authority: siempre el primer registro"
+          }
+        },
+        {
+          "say": "Luego van los demás. La arroba es el propio dominio. NS da el servidor autoritativo, A una IPv4, MX el correo y CNAME un alias.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/example.com.zone",
+            "lines": [
+              "@      IN NS    serv1.example.com.",
+              "serv1  IN A     192.168.64.110",
+              "@      IN MX 0  maila.example.com.",
+              "@      IN MX 5  mailb.example.com.",
+              "LPIC2  IN A     192.168.64.120",
+              "www    IN CNAME LPIC2"
+            ],
+            "highlight": [
+              5
+            ]
+          }
+        },
+        {
+          "say": "Si la máquina tiene IPv6, el registro es cuádruple A. Esta tabla tienes que saberla.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Registro",
+              "Guarda"
+            ],
+            "rows": [
+              [
+                "SOA",
+                "inicio de la autoridad"
+              ],
+              [
+                "NS",
+                "servidor autoritativo"
+              ],
+              [
+                "A / AAAA",
+                "IPv4 / IPv6"
+              ],
+              [
+                "MX",
+                "correo + preferencia"
+              ],
+              [
+                "CNAME",
+                "alias de un host"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Y el punto final: con punto, el nombre está completo y se usa tal cual. Sin punto, BIND le pega detrás el origen.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Con punto final",
+              "points": [
+                "`serv1.example.com.`",
+                "Nombre completo: se usa tal cual"
+              ]
+            },
+            "right": {
+              "title": "Sin punto final",
+              "points": [
+                "`serv1`",
+                "Se le añade `$ORIGIN` al final"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa del MX: el número es una preferencia y gana el más bajo. Primero maila, con cero; mailb es la reserva.",
+          "visual": {
+            "type": "trap",
+            "text": "En `MX` gana el número **más bajo**: `maila` (0) antes que `mailb` (5)",
+            "why": "Es una preferencia, no un TTL ni un serial. Y un MX no debe apuntar a un CNAME"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l08-q",
+        "q": "En una zona con `$ORIGIN example.com.` añades la línea `ftp IN A 192.168.64.130`. ¿Qué nombre completo queda registrado?",
+        "options": [
+          "`ftp.`",
+          "`ftp.example.com.`",
+          "`example.com.ftp.`",
+          "`ftp.example.com.example.com.`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`ftp` no lleva punto final, así que es un nombre incompleto y BIND le añade al final el `$ORIGIN`: `ftp.example.com.`",
+        "whyNot": {
+          "0": "Así quedaría si escribieras `ftp.` con punto final, como nombre completo.",
+          "2": "El origen se añade detrás del nombre, no delante.",
+          "3": "El origen se añade una sola vez al nombre incompleto `ftp`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l08"
+      }
+    },
+    {
+      "id": "cap08-l09",
+      "title": "La zona inversa lee la IP al revés",
+      "concept": "Sabrás cómo se nombra una zona inversa con in-addr.arpa y cómo se escriben sus registros PTR.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Para saber de quién es una IP, tu servidor la busca escrita al revés.",
+          "visual": {
+            "type": "hook",
+            "text": "Para saber de quién es una IP, el DNS la busca escrita al revés",
+            "sub": "La zona inversa"
+          }
+        },
+        {
+          "say": "Lo normal es ir de nombre a IP. La zona inversa hace lo contrario: le das una IP y te devuelve el nombre completo.",
+          "visual": {
+            "type": "fact",
+            "big": "IP → FQDN",
+            "label": "Reverse zone: traduce una IP a su nombre completo",
+            "sub": "Necesita su directiva `zone` y su propia zone database"
+          }
+        },
+        {
+          "say": "El nombre de la zona se construye así: los tres primeros octetos de la red, en orden inverso, y detrás in addr arpa.",
+          "visual": {
+            "type": "anatomy",
+            "command": "zone \"64.168.192.in-addr.arpa\" IN {",
+            "parts": [
+              {
+                "token": "64.168.192",
+                "label": "red `192.168.64`, al revés"
+              },
+              {
+                "token": "in-addr.arpa",
+                "label": "sufijo de las zonas inversas"
+              },
+              {
+                "token": "IN",
+                "label": "clase Internet"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Dentro, cada registro PTR empieza por el último octeto de la IP y acaba en el nombre del host, con su punto final.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/example-reverse.com.zone",
+            "lines": [
+              "$ORIGIN 64.168.192.in-addr.arpa.",
+              "@    IN NS   serv1.example.com.",
+              "110  IN PTR  serv1.example.com.",
+              "111  IN PTR  serv2.example.com.",
+              "120  IN PTR  LPIC2.example.com."
+            ],
+            "highlight": [
+              2,
+              3,
+              4
+            ],
+            "note": "PTR: último octeto → FQDN con punto final"
+          }
+        },
+        {
+          "say": "Para probar una búsqueda inversa usas dig con la opción equis. Fíjate: la pregunta viaja como un nombre al revés.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dig -x 208.215.179.132"
+              },
+              {
+                "out": ";; QUESTION SECTION:"
+              },
+              {
+                "out": ";132.179.215.208.in-addr.arpa.  IN  PTR"
+              },
+              {
+                "out": ";; ANSWER SECTION:"
+              },
+              {
+                "out": "… 900  IN  PTR  onewiley.net."
+              }
+            ]
+          }
+        },
+        {
+          "say": "No la confundas con el glue record. La zona inversa traduce IPs a nombres; el glue record da la IP del servidor de una zona hija.",
+          "visual": {
+            "type": "trap",
+            "text": "La **reverse zone** traduce IP → FQDN; el **glue record**, no",
+            "why": "El glue record da la IP del name server de una zona hija cuando la delegas"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l09-q",
+        "q": "Tu red es `10.20.30.0/24` y vas a crear su zona inversa en `named.conf`. ¿Qué nombre le das?",
+        "options": [
+          "`10.20.30.in-addr.arpa`",
+          "`0.30.20.10.in-addr.arpa`",
+          "`30.20.10.arpa.in-addr`",
+          "`30.20.10.in-addr.arpa`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Se toman los tres primeros octetos (`10.20.30`), se escriben en orden inverso (`30.20.10`) y se añade `.in-addr.arpa`.",
+        "whyNot": {
+          "0": "Los octetos van en orden inverso, no en el orden normal de la IP.",
+          "1": "Solo se usan los tres primeros octetos; el último va en cada registro PTR.",
+          "2": "El sufijo es `in-addr.arpa`, en ese orden."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l09"
+      }
+    },
+    {
+      "id": "cap08-l10",
+      "title": "Maestro y esclavo: la transferencia de zona",
+      "concept": "Sabrás cómo copia el secundario la zona, qué valores del SOA la gobiernan y qué provoca una transferencia.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Editas la zona en el primario, recargas, y el secundario sigue con los datos viejos. Te falta un número.",
+          "visual": {
+            "type": "hook",
+            "text": "Cambias la zona, recargas, y el secundario sigue con lo viejo",
+            "sub": "Te has olvidado de un número"
+          }
+        },
+        {
+          "say": "El secundario no tiene datos propios: los copia del primario, y eso es la transferencia de zona. Masters le dice quién es el primario.",
+          "visual": {
+            "type": "file",
+            "path": "named.conf del secundario",
+            "lines": [
+              "zone \"secondary.example.com\" IN {",
+              "    type slave;",
+              "    file \"/etc/bind/secondary.example.com\";",
+              "    masters { 192.168.0.104; };",
+              "    allow-notify { 192.168.0.104; };",
+              "};"
+            ],
+            "highlight": [
+              1,
+              3
+            ],
+            "note": "`allow-notify`: quién puede avisarle de cambios"
+          }
+        },
+        {
+          "say": "Las reglas de la copia van en el SOA. Refresh, cada cuánto mira si hay cambios. Retry, cuándo reintenta. Expire, cuándo deja de valer lo copiado.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/example.com.zone",
+            "lines": [
+              "@ IN SOA serv1.example.com. hostmaster… (",
+              "        0     ; serial",
+              "        2H    ; refresh",
+              "        30M   ; retry",
+              "        2W    ; expire",
+              "        7D )  ; minimum"
+            ],
+            "highlight": [
+              1
+            ]
+          }
+        },
+        {
+          "say": "¿Cómo sabe que hay cambios? Por el serial. Lo subes a mano, de uno en uno, cada vez que tocas el fichero.",
+          "visual": {
+            "type": "fact",
+            "big": "serial",
+            "label": "Súbelo a mano, de uno en uno, cada vez que edites la zona",
+            "sub": "Así el secundario sabe que hay datos nuevos que copiar"
+          }
+        },
+        {
+          "say": "La transferencia salta en cuatro casos. Todos ocurren en el secundario, salvo el aviso NOTIFY, que manda el primario.",
+          "visual": {
+            "type": "list",
+            "title": "Cuándo hay zone transfer",
+            "items": [
+              "Arranca o se reinicia el BIND del **secundario**",
+              "Caduca el tiempo de `refresh`",
+              "El primario manda un **NOTIFY**",
+              "Pides un refresco con `rndc` en el secundario"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: reiniciar el BIND del primario no provoca ninguna transferencia. Lo que cuenta es lo que pasa en el secundario.",
+          "visual": {
+            "type": "trap",
+            "text": "Reiniciar el BIND del **primario** no provoca un zone transfer",
+            "why": "Lo provocan el arranque del secundario, el refresh caducado, un NOTIFY o `rndc` en el secundario"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l10-q",
+        "q": "Editas `example.com.zone` en el primario y recargas BIND. Horas después, el secundario sigue sirviendo los datos antiguos. ¿Qué es lo más probable que olvidaras?",
+        "options": [
+          "Reiniciar el BIND del primario",
+          "Incrementar el `serial` del SOA",
+          "Bajar el `expire` a 30M",
+          "Poner `type slave` en la zona del primario"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El secundario compara el `serial` para saber si la zona ha cambiado. Si no lo incrementas, para él no hay nada nuevo que copiar.",
+        "whyNot": {
+          "0": "Reiniciar el BIND del primario no provoca una transferencia de zona.",
+          "2": "`expire` marca cuándo dejan de valer los datos sin refresco; no avisa de cambios.",
+          "3": "El primario debe seguir en `type master`; `slave` es para el secundario."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l10"
+      }
+    },
+    {
+      "id": "cap08-l11",
+      "title": "dig, host y nslookup",
+      "concept": "Sabrás leer el status de dig y elegir entre dig, host y nslookup para cada diagnóstico.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "¿Te has fijado en la palabra status que aparece arriba en la salida de dig? Ahí está el diagnóstico.",
+          "visual": {
+            "type": "hook",
+            "text": "¿Te has fijado en el `status` de la salida de `dig`?",
+            "sub": "Ahí está el diagnóstico"
+          }
+        },
+        {
+          "say": "Tres herramientas para preguntar al DNS. Por defecto preguntan a los servidores de resolv punto conf: si ahí hay uno malo, ya tienes el problema.",
+          "visual": {
+            "type": "list",
+            "title": "Preguntan a `/etc/resolv.conf`",
+            "items": [
+              "`host`: la sencilla, para resoluciones básicas",
+              "`dig`: la flexible, con salida detallada",
+              "`nslookup`: modo interactivo o no interactivo"
+            ]
+          }
+        },
+        {
+          "say": "En dig, mira el status. NOERROR, el nombre existe. NXDOMAIN, el dominio no existe. REFUSED, el servidor se niega a contestar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dig sybex.com"
+              },
+              {
+                "out": ";; ->>HEADER<<- opcode: QUERY, status: NOERROR"
+              },
+              {
+                "out": "sybex.com.   900   IN   A   208.215.179.132"
+              },
+              {
+                "out": ";; SERVER: 192.168.0.1#53(192.168.0.1)"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con la arroba preguntas a otro servidor. Con trace se salta la caché y recorre todo el camino: raíz, TLD y servidor autoritativo.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Orden",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "`dig @IP nombre`",
+                "a otro servidor"
+              ],
+              [
+                "`dig +trace nombre`",
+                "camino desde la raíz"
+              ],
+              [
+                "`dig +short nombre`",
+                "solo la IP"
+              ],
+              [
+                "`dig -x IP`",
+                "búsqueda inversa"
+              ],
+              [
+                "`dig MX dominio`",
+                "servidores de correo"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Host es la rápida; con la opción te y MX te enseña el correo. Y nslookup sin argumentos entra en modo interactivo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "host www.sybex.com"
+              },
+              {
+                "out": "www.sybex.com has address 208.215.179.132"
+              },
+              {
+                "cmd": "host -t MX sybex.com"
+              },
+              {
+                "cmd": "nslookup"
+              },
+              {
+                "note": "Modo interactivo: `server IP`, el nombre, `exit`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: respuesta no autoritativa no es un error. Solo significa que viene de una caché y no directamente del servidor autoritativo.",
+          "visual": {
+            "type": "trap",
+            "text": "`Non-authoritative answer` no es un error: la respuesta sale de una caché",
+            "why": "Para una autoritativa, averigua los NS con `nslookup -query=ns` y pregunta a uno de ellos"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l11-q",
+        "q": "Un compañero ejecuta `dig noexiste.example.com` y en la cabecera ve `status: NXDOMAIN`. ¿Qué le ha dicho el servidor?",
+        "options": [
+          "Que rechaza la consulta por las políticas de la zona",
+          "Que no ha podido contactar con ningún servidor",
+          "Que el dominio consultado no existe",
+          "Que la respuesta viene de una caché"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`NXDOMAIN` significa que el dominio no existe. Si existiera, el status sería `NOERROR`.",
+        "whyNot": {
+          "0": "Un rechazo por políticas se ve como `status: REFUSED`.",
+          "1": "Sin servidor no habría cabecera: verías un mensaje de conexión agotada.",
+          "3": "Que venga de caché lo indica `nslookup` con `Non-authoritative answer`, no el status."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l11"
+      }
+    },
+    {
+      "id": "cap08-l12",
+      "title": "Blindar BIND y encerrarlo en una jaula",
+      "concept": "Sabrás las medidas básicas de seguridad de BIND: versión oculta, usuario no-root, split DNS y chroot jail.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Cualquiera puede preguntarle a tu servidor qué versión de BIND usa.",
+          "visual": {
+            "type": "hook",
+            "text": "Cualquiera puede preguntarle a tu servidor qué versión de BIND usa",
+            "sub": "Y te la dice"
+          }
+        },
+        {
+          "say": "Basta una consulta de clase chaos para leer tu versión. Se tapa con la directiva version dentro de options.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dig @192.168.0.103 chaos version.bind txt"
+              },
+              {
+                "out": "version.bind.  0  CH  TXT  \"9.9.4-RedHat-9.9.4…\""
+              },
+              {
+                "note": "Arreglo en `options`: `version \"null\";`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Más medidas: solo BIND en el servidor, un usuario sin privilegios y transferencias solo hacia los secundarios.",
+          "visual": {
+            "type": "list",
+            "items": [
+              "Solo BIND en el servidor: menos superficie de ataque",
+              "Usuario no-root: `named` o `bind`, con `-u`",
+              "`allow-transfer` solo hacia los secundarios",
+              "Parches en cuanto salen"
+            ]
+          }
+        },
+        {
+          "say": "Con split DNS, o Dual Horizon, un mismo servidor responde distinto a los de dentro y a los de fuera. Se hace con dos vistas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "view interna",
+              "points": [
+                "acl con los clientes internos",
+                "Zone database con la red interna"
+              ]
+            },
+            "right": {
+              "title": "view externa",
+              "points": [
+                "Clientes de Internet",
+                "`recursion no`, sin datos internos"
+              ]
+            },
+            "verdict": "Mismo nombre de zona, dos `view`, dos zone databases distintas"
+          }
+        },
+        {
+          "say": "Y la jaula chroot: BIND trabaja encerrado en un directorio que para él es la raíz. Si entran por BIND, no ven nada más.",
+          "visual": {
+            "type": "fact",
+            "big": "chroot",
+            "label": "El proceso no puede salir de un directorio, que para él es `/`",
+            "sub": "A mano, la raíz suele ser `/chroot/named` o `/chroot/bind`"
+          }
+        },
+        {
+          "say": "En CentOS, el paquete bind chroot te la prepara, y arrancas otro servicio: named chroot.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "/usr/libexec/setup-named-chroot.sh /var/named/chroot on",
+                "root": true
+              },
+              {
+                "cmd": "systemctl stop named ; systemctl disable named",
+                "root": true
+              },
+              {
+                "cmd": "systemctl start named-chroot",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable named-chroot",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: actualizar BIND una vez al año suena prudente, pero no vale. Los parches se instalan en cuanto salen.",
+          "visual": {
+            "type": "trap",
+            "text": "«Actualizar BIND una vez al año» **no** es una medida de seguridad",
+            "why": "Sí lo son: solo BIND, usuario no-root, Dual Horizon y ocultar la versión"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l12-q",
+        "q": "Un auditor consulta tu servidor con `dig … chaos version.bind txt` y obtiene `\"9.9.4-RedHat-9.9.4\"`. ¿Qué añades en `options`?",
+        "options": [
+          "`recursion no;`",
+          "`version \"null\";`",
+          "`allow-query { none; };`",
+          "`dnssec-enable yes;`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "La directiva `version` sustituye la respuesta a las consultas `version.bind` por el texto que quieras, por ejemplo `\"null\"`.",
+        "whyNot": {
+          "0": "`recursion no` evita que te usen como servidor recursivo, pero no oculta la versión.",
+          "2": "Cortaría todas las consultas, incluidas las legítimas, en vez de ocultar solo la versión.",
+          "3": "Activa servicios de seguridad como DNSSEC o TSIG; no cambia la respuesta de `version.bind`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l12"
+      }
+    },
+    {
+      "id": "cap08-l13",
+      "title": "DNSSEC y TSIG",
+      "concept": "Sabrás qué protege DNSSEC, qué protege TSIG, qué firma cada clave y cómo se generan con dnssec-keygen.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "DNSSEC firma tu zona, pero no protege la copia que viaja a tu secundario.",
+          "visual": {
+            "type": "hook",
+            "text": "DNSSEC firma tu zona, pero no protege la copia a tu secundario",
+            "sub": "Para eso hace falta otra firma"
+          }
+        },
+        {
+          "say": "El peligro: alguien cambia la respuesta por el camino y te lleva a una web falsa. DNSSEC firma los registros, como un lacre.",
+          "visual": {
+            "type": "fact",
+            "big": "DNSSEC",
+            "label": "Firma digitalmente los registros de la zona",
+            "sub": "Firma, no cifra. Si la firma no valida: `SERVFAIL`"
+          }
+        },
+        {
+          "say": "Usa dos claves. La ZSK firma los registros de la zona y la KSK firma a la ZSK. Las firmas van en RRSIG.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Pieza",
+              "Qué es"
+            ],
+            "rows": [
+              [
+                "ZSK",
+                "firma los registros"
+              ],
+              [
+                "KSK",
+                "firma la ZSK"
+              ],
+              [
+                "RRSIG",
+                "la firma"
+              ],
+              [
+                "DNSKEY",
+                "la clave pública"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "TSIG es otra cosa: firma los mensajes entre dos servidores, como las transferencias, con una clave secreta compartida.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "DNSSEC",
+              "points": [
+                "Protege las **respuestas**",
+                "Clave pública + privada",
+                "`dnssec-keygen -n ZONE`"
+              ]
+            },
+            "right": {
+              "title": "TSIG",
+              "points": [
+                "Protege **servidor ↔ servidor**",
+                "Clave secreta compartida",
+                "`dnssec-keygen -n HOST`"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Ambas claves salen de dnssec keygen. Para TSIG, tipo HOST y un algoritmo HMAC, nunca MD5.",
+          "visual": {
+            "type": "anatomy",
+            "command": "dnssec-keygen -a HMAC-SHA512 -b 512 -n HOST",
+            "parts": [
+              {
+                "token": "-a HMAC-SHA512",
+                "label": "algoritmo; no uses HMAC-MD5"
+              },
+              {
+                "token": "-b 512",
+                "label": "tamaño de la clave en bits"
+              },
+              {
+                "token": "-n HOST",
+                "label": "clave TSIG (DNSSEC usa `-n ZONE`)"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el primario, solo transfieres a quien tenga la clave. Y sincroniza los relojes con NTP: TSIG usa marcas de tiempo.",
+          "visual": {
+            "type": "file",
+            "path": "named.conf del primario",
+            "lines": [
+              "include \"/var/named/texample.key\";",
+              "zone \"example.com\" IN {",
+              "    type master;",
+              "    allow-transfer { key \"texample\"; };",
+              "};"
+            ],
+            "highlight": [
+              3
+            ],
+            "note": "El secundario incluye la misma clave"
+          }
+        },
+        {
+          "say": "La trampa: DNSSEC no cifra ni protege las transferencias de zona ni las actualizaciones dinámicas. Eso es cosa de TSIG.",
+          "visual": {
+            "type": "trap",
+            "text": "DNSSEC **no** protege las transferencias de zona: eso es TSIG",
+            "why": "DNSSEC firma las respuestas; TSIG firma los mensajes entre servidores: transferencias, NOTIFY, actualizaciones"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap08-l13-q",
+        "q": "Quieres generar la clave que firmará directamente los registros A, MX y NS de tu zona `example.com.` ¿Qué clave necesitas y con qué opción de tipo?",
+        "options": [
+          "Una KSK, con `-n HOST`",
+          "Una clave TSIG, con `-n HOST`",
+          "Una DNSKEY, con `-n KEY`",
+          "Una ZSK, con `-n ZONE`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Los registros de una zona los firma la Zone Signing Key. Se genera con `dnssec-keygen … -n ZONE`; sin más opciones sale una ZSK.",
+        "whyNot": {
+          "0": "La KSK firma la ZSK, no los registros; y una clave DNSSEC lleva `-n ZONE`.",
+          "1": "Una clave TSIG firma los mensajes entre servidores, no los registros de la zona.",
+          "2": "DNSKEY es el tipo de registro donde se publica la clave pública, no una clave que generes así."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap08-l13"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap08-t01",
+      "q": "En el nombre `www.ivytech.edu`, ¿qué tipo de dominio es `edu`?",
+      "options": [
+        "Un first-level domain",
+        "El root domain",
+        "Un TLD (Top-Level Domain)",
+        "Un host"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`.edu` cuelga directamente de la raíz del árbol: es un Top-Level Domain, igual que `.com` o `.us`.",
+      "whyNot": {
+        "0": "El first-level domain es el subdominio del TLD: aquí, `ivytech`.",
+        "1": "El root domain es la cima del árbol y se escribe con un solo punto.",
+        "3": "El host es la hoja del árbol: aquí, `www`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l01"
+    },
+    {
+      "id": "cap08-t02",
+      "q": "¿Cómo se llama el programa o rutina de biblioteca que forma la consulta DNS, busca antes en su propia caché y, si no encuentra nada, la envía a otro name server?",
+      "options": [
+        "Resolver",
+        "Name resolution",
+        "Zona",
+        "Name server"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Esa es la definición de resolver: crea la consulta, mira su caché y, si hace falta, la pasa a otro servidor, normalmente un Recursive Name Server.",
+      "whyNot": {
+        "1": "Name resolution es el proceso de traducir un nombre a IP, no un programa.",
+        "2": "Una zona es un trozo del Domain Name Space, no un programa.",
+        "3": "Un name server es la máquina que guarda los datos de una zona o los consigue."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l01"
+    },
+    {
+      "id": "cap08-t03",
+      "q": "Un Recursive Name Server sin nada en caché resuelve `www.example.com`. ¿En qué orden contacta con los servidores?",
+      "options": [
+        "Servidor TLD `.com` → root server → servidor de `example.com`",
+        "Servidor de `example.com` → servidor TLD `.com` → root server",
+        "Root server → servidor TLD `.com` → servidor de `example.com`",
+        "Root server → servidor de `example.com` → servidor TLD `.com`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "DNS es delegado: el root server sabe dónde está el servidor de `.com`, y este sabe dónde está el de `example.com`, que da la IP.",
+      "whyNot": {
+        "0": "Para llegar al servidor de `.com` primero hay que preguntar al root server.",
+        "1": "Es el orden inverso: nadie le ha dicho todavía dónde está el servidor de `example.com`.",
+        "3": "El root server no conoce el servidor de `example.com`; solo el del TLD."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap08-l01"
+    },
+    {
+      "id": "cap08-t04",
+      "q": "¿Cuál de estos elementos **no** puede ser una zona del Domain Name Space?",
+      "options": [
+        "La root zone, también llamada hint zone",
+        "Un root server",
+        "Un first-level domain con todos sus subdominios",
+        "Un first-level domain con solo una parte de sus subdominios"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un root server es un servidor que ayuda a gestionar la root zone; no es un trozo del árbol, así que no es una zona.",
+      "whyNot": {
+        "0": "La root zone es una zona especial que abarca el dominio raíz; en BIND se la llama hint zone.",
+        "2": "Un first-level domain con todos sus subdominios es una zona típica.",
+        "3": "También vale con solo una parte: el resto puede estar en otras zonas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l02"
+    },
+    {
+      "id": "cap08-t05",
+      "q": "Tu zona va a tener exactamente dos name servers. ¿Qué parejas cumplen el mínimo exigido? (Marca todas las correctas)",
+      "options": [
+        "Primario y caching",
+        "Secundario y forwarding",
+        "Primario y secundario",
+        "Secundario y caching",
+        "Primario y forwarding"
+      ],
+      "answer": [
+        0,
+        2,
+        4
+      ],
+      "why": "Cada zona necesita un primario obligatorio y un segundo servidor de cualquiera de los otros tres tipos: secundario, caching o forwarding.",
+      "whyNot": {
+        "1": "Los dos tipos existen, pero falta el primario, que es obligatorio.",
+        "3": "Sin primario, el secundario no tiene de quién copiar los datos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l02"
+    },
+    {
+      "id": "cap08-t06",
+      "q": "En una zona `type forward` quieres que el servidor, si sus `forwarders` no contestan, intente resolver la consulta por su cuenta. ¿Qué pones?",
+      "options": [
+        "`forward only;`",
+        "`recursion no;`",
+        "`forward first;`",
+        "`allow-notify { any; };`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con `forward first` primero reenvía a los `forwarders` y, si no obtiene respuesta, intenta resolverlo él.",
+      "whyNot": {
+        "0": "Con `forward only` solo reenvía a los `forwarders` y nunca lo intenta por su cuenta.",
+        "1": "`recursion no` le impide actuar como servidor recursivo: justo lo contrario.",
+        "3": "`allow-notify` dice quién puede mandarle avisos NOTIFY; no tiene que ver con reenviar."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap08-l02"
+    },
+    {
+      "id": "cap08-t07",
+      "q": "En `/usr/sbin/` de un servidor con BIND, ¿cuál es el demonio que atiende las consultas DNS?",
+      "options": [
+        "`bind9`",
+        "`named.conf`",
+        "`bindutils`",
+        "`named`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El demonio de BIND es `/usr/sbin/named`, el name daemon, en todas las distribuciones.",
+      "whyNot": {
+        "0": "`bind9` es el paquete (y el servicio) de BIND en Ubuntu.",
+        "1": "`named.conf` es el fichero de configuración, no un programa.",
+        "2": "`bindutils` es el paquete de utilidades de BIND en CentOS."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l03"
+    },
+    {
+      "id": "cap08-t08",
+      "q": "En una lista de software DNS aparece Bundy. ¿Qué es?",
+      "options": [
+        "Un proxy DNS con caché persistente en disco",
+        "Un demonio caching-only que escucha solo en `127.0.0.1`",
+        "El antiguo BIND 10, rebautizado y mantenido por el Bundy-Project",
+        "El paquete de utilidades de BIND en Ubuntu"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El ISC empezó BIND 10 hacia 2009; en 2014 pasó a llamarse Bundy y lo mantiene el Bundy-Project. También implementa DNS.",
+      "whyNot": {
+        "0": "Ese es pdnsd: la p es de persistent.",
+        "1": "Ese es `lwresd`, un caching-only sencillo.",
+        "3": "Las utilidades de BIND en Ubuntu son el paquete `bind9utils`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l03"
+    },
+    {
+      "id": "cap08-t09",
+      "q": "¿Cuál de estos **no** es una cláusula (grouping) del fichero `named.conf`?",
+      "options": [
+        "`options`",
+        "`include`",
+        "`named-checkconf`",
+        "`logging`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`named-checkconf` es una utilidad que comprueba la sintaxis de `named.conf`; no es una parte del fichero.",
+      "whyNot": {
+        "0": "`options` es la cláusula de las opciones globales.",
+        "1": "`include` carga otro fichero de configuración dentro de `named.conf`.",
+        "3": "`logging` configura qué se registra y dónde."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t10",
+      "q": "Quieres empezar a registrar las transferencias de zona que envía tu servidor (`xfer-out`). ¿Qué pieza de `logging` decide qué tipos de mensaje se registran?",
+      "options": [
+        "El `channel`",
+        "La `severity`",
+        "La directiva `print-category`",
+        "La `category`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La `category` determina qué tipos de mensaje DNS se registran (`queries`, `xfer-out`, `security`…) y a qué canales van.",
+      "whyNot": {
+        "0": "El `channel` decide dónde se guardan los mensajes y cómo se filtran, no qué tipos.",
+        "1": "La `severity` es el filtro de gravedad de un canal.",
+        "2": "`print-category` solo añade a cada línea el nombre de su categoría."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t11",
+      "q": "Tu `named.conf` de Ubuntu solo tiene `include`. `named-checkconf` no da ningún error, pero BIND falla por una errata en `named.conf.local`. ¿Por qué no la detectó?",
+      "options": [
+        "Porque `named-checkconf` no revisa los ficheros cargados con `include`",
+        "Porque los `include` se revisan con `named-checkzone`",
+        "Porque `named-checkconf` solo revisa la cláusula `options`",
+        "Porque `named-checkconf` solo funciona con BIND parado"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`named-checkconf` no sigue los `include`: a esos ficheros hay que pasárselos por nombre, por ejemplo `named-checkconf /etc/bind/named.conf.local`.",
+      "whyNot": {
+        "1": "`named-checkzone` revisa zone databases, no ficheros de configuración.",
+        "2": "Revisa todo el fichero que le pasas, no solo `options`.",
+        "3": "Es un comprobador de sintaxis: no depende de que BIND esté parado o en marcha."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l04"
+    },
+    {
+      "id": "cap08-t12",
+      "q": "Vas a montar un servidor caching-only para tu red local. ¿Qué directivas de `named.conf` tienes que poner o ajustar? (Marca todas las correctas)",
+      "options": [
+        "`allow-query`",
+        "`logging`",
+        "`acl`",
+        "`recursion yes`",
+        "`listen-on`"
+      ],
+      "answer": [
+        0,
+        2,
+        3,
+        4
+      ],
+      "why": "La `acl` define las máquinas elegidas, `allow-query` las deja consultar, `listen-on` fija dónde escucha y `recursion yes` es imprescindible para que usen la caché.",
+      "whyNot": {
+        "1": "El `logging` es buena idea, pero no hace falta para que el caching-only funcione."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l05"
+    },
+    {
+      "id": "cap08-t13",
+      "q": "Un servidor recursivo con IP pública no tiene ninguna directiva `allow-query`. ¿Qué ocurre?",
+      "options": [
+        "Solo responde a `localhost`",
+        "No arranca hasta que la definas",
+        "Solo responde a las máquinas de `localnets`",
+        "Cualquiera puede consultarlo, y puede usarse en un DNS amplification attack"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Sin `allow-query`, el valor por defecto es `{ any; }`: cualquiera en Internet puede consultarlo y, siendo recursivo, sirve de altavoz para un amplification attack.",
+      "whyNot": {
+        "0": "Responder solo a sí mismo exige `allow-query { localhost; };` de forma explícita.",
+        "1": "La directiva es opcional; si falta, se aplica el valor por defecto.",
+        "2": "`localnets` hay que ponerlo a mano en una acl o en `allow-query`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l05"
+    },
+    {
+      "id": "cap08-t14",
+      "q": "¿Con cuáles de estas órdenes se detiene el servicio BIND? (Marca todas las correctas)",
+      "options": [
+        "`systemctl stop named`",
+        "`rndc flush`",
+        "`rndc stop`",
+        "`kill -s SIGTERM PID`",
+        "`kill -s SIGHUP PID`"
+      ],
+      "answer": [
+        0,
+        2,
+        3
+      ],
+      "why": "BIND se para con el sistema de inicio, con `rndc stop` o mandando `SIGTERM` (o `SIGINT`) al PID de `named`.",
+      "whyNot": {
+        "1": "`rndc flush` vacía las cachés; el servidor sigue funcionando.",
+        "4": "`SIGHUP` le pide que vuelva a leer la configuración: lo recarga, no lo para."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l06"
+    },
+    {
+      "id": "cap08-t15",
+      "q": "Quieres parar BIND sin perder los cambios pendientes. ¿Qué orden de `rndc` usas?",
+      "options": [
+        "`rndc stop`",
+        "`rndc halt`",
+        "`rndc flush`",
+        "`rndc reconfig`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`rndc stop` para el servidor guardando antes los cambios pendientes.",
+      "whyNot": {
+        "1": "`rndc halt` para el servidor sin guardar los cambios pendientes.",
+        "2": "`rndc flush` vacía la caché y no para nada.",
+        "3": "`rndc reconfig` recarga la configuración y las zonas nuevas; no para el servidor."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap08-l06"
+    },
+    {
+      "id": "cap08-t16",
+      "q": "Ejecutas `rndc status` y responde `connect failed: 127.0.0.1#953: connection refused`. ¿Qué es lo más probable?",
+      "options": [
+        "Que la zona tiene errores de sintaxis",
+        "Que la caché está vacía",
+        "Que BIND está parado",
+        "Que falta incrementar el serial del SOA"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con BIND parado, `rndc` no tiene con quién hablar y da ese mensaje. Hay que arrancarlo con `systemctl start` o `service … start`.",
+      "whyNot": {
+        "0": "Un error en una zona no impide que `rndc` conecte con el demonio.",
+        "1": "Con la caché vacía el servidor funciona y `rndc status` responde con normalidad.",
+        "3": "El serial afecta a las transferencias de zona, no a la conexión de `rndc`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l06"
+    },
+    {
+      "id": "cap08-t17",
+      "q": "¿Qué valores son legales para `type` en una directiva `zone`? (Marca todas las correctas)",
+      "options": [
+        "`hint`",
+        "`secondary`",
+        "`master`",
+        "`root`",
+        "`slave`"
+      ],
+      "answer": [
+        0,
+        2,
+        4
+      ],
+      "why": "`master` es el primario, `slave` el secundario y `hint` la zona de los root servers.",
+      "whyNot": {
+        "1": "No existe `secondary`: el secundario se declara con `slave`.",
+        "3": "No existe `root`: la zona raíz se declara con `type hint`."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap08-l07"
+    },
+    {
+      "id": "cap08-t18",
+      "q": "Además de `IN`, ¿cuál de estas es una clase legal de una directiva `zone`?",
+      "options": [
+        "`DN`",
+        "`IS`",
+        "`NS`",
+        "`HS`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Las clases legales son `IN` (Internet), `CH` (Chaosnet) y `HS` (Hesiod).",
+      "whyNot": {
+        "0": "`DN` es una clase inventada.",
+        "1": "`IS` es una clase inventada.",
+        "2": "`NS` es un tipo de registro (name server), no una clase de zona."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l07"
+    },
+    {
+      "id": "cap08-t19",
+      "q": "¿Qué registro marca el inicio de la zona de autoridad y va siempre el primero en la zone database?",
+      "options": [
+        "`NS`",
+        "`SOA`",
+        "`A`",
+        "`CNAME`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`SOA` (Start Of Authority) marca el inicio de la zona de autoridad y lleva sus datos de gestión: serial, refresh, retry, expire y minimum.",
+      "whyNot": {
+        "0": "`NS` indica cuál es el name server autoritativo de la zona.",
+        "2": "`A` asocia un nombre con una dirección IPv4.",
+        "3": "`CNAME` define un alias de un nombre de host."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t20",
+      "q": "En un CentOS recién instalado, ¿en qué directorio están las zone databases por defecto, como `named.localhost`?",
+      "options": [
+        "`/etc/named/`",
+        "`/var/bind/`",
+        "`/etc/bind9/`",
+        "`/var/named/`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En CentOS están en `/var/named/` (ficheros `named.*`); en Ubuntu, en `/etc/bind/` (ficheros `db.*`).",
+      "whyNot": {
+        "0": "`/etc/named/` no es el directorio de las zone databases.",
+        "1": "`/var/bind/` es una mezcla inventada de las dos rutas reales.",
+        "2": "`bind9` es un paquete, pero la carpeta de Ubuntu es `/etc/bind/`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t21",
+      "q": "Quieres que el nombre `serv3` de tu zona resuelva a la dirección IPv6 de esa máquina. ¿Qué tipo de registro añades?",
+      "options": [
+        "`AAAA`",
+        "`A`",
+        "`PTR`",
+        "`CNAME`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`AAAA` asocia un nombre con una dirección IPv6; `A` es para IPv4.",
+      "whyNot": {
+        "1": "`A` solo guarda direcciones IPv4.",
+        "2": "`PTR` se usa en las zonas inversas, de IP a nombre.",
+        "3": "`CNAME` crea un alias hacia otro nombre, no guarda una dirección."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t22",
+      "q": "Tu zona tiene `LPIC2 IN A 192.168.64.120` y `www IN CNAME LPIC2`. ¿Cuál de estas líneas nuevas incumple las reglas?",
+      "options": [
+        "`ftp IN CNAME LPIC2`",
+        "`@ IN MX 0 www.example.com.`",
+        "`@ IN MX 5 LPIC2.example.com.`",
+        "`mail IN A 192.168.64.120`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`www` es un CNAME, y un MX no debe apuntar a un CNAME: debe apuntar a un nombre con registro A.",
+      "whyNot": {
+        "0": "Es otro alias que apunta a un registro A: varios nombres pueden llevar a la misma IP.",
+        "2": "`LPIC2` tiene registro A, así que el MX es correcto.",
+        "3": "Dos registros A pueden tener la misma IP."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l08"
+    },
+    {
+      "id": "cap08-t23",
+      "q": "¿Qué es una reverse zone?",
+      "options": [
+        "Una zona especial que traduce una dirección IP a su FQDN",
+        "Un registro de la zona padre con la IP del name server de una zona hija",
+        "El proceso de copiar la información autoritativa a otro name server",
+        "Una directiva `zone` con `type hint`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La reverse zone hace lo contrario que el DNS normal: de IP a FQDN, con registros PTR y un nombre terminado en `in-addr.arpa`.",
+      "whyNot": {
+        "1": "Eso es un glue record.",
+        "2": "Eso es un zone transfer.",
+        "3": "Eso es la hint zone, la lista de root servers."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l09"
+    },
+    {
+      "id": "cap08-t24",
+      "q": "En la zona `64.168.192.in-addr.arpa` quieres que la IP `192.168.64.115` se resuelva a `web.example.com`. ¿Qué línea añades?",
+      "options": [
+        "`web IN PTR 192.168.64.115`",
+        "`115 IN A web.example.com.`",
+        "`115 IN PTR web.example.com`",
+        "`115 IN PTR web.example.com.`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un PTR empieza por el último octeto de la IP y termina en el FQDN del host con punto final.",
+      "whyNot": {
+        "0": "Está al revés: el PTR empieza por el octeto y acaba en el nombre.",
+        "1": "Un registro `A` va de nombre a IP; en la zona inversa se usa `PTR`.",
+        "2": "Sin punto final, el nombre se considera incompleto y se le añade el `$ORIGIN` de la zona."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l09"
+    },
+    {
+      "id": "cap08-t25",
+      "q": "¿Qué situaciones provocan una transferencia de zona del primario al secundario? (Marca todas las correctas)",
+      "options": [
+        "Se reinicia el BIND del primario",
+        "Arranca el BIND del secundario",
+        "Caduca el tiempo de `refresh` en el secundario",
+        "Pides un refresco manual con `rndc` en el secundario",
+        "Cambias la `severity` del logging del primario"
+      ],
+      "answer": [
+        1,
+        2,
+        3
+      ],
+      "why": "Hay transferencia cuando arranca o se reinicia el BIND del secundario, cuando caduca el `refresh`, cuando se pide con `rndc` en el secundario o cuando el primario manda un NOTIFY.",
+      "whyNot": {
+        "0": "Reiniciar el BIND del primario no provoca ninguna transferencia.",
+        "4": "El logging solo cambia qué se registra; no toca las zonas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l10"
+    },
+    {
+      "id": "cap08-t26",
+      "q": "Sospechas un problema de delegación y quieres ver la resolución desde los root servers hasta el servidor autoritativo, sin usar la caché. ¿Qué ejecutas?",
+      "options": [
+        "`dig +short +identify sybex.com`",
+        "`dig +trace sybex.com`",
+        "`dig -x sybex.com`",
+        "`nslookup -query=ns sybex.com`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`dig +trace` se salta la caché y muestra el camino: root servers, servidores TLD y servidores autoritativos.",
+      "whyNot": {
+        "0": "Da la respuesta corta y quién la ha dado, pero no recorre el camino.",
+        "2": "`-x` es para búsquedas inversas y va seguido de una IP.",
+        "3": "Solo lista los name servers autoritativos del dominio."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap08-l11"
+    },
+    {
+      "id": "cap08-t27",
+      "q": "¿Cuál de estas **no** es una forma recomendada de asegurar BIND?",
+      "options": [
+        "Ejecutar solo BIND en el servidor",
+        "Ejecutar `named` con un usuario que no sea root",
+        "Actualizar BIND una vez al año",
+        "Ocultar la versión con la directiva `version`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las actualizaciones de BIND no van por calendario: hay que instalarlas en cuanto salen.",
+      "whyNot": {
+        "0": "Menos servicios en el servidor significa menos superficie de ataque.",
+        "1": "Con `-u named` o `-u bind`, un atacante no obtiene privilegios de root.",
+        "3": "Ocultar la versión evita que cualquiera la lea con una consulta chaos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l12"
+    },
+    {
+      "id": "cap08-t28",
+      "q": "¿Qué es un servidor DNS Dual Horizon?",
+      "options": [
+        "Un mismo servidor que da respuestas distintas a clientes internos y externos",
+        "Un primario o secundario escondido detrás de un firewall",
+        "Un servidor que es secundario y caching a la vez",
+        "Dos servidores primarios para la misma zona"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Dual Horizon, también llamado split DNS o Split Horizon, es un solo servidor con dos `view`: una para los de dentro y otra para los de fuera.",
+      "whyNot": {
+        "1": "Eso es un servidor stealth o hidden.",
+        "2": "Eso es un servidor híbrido.",
+        "3": "Split DNS es un solo servidor con dos vistas, no dos servidores."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap08-l12"
+    },
+    {
+      "id": "cap08-t29",
+      "q": "Vas a montar a mano una chroot jail para BIND. ¿Qué directorio se suele elegir como su nueva raíz?",
+      "options": [
+        "`/etc/bind/`",
+        "`/chroot/named/`",
+        "`/var/bind/`",
+        "`/etc/named/`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Como nueva raíz de la jaula se suele usar `/chroot/named` o `/chroot/bind`, según la distribución.",
+      "whyNot": {
+        "0": "`/etc/bind/` es la carpeta de configuración y zonas de BIND en Ubuntu.",
+        "2": "`/var/bind/` no se usa como raíz de la jaula.",
+        "3": "`/etc/named/` no se usa como raíz de la jaula."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l12"
+    },
+    {
+      "id": "cap08-t30",
+      "q": "En DNSSEC, ¿cómo se llama la clave que firma digitalmente los resource records de una zona?",
+      "options": [
+        "Key Signing Key (KSK)",
+        "Zone Signing Key (ZSK)",
+        "DNSKEY",
+        "Chain of trust"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La Zone Signing Key firma los registros de la zona; la firma resultante se guarda en un registro RRSIG.",
+      "whyNot": {
+        "0": "La KSK firma la ZSK, no los registros.",
+        "2": "DNSKEY es el tipo de registro donde se guarda la clave pública.",
+        "3": "La chain of trust es el encadenamiento de firmas entre zonas superiores e inferiores."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l13"
+    },
+    {
+      "id": "cap08-t31",
+      "q": "¿Qué utilidad genera tanto claves DNSSEC como claves TSIG?",
+      "options": [
+        "`dnssec-signzone`",
+        "`dnssec-dsfromkey`",
+        "`tsig-keygen`",
+        "`dnssec-keygen`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`dnssec-keygen` crea los dos tipos según las opciones: `-n ZONE` para DNSSEC y `-n HOST` con un algoritmo HMAC para TSIG.",
+      "whyNot": {
+        "0": "`dnssec-signzone` firma una zona a mano; no genera claves.",
+        "1": "`dnssec-dsfromkey` crea el registro DS para la zona padre.",
+        "2": "El libro no la contempla: las claves TSIG las genera con `dnssec-keygen`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap08-l13"
+    },
+    {
+      "id": "cap08-t32",
+      "q": "Configuras TSIG entre primario y secundario con la misma clave, pero las transferencias fallan. Los relojes de los dos servidores difieren varios minutos. ¿Qué haces?",
+      "options": [
+        "Cambiar el algoritmo a HMAC-MD5",
+        "Regenerar la clave con `-n ZONE`",
+        "Activar `dnssec-validation yes`",
+        "Sincronizar los relojes con NTP"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "TSIG usa marcas de tiempo para que nadie reutilice mensajes viejos; si los relojes no coinciden, falla. NTP los sincroniza.",
+      "whyNot": {
+        "0": "HMAC-MD5 ya no es seguro, y el algoritmo no arregla un desfase de reloj.",
+        "1": "`-n ZONE` genera una clave DNSSEC de zona, no una de TSIG.",
+        "2": "`dnssec-validation` valida respuestas DNSSEC; no afecta a TSIG."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap08-l13"
+    }
+  ]
+}

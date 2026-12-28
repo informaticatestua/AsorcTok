@@ -1,0 +1,24 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+# Las dos claves de Supabase que usa la web son públicas por diseño (van dentro del JavaScript que se descarga):
+# este fichero sí se sube para que la compilación de producción las tenga.
+!.env.production
+.vercel/
+*.log
+.DS_Store
+
+# El kit de vídeo es material privado de terceros: nunca se sube.
+Crearvideoviral-PilotoAutomatico/
+.taste-skill/
+
+# Skills de terceros instaladas para desarrollar (se reinstalan con skills-lock.json).
+.claude/skills/
+
+# Voz de las escenas animadas (se regenera con `npm run audio`). La web publicada solo abre
+# las lecciones que ya tienen vídeo, así que no la necesita.
+public/audio/
+
+tsconfig.tsbuildinfo

@@ -1,0 +1,2174 @@
+{
+  "id": "cap06",
+  "order": 6,
+  "block": "almacenamiento",
+  "short": "Cap. 6",
+  "title": "Configuración de red",
+  "summary": "Capas, IP, máscara e IPv6, router, DNS y DHCP, ficheros de Debian y Red Hat, ifconfig, iwconfig, route, ip y diagnóstico con ping, nc y tcpdump.",
+  "lessons": [
+    {
+      "id": "cap06-l01",
+      "title": "WPA no vive donde crees",
+      "concept": "Sabrás qué hace cada una de las cuatro capas del libro y por qué el cifrado WPA es de la capa física.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "WPA es un cifrado, suena a software, y aun así no pertenece ni a la capa de red ni a la de aplicación.",
+          "visual": {
+            "type": "hook",
+            "text": "WPA cifra tu Wi-Fi y no es de la capa de red",
+            "sub": "Entonces, ¿de cuál es?"
+          }
+        },
+        {
+          "say": "El libro reparte la red en cuatro capas. Cada una hace un trabajo y se apoya en la de abajo, como un envío por correo.",
+          "visual": {
+            "type": "table",
+            "title": "El modelo de 4 capas del libro",
+            "headers": [
+              "Capa",
+              "Se ocupa de",
+              "Ejemplos"
+            ],
+            "rows": [
+              [
+                "Física",
+                "El hardware y la señal",
+                "cable, switch, Wi-Fi"
+              ],
+              [
+                "Red",
+                "Llegar a la máquina",
+                "IP, máscara, router"
+              ],
+              [
+                "Transporte",
+                "Llegar a la aplicación",
+                "puertos, TCP, UDP"
+              ],
+              [
+                "Aplicación",
+                "El programa",
+                "HTTP, SSH"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "En una red inalámbrica no hay cable: hay radio entre tu equipo y un punto de acceso, que se identifica con un nombre llamado SSID.",
+          "visual": {
+            "type": "fact",
+            "big": "SSID",
+            "label": "Service Set Identifier: el nombre del punto de acceso",
+            "sub": "Es el «nombre de la Wi-Fi» que eliges al conectarte"
+          }
+        },
+        {
+          "say": "El problema es que la radio llega hasta la calle. Por eso se cifra: solo entra quien tiene la clave correcta.",
+          "visual": {
+            "type": "list",
+            "title": "Cifrado inalámbrico",
+            "items": [
+              "**WEP**: Wired Equivalent Privacy",
+              "**WPA**: Wi-Fi Protected Access",
+              "**WPA2**: la versión 2 de WPA",
+              "Sin la clave correcta, no hay conexión"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: como WPA suena a programa, tientan red o aplicación. Pero protege el acceso al punto de acceso, y eso es capa física.",
+          "visual": {
+            "type": "trap",
+            "text": "WPA es de la capa **física**, no de la de red ni de la de aplicación",
+            "why": "Protege el acceso inalámbrico al punto de acceso; la capa de red solo se ocupa de direcciones como la IP"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l01-q",
+        "q": "Un compañero dice que el SSID y la clave WPA de la oficina «son cosa de la capa de transporte». ¿En qué capa los sitúa el libro?",
+        "options": [
+          "En la capa de red, junto a la dirección IP",
+          "En la capa física, con el hardware inalámbrico",
+          "En la capa de transporte, con los puertos",
+          "En la capa de aplicación, con los programas"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Lo inalámbrico (punto de acceso, SSID y su cifrado WEP, WPA o WPA2) es hardware de conexión: capa física.",
+        "whyNot": {
+          "0": "La capa de red se ocupa de direcciones (IP, máscara, router); no toca la señal de radio.",
+          "2": "Transporte son puertos, TCP y UDP: entregar los datos a la aplicación correcta.",
+          "3": "Aplicación son los programas que usan los datos, como un servidor web."
+        },
+        "src": "libro",
+        "level": 2,
+        "lesson": "cap06-l01"
+      }
+    },
+    {
+      "id": "cap06-l02",
+      "title": "La IP sola no dice en qué red estás",
+      "concept": "Sabrás que una IP tiene parte de red y parte de host, y que es la máscara la que marca la frontera.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Te dan la dirección 192.168.1.10 y te preguntan en qué red está. Con ese número solo, no lo puedes saber.",
+          "visual": {
+            "type": "hook",
+            "text": "Con solo la IP no sabes en qué red estás",
+            "sub": "Falta un segundo número"
+          }
+        },
+        {
+          "say": "Una IP son 32 bits, escritos como cuatro números. Tiene dos partes: la red, común a todos los vecinos, y el host, distinto en cada equipo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Dirección de red",
+              "points": [
+                "**Igual** en toda la red física",
+                "Como la calle de una dirección"
+              ]
+            },
+            "right": {
+              "title": "Dirección de host",
+              "points": [
+                "**Distinta** en cada equipo",
+                "Como el número del portal"
+              ]
+            },
+            "verdict": "IP = red + host. La máscara **no** forma parte de la IP"
+          }
+        },
+        {
+          "say": "La frontera la marca la máscara: otro número de 32 bits con unos en la parte de red y ceros en la de host.",
+          "visual": {
+            "type": "anatomy",
+            "command": "192.168.1.10 máscara 255.255.255.0",
+            "parts": [
+              {
+                "token": "192.168.1",
+                "label": "parte de red: bajo los tres 255"
+              },
+              {
+                "token": ".10",
+                "label": "parte de host: bajo el 0"
+              },
+              {
+                "token": "255.255.255.0",
+                "label": "24 unos seguidos y 8 ceros"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Los unos van siempre seguidos y al principio. Si aparecen salteados o al final, aquello no es una máscara.",
+          "visual": {
+            "type": "table",
+            "title": "¿Es una máscara válida?",
+            "headers": [
+              "Valor",
+              "¿Vale?",
+              "Por qué"
+            ],
+            "rows": [
+              [
+                "255.255.255.0",
+                "Sí",
+                "Unos juntos al inicio"
+              ],
+              [
+                "255.255.0.255",
+                "No",
+                "Unos salteados"
+              ],
+              [
+                "0.255.255.255",
+                "No",
+                "Unos al final"
+              ],
+              [
+                "192.168.1.0",
+                "No",
+                "Es una red, no máscara"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Atajo: contar los unos. Veinticuatro unos se escriben barra veinticuatro, la notación CIDR. Aun así, los ficheros de Linux siguen usando la máscara.",
+          "visual": {
+            "type": "fact",
+            "big": "/24",
+            "label": "CIDR: 192.168.1.0/24 = red 192.168.1.0 con máscara 255.255.255.0",
+            "sub": "Los ficheros de configuración de Linux siguen usando la máscara"
+          }
+        },
+        {
+          "say": "En el examen: lo que define la red a la que estás conectado es la máscara, no la IP sola.",
+          "visual": {
+            "type": "trap",
+            "text": "Lo que define tu red es la **máscara**, no la IP sola",
+            "why": "Sin máscara no se sabe qué parte de la IP es red y cuál es host"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l02-q",
+        "q": "Dos equipos tienen las IP 192.168.1.20 y 192.168.1.99, ambos con máscara 255.255.255.0. ¿Qué afirmación es correcta?",
+        "options": [
+          "Comparten la dirección de red 192.168.1.0 y solo cambia la parte de host",
+          "Están en redes distintas porque el último número es diferente",
+          "Tienen la misma parte de host y distinta parte de red",
+          "No se puede saber sin conocer el router por defecto"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Con 255.255.255.0 los tres primeros números son la red: los dos están en 192.168.1.0 y se distinguen por el host (20 y 99).",
+        "whyNot": {
+          "1": "El último número es justo la parte de host, que debe ser distinta en cada equipo de la misma red.",
+          "2": "Es al revés: la red (192.168.1) coincide y el host (20 y 99) cambia.",
+          "3": "El router no define la red: la máscara ya dice qué parte es red."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l02"
+      }
+    },
+    {
+      "id": "cap06-l03",
+      "title": "IPv6: dirección sin que nadie te la dé",
+      "concept": "Sabrás que IPv6 usa 128 bits en hexadecimal y que la dirección link local fe80:: se genera sola a partir de la MAC.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Enchufas un equipo con IPv6, no configuras nada, y ya tiene una dirección con la que habla con su red local.",
+          "visual": {
+            "type": "hook",
+            "text": "Nadie le ha dado una IP, y ya tiene dirección",
+            "sub": "Así funciona IPv6"
+          }
+        },
+        {
+          "say": "IPv6 usa 128 bits, cuatro veces más que IPv4. Se escribe en hexadecimal: ocho grupos de cuatro cifras separados por dos puntos.",
+          "visual": {
+            "type": "fact",
+            "big": "128 bits",
+            "label": "Tamaño de una dirección IPv6 (IPv4 usa 32)",
+            "sub": "Ocho grupos de cuatro cifras hexadecimales separados por «:»"
+          }
+        },
+        {
+          "say": "Para acortarla, un tramo de grupos a cero se puede saltar escribiendo dos veces dos puntos seguidos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "fed1::08d3:1319:8a2e:0370:7334",
+            "parts": [
+              {
+                "token": "fed1",
+                "label": "primer grupo"
+              },
+              {
+                "token": "::",
+                "label": "aquí se omiten dos grupos 0000"
+              },
+              {
+                "token": "7334",
+                "label": "octavo grupo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Hay dos tipos. La link local la pone el propio equipo: red fe80 y host sacado de la MAC. La global se asigna como en IPv4.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Link local",
+              "points": [
+                "La pone el equipo **solo**",
+                "Red siempre `fe80::`",
+                "Host sacado de la **MAC**",
+                "Solo para la red local"
+              ]
+            },
+            "right": {
+              "title": "Global",
+              "points": [
+                "Se asigna como en IPv4",
+                "Red única + host único",
+                "Para ir más allá de la red local"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Míralo en ifconfig: junto a la IPv4 aparece una línea inet6 que empieza por fe80.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ifconfig eth0"
+              },
+              {
+                "out": "inet addr:192.168.1.67  Mask:255.255.255.0"
+              },
+              {
+                "out": "inet6 addr: fe80::a00:27ff:feb0:e302/64 Scope:Link"
+              },
+              {
+                "note": "fe80:: = link local, generada desde la MAC"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cuidado con el sesenta y cuatro: muchas redes usan 64 bits para la red y 64 para el host, pero la dirección completa tiene 128.",
+          "visual": {
+            "type": "trap",
+            "text": "Una dirección IPv6 tiene **128** bits, no 64",
+            "why": "64 suele ser solo la parte de red; 32 son los bits de IPv4"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l03-q",
+        "q": "En `ifconfig` ves `inet6 addr: fe80::a00:27ff:feb0:e302/64 Scope:Link`, aunque nunca has configurado IPv6. ¿De dónde sale?",
+        "options": [
+          "Se la ha dado un servidor DHCP de la red",
+          "Es la link local que genera el propio equipo a partir de su MAC",
+          "Es la dirección global que asigna el router por defecto",
+          "Es la dirección de loopback de la interfaz eth0"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Las direcciones que empiezan por `fe80::` son link local: el software IPv6 las asigna solo, sacando la parte de host de la MAC.",
+        "whyNot": {
+          "0": "La link local no necesita ningún servidor: la genera el propio equipo.",
+          "2": "Una global tiene una red única asignada; la red `fe80::` es siempre la de link local.",
+          "3": "El loopback es la interfaz `lo` (127.0.0.1, y `::1` en IPv6), no eth0."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l03"
+      }
+    },
+    {
+      "id": "cap06-l04",
+      "title": "Router, DNS y DHCP: quién hace qué",
+      "concept": "Sabrás para qué sirven el router por defecto y el servidor DNS, y cuándo conviene DHCP o una dirección estática.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu equipo solo sabe hablar con los de su red. Y aun así abres webs del otro lado del mundo.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu equipo solo habla con sus vecinos… y abre webs de todo el mundo",
+            "sub": "Alguien saca sus paquetes fuera"
+          }
+        },
+        {
+          "say": "Para salir de tu red hace falta un router. El que la conecta con el resto se llama router por defecto, o puerta de enlace.",
+          "visual": {
+            "type": "table",
+            "title": "Lo mínimo para comunicarte",
+            "headers": [
+              "Dato",
+              "Ejemplo"
+            ],
+            "rows": [
+              [
+                "Dirección de host",
+                "192.168.20.5"
+              ],
+              [
+                "Máscara de red",
+                "255.255.255.0"
+              ],
+              [
+                "Puerta de enlace",
+                "192.168.20.1"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Para usar nombres necesitas otro dato: la dirección de un servidor DNS, que traduce cada nombre a su IP, como la agenda del móvil.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Router por defecto",
+              "points": [
+                "**Encamina** hacia redes remotas",
+                "Es una IP de tu propia red"
+              ]
+            },
+            "right": {
+              "title": "Servidor DNS",
+              "points": [
+                "**Traduce** nombres a direcciones IP",
+                "No encamina ningún paquete"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Apuntar a mano cada IP es un lío, y es fácil repetir una. DHCP lo resuelve: un servidor te lo da todo hecho.",
+          "visual": {
+            "type": "flow",
+            "title": "Así trabaja DHCP",
+            "steps": [
+              {
+                "label": "El cliente arranca",
+                "sub": "Usa una dirección temporal"
+              },
+              {
+                "label": "Pregunta al servidor",
+                "sub": "El servidor DHCP de la red"
+              },
+              {
+                "label": "Recibe la configuración",
+                "sub": "IP, máscara, puerta de enlace y DNS"
+              },
+              {
+                "label": "Al reiniciar",
+                "sub": "Puede recibir otra IP, siempre única"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para clientes, perfecto. Los servidores necesitan una IP fija para que los encuentren siempre: una dirección estática.",
+          "visual": {
+            "type": "fact",
+            "big": "Estática",
+            "label": "Los servidores se configuran a mano, con una IP fija",
+            "sub": "DHCP permite reservar direcciones, pero a mano es lo más seguro"
+          }
+        },
+        {
+          "say": "No confundas: el hostname es el nombre de tu propio equipo. Quien convierte nombres en direcciones es el servidor DNS.",
+          "visual": {
+            "type": "trap",
+            "text": "El **hostname** no traduce nombres: eso lo hace el **servidor DNS**",
+            "why": "El hostname solo es el nombre de tu equipo; el router encamina y la máscara define la red"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l04-q",
+        "q": "Tu equipo se comunica sin problema con cualquier máquina de su red 192.168.20.0, pero ninguna de otra red le contesta. ¿Qué ajuste revisas primero?",
+        "options": [
+          "El servidor DNS",
+          "El nombre de host del equipo",
+          "El router por defecto",
+          "La dirección de loopback"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Para llegar a otras redes los paquetes tienen que salir por el router por defecto; si falta o está mal, solo funciona la red local.",
+        "whyNot": {
+          "0": "El DNS traduce nombres; aquí falla llegar a otras redes, no resolver nombres.",
+          "1": "El hostname solo identifica a tu equipo; no decide por dónde salen los paquetes.",
+          "3": "El loopback sirve para que los programas del mismo equipo hablen entre sí; no sale a ninguna red."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l04"
+      }
+    },
+    {
+      "id": "cap06-l05",
+      "title": "Llegar a la máquina no basta",
+      "concept": "Sabrás que la capa de transporte entrega los datos a la aplicación por su puerto, y en qué se diferencian TCP y UDP.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "El paquete ya ha llegado a la máquina correcta. Y aun así no sabe a qué programa tiene que entregarse.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu paquete llegó al servidor y no sabe a qué programa ir",
+            "sub": "Le falta el número de piso"
+          }
+        },
+        {
+          "say": "De eso se ocupa la capa de transporte, con los puertos. La IP es la dirección del edificio; el puerto, el piso donde vive cada aplicación.",
+          "visual": {
+            "type": "fact",
+            "big": "Puerto",
+            "label": "Número que identifica a la aplicación dentro del servidor",
+            "sub": "IP = el edificio · puerto = el piso"
+          }
+        },
+        {
+          "say": "Hay dos protocolos. TCP comprueba que cada trozo llega: fiable, pero más lento. UDP envía y confía en la suerte: ligero, ideal para voz y vídeo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "TCP",
+              "points": [
+                "**Garantiza** la entrega",
+                "Comprueba cada trozo, en los dos sentidos",
+                "Más control: más lento"
+              ]
+            },
+            "right": {
+              "title": "UDP",
+              "points": [
+                "**No** garantiza la entrega",
+                "Ligero y más rápido",
+                "Ideal para voz y vídeo en tiempo real"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Para que el cliente sepa a qué piso llamar, las aplicaciones habituales tienen puertos bien conocidos.",
+          "visual": {
+            "type": "table",
+            "title": "Puertos bien conocidos",
+            "headers": [
+              "Puerto",
+              "Protocolo",
+              "Aplicación"
+            ],
+            "rows": [
+              [
+                "22",
+                "TCP",
+                "SSH"
+              ],
+              [
+                "25",
+                "TCP",
+                "SMTP (correo)"
+              ],
+              [
+                "53",
+                "UDP",
+                "DNS"
+              ],
+              [
+                "80",
+                "TCP",
+                "HTTP (web)"
+              ],
+              [
+                "443",
+                "TCP",
+                "HTTPS"
+              ]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "El servidor escucha en su puerto y el cliente llama a ese puerto. Es el modelo cliente servidor de casi todas las aplicaciones.",
+          "visual": {
+            "type": "list",
+            "title": "Cliente/servidor",
+            "items": [
+              "El **servidor** escucha en un puerto concreto",
+              "El **cliente** necesita la IP **y** el puerto",
+              "Ejemplo: un servidor web escucha en el 80"
+            ]
+          }
+        },
+        {
+          "say": "Trampa típica: ni ICMP, ni DNS, ni DHCP garantizan la entrega. El único protocolo de transporte que la garantiza es TCP.",
+          "visual": {
+            "type": "trap",
+            "text": "Solo **TCP** garantiza la entrega; UDP no, e ICMP tampoco",
+            "why": "ICMP lleva mensajes de control; DNS y DHCP ni siquiera son protocolos de transporte"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l05-q",
+        "q": "Tienes dos tráficos: una copia de datos en la que no puede perderse nada y una videollamada en tiempo real. ¿Qué protocolo de transporte encaja con cada uno?",
+        "options": [
+          "TCP para la copia de datos y UDP para la videollamada",
+          "UDP para la copia de datos y TCP para la videollamada",
+          "TCP para los dos, porque UDP no usa puertos",
+          "ICMP para la copia de datos y UDP para la videollamada"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "TCP garantiza la entrega (lo que necesita la copia); UDP es más ligero y un paquete perdido en voz o vídeo es solo un pequeño corte.",
+        "whyNot": {
+          "1": "Es al revés: UDP no garantiza que llegue todo, justo lo que la copia necesita.",
+          "2": "UDP también usa puertos (DNS, por ejemplo, va por el 53/UDP).",
+          "3": "ICMP solo lleva mensajes de control y no garantiza la entrega."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l05"
+      }
+    },
+    {
+      "id": "cap06-l06",
+      "title": "Cada familia guarda la red en su sitio",
+      "concept": "Sabrás dónde guardan la configuración de red Debian y Red Hat, y cómo se pide una IP fija o por DHCP en cada una.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Copias la red de un Debian a un Red Hat y no funciona. No es culpa tuya: cada familia usa sus propios ficheros.",
+          "visual": {
+            "type": "hook",
+            "text": "La misma red, y cada distribución la guarda en un sitio",
+            "sub": "No hay un estándar único"
+          }
+        },
+        {
+          "say": "Debian usa un único fichero, interfaces. Red Hat usa un directorio, network scripts, con varios ficheros dentro.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Debian",
+              "points": [
+                "`/etc/network/interfaces`",
+                "Es un **fichero**"
+              ]
+            },
+            "right": {
+              "title": "Red Hat",
+              "points": [
+                "`/etc/sysconfig/network-scripts`",
+                "Es un **directorio**"
+              ]
+            },
+            "verdict": "OpenSUSE usa otro más: `/etc/sysconfig/network`"
+          }
+        },
+        {
+          "say": "En Debian cada interfaz se define con iface. Detrás va inet para IPv4, y static si la dirección la pones tú.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/network/interfaces",
+            "lines": [
+              "auto eth0",
+              "iface eth0 inet static",
+              "    address 192.168.1.77",
+              "    netmask 255.255.255.0",
+              "    gateway 192.168.1.254"
+            ],
+            "highlight": [
+              1
+            ],
+            "note": "`auto eth0` activa la interfaz, pero no le da ninguna dirección"
+          }
+        },
+        {
+          "say": "Para pedirla al servidor DHCP, cambias static por dhcp. Con inet6 auto solo obtienes la link local de IPv6.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/network/interfaces",
+            "lines": [
+              "auto eth0",
+              "iface eth0 inet dhcp",
+              "iface eth0 inet6 dhcp"
+            ],
+            "highlight": [
+              1
+            ],
+            "note": "Solo link local IPv6: `iface eth0 inet6 auto`"
+          }
+        },
+        {
+          "say": "Red Hat lo reparte en dos ficheros. En ifcfg eth0 van la IP y la máscara; en el fichero network, el hostname y la puerta de enlace.",
+          "visual": {
+            "type": "file",
+            "path": "network-scripts/ifcfg-eth0",
+            "lines": [
+              "DEVICE=\"eth0\"",
+              "ONBOOT=yes",
+              "BOOTPROTO=static",
+              "IPADDR=192.168.1.77",
+              "NETMASK=255.255.255.0"
+            ],
+            "highlight": [
+              3,
+              4
+            ],
+            "note": "El fichero `network` lleva `HOSTNAME=` y `GATEWAY=`"
+          }
+        },
+        {
+          "say": "La trampa: el formato variable igual a valor es de Red Hat. En Debian, la IP dinámica es iface eth0 inet dhcp.",
+          "visual": {
+            "type": "trap",
+            "text": "IP dinámica en Debian: `iface eth0 inet dhcp`, no `BOOTPROTO=`",
+            "why": "`BOOTPROTO` es de Red Hat; `inet static` es fija e `inet6 auto` da solo una link local"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l06-q",
+        "q": "En un CentOS quieres cambiar la máscara de eth0 y, después, la puerta de enlace por defecto. ¿Qué ficheros tocas?",
+        "options": [
+          "`network` para la máscara e `ifcfg-eth0` para la puerta de enlace",
+          "`/etc/network/interfaces` para las dos cosas",
+          "`ifcfg-eth0` para la máscara y `network` para la puerta de enlace",
+          "`/etc/resolv.conf` para las dos cosas"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "En Red Hat y derivadas, `ifcfg-eth0` define la IP y la máscara de la interfaz, y el fichero `network` el hostname y el router por defecto.",
+        "whyNot": {
+          "0": "Están cruzados: la máscara va en `ifcfg-eth0` y la puerta de enlace en `network`.",
+          "1": "Ese es el fichero de Debian; Red Hat usa `/etc/sysconfig/network-scripts`.",
+          "3": "`/etc/resolv.conf` solo guarda los servidores DNS y los dominios de búsqueda."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l06"
+      }
+    },
+    {
+      "id": "cap06-l07",
+      "title": "El fichero que va antes que el DNS",
+      "concept": "Sabrás que los servidores DNS se apuntan en /etc/resolv.conf y que /etc/hosts se consulta antes de preguntar al DNS.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Hay un fichero que Linux consulta antes de preguntar al servidor DNS. Y lo puedes rellenar tú a mano.",
+          "visual": {
+            "type": "hook",
+            "text": "Linux mira un fichero **antes** de preguntar al DNS",
+            "sub": "Y lo escribes tú"
+          }
+        },
+        {
+          "say": "Primero, dónde se apunta el servidor DNS. Aquí todas las distribuciones coinciden: en resolv.conf, con una línea nameserver por cada servidor.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/resolv.conf",
+            "lines": [
+              "domain mydomain.com",
+              "search mytest.com",
+              "nameserver 192.168.1.1"
+            ],
+            "highlight": [
+              2
+            ],
+            "note": "Varios servidores DNS = varias líneas `nameserver`"
+          }
+        },
+        {
+          "say": "Y el atajo: en el fichero hosts apuntas a mano el nombre y la IP de los equipos que más usas. Linux lo mira primero, como un pósit en el monitor.",
+          "visual": {
+            "type": "flow",
+            "title": "Cómo se resuelve un nombre",
+            "steps": [
+              {
+                "label": "Escribes un nombre"
+              },
+              {
+                "label": "Mira `/etc/hosts`",
+                "sub": "Si está ahí, usa esa IP"
+              },
+              {
+                "label": "Pregunta al DNS",
+                "sub": "El `nameserver` de `/etc/resolv.conf`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El nombre de tu propio equipo va aparte: en hostname en casi todas las distribuciones, y en Red Hat, dentro del fichero network.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Dato",
+              "Dónde va"
+            ],
+            "rows": [
+              [
+                "Servidores DNS",
+                "/etc/resolv.conf"
+              ],
+              [
+                "Atajos nombre → IP",
+                "/etc/hosts"
+              ],
+              [
+                "Nombre del equipo",
+                "/etc/hostname"
+              ],
+              [
+                "Ídem en Red Hat",
+                "network (HOSTNAME=)"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Ojo con los nombres parecidos: hosts allow y hosts deny no tienen nada que ver con el DNS. Son las listas de acceso de tcp wrappers.",
+          "visual": {
+            "type": "trap",
+            "text": "`/etc/hosts.allow` y `/etc/hosts.deny` **no** son del DNS",
+            "why": "Son la lista blanca y la negra de `tcp_wrappers`; los servidores DNS van en `/etc/resolv.conf`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l07-q",
+        "q": "Tu red estrena un segundo servidor DNS, 192.168.1.2, y quieres que el sistema también lo use. ¿Qué haces?",
+        "options": [
+          "Añadir `192.168.1.2` en `/etc/hosts.allow`",
+          "Añadir `192.168.1.2` a la línea `search` de `/etc/resolv.conf`",
+          "Escribir `nameserver 192.168.1.2` en `/etc/hosts`",
+          "Añadir otra línea `nameserver 192.168.1.2` en `/etc/resolv.conf`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Cada servidor DNS se declara con su propia línea `nameserver` en `/etc/resolv.conf`; con varios servidores, varias líneas.",
+        "whyNot": {
+          "0": "`hosts.allow` es la lista blanca de `tcp_wrappers`: controla accesos, no resuelve nombres.",
+          "1": "`search` lleva dominios donde buscar nombres, no direcciones de servidores.",
+          "2": "`/etc/hosts` solo admite parejas IP y nombre de equipos concretos; no declara servidores DNS."
+        },
+        "src": "libro",
+        "level": 2,
+        "lesson": "cap06-l07"
+      }
+    },
+    {
+      "id": "cap06-l08",
+      "title": "ifconfig y la interfaz que no existe",
+      "concept": "Sabrás leer ifconfig, qué es la interfaz de loopback y cómo asignar IP y máscara en el orden correcto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu equipo tiene una interfaz de red sin ningún hardware detrás. Y tus programas la usan todos los días.",
+          "visual": {
+            "type": "hook",
+            "text": "Esta interfaz de red no tiene hardware detrás",
+            "sub": "Y tus programas la usan a diario"
+          }
+        },
+        {
+          "say": "Para ver tus interfaces, ifconfig sin nada. Aquí salen dos: eth0, la tarjeta de cable, y otra llamada lo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ifconfig"
+              },
+              {
+                "out": "eth0   Link encap:Ethernet  HWaddr 08:00:27:b0:e3:02"
+              },
+              {
+                "out": "       inet addr:192.168.1.67  Mask:255.255.255.0"
+              },
+              {
+                "out": "lo     Link encap:Local Loopback"
+              },
+              {
+                "out": "       inet addr:127.0.0.1  Mask:255.0.0.0"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Lo es la interfaz de loopback. Es virtual: sirve para que un programa hable con otro del mismo equipo como si estuvieran en red.",
+          "visual": {
+            "type": "fact",
+            "big": "127.0.0.1",
+            "label": "Dirección de loopback (interfaz `lo`)",
+            "sub": "Programas del mismo equipo hablando por red, sin salir de él"
+          }
+        },
+        {
+          "say": "Si una interfaz no tiene dirección, se la pones con ifconfig: primero la interfaz, luego la IP, la palabra netmask y la máscara.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ifconfig eth0 up 192.168.1.67 netmask 255.255.255.0",
+                "root": true
+              },
+              {
+                "note": "Orden: interfaz → IP → netmask → máscara"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Up la activa al terminar; down pone la dirección pero la deja apagada. Ambos son opcionales. Para una ya configurada, ifup e ifdown.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "up",
+              "points": [
+                "Configura **y activa**",
+                "Opcional"
+              ]
+            },
+            "right": {
+              "title": "down",
+              "points": [
+                "Configura pero la deja **apagada**",
+                "También opcional"
+              ]
+            },
+            "verdict": "`ifup` / `ifdown`: subir o bajar una interfaz **ya configurada**"
+          }
+        },
+        {
+          "say": "En el examen verás ifconfig up seguido de IP y máscara. Parece bien, pero le falta lo esencial: el nombre de la interfaz.",
+          "visual": {
+            "type": "trap",
+            "text": "`ifconfig up 192.168.1.50 netmask 255.255.255.0` está **mal**",
+            "why": "Falta la interfaz. El orden es interfaz → IP → `netmask` → máscara; `up` y `down` son opcionales"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l08-q",
+        "q": "Quieres dejar preparada eth0 con la IP 192.168.1.50 y máscara 255.255.255.0, pero sin activarla todavía. ¿Qué ejecutas?",
+        "options": [
+          "`ifconfig down 192.168.1.50 netmask 255.255.255.0`",
+          "`ifconfig eth0 down 192.168.1.50 netmask 255.255.255.0`",
+          "`ifconfig eth0 255.255.255.0 192.168.1.50 down`",
+          "`ifdown eth0 192.168.1.50 netmask 255.255.255.0`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Lleva interfaz, IP, `netmask` y máscara en orden; `down` asigna la dirección y deja la interfaz desactivada.",
+        "whyNot": {
+          "0": "Le falta la interfaz: `ifconfig` no sabría a qué tarjeta poner la dirección.",
+          "2": "Orden incorrecto y sin la palabra `netmask` delante de la máscara.",
+          "3": "`ifdown` solo baja una interfaz ya configurada; no asigna direcciones."
+        },
+        "src": "libro",
+        "level": 2,
+        "lesson": "cap06-l08"
+      }
+    },
+    {
+      "id": "cap06-l09",
+      "title": "iwconfig no te enseña las Wi-Fi",
+      "concept": "Sabrás listar redes inalámbricas con iwlist y conectarte a una con iwconfig, essid y key.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Quieres ver las Wi-Fi de tu zona y escribes iwconfig. No te las enseña: no es su trabajo.",
+          "visual": {
+            "type": "hook",
+            "text": "`iwconfig` no te enseña las Wi-Fi que te rodean",
+            "sub": "Para eso hay otro comando"
+          }
+        },
+        {
+          "say": "Para listar todas las señales que detecta tu tarjeta está iwlist: le das la interfaz inalámbrica y la opción scan.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "iwlist wlan0 scan"
+              },
+              {
+                "note": "Lista las redes inalámbricas que detecta la tarjeta"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ya sabes cómo se llama tu red. Ahora iwconfig conecta la tarjeta a ese punto de acceso con su nombre y su clave.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "iwconfig wlan0 essid \"MyNetwork\" key s:mypassword",
+                "root": true
+              },
+              {
+                "note": "Primero el punto de acceso; después, la IP con ifconfig"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Essid es el nombre y key, la clave. La ese con dos puntos indica que la escribes en texto normal; sin ella, va en hexadecimal.",
+          "visual": {
+            "type": "list",
+            "title": "Las piezas de iwconfig",
+            "items": [
+              "`essid`: el **SSID** del punto de acceso",
+              "`key`: la clave de cifrado",
+              "`s:` delante: clave en texto ASCII",
+              "Sin `s:`: la clave va en hexadecimal"
+            ]
+          }
+        },
+        {
+          "say": "El orden importa: primero buscas la red, luego te conectas, y solo después le pones la IP a la interfaz.",
+          "visual": {
+            "type": "flow",
+            "title": "Conectar por Wi-Fi",
+            "steps": [
+              {
+                "label": "`iwlist wlan0 scan`",
+                "sub": "Ves qué redes hay"
+              },
+              {
+                "label": "`iwconfig wlan0 essid`…",
+                "sub": "Te conectas con nombre y clave"
+              },
+              {
+                "label": "`ifconfig wlan0` …",
+                "sub": "Ahora sí: IP y máscara"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para el test: iwlist lista las redes, iwconfig configura una. Y el nombre se da con essid, no con key ni con channel.",
+          "visual": {
+            "type": "trap",
+            "text": "Listar redes: `iwlist`. Conectarte: `iwconfig` con `essid` y `key`",
+            "why": "`iwconfig` sin argumentos solo enseña la configuración actual; `channel` es la frecuencia, no el nombre"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l09-q",
+        "q": "Quieres conectar wlan0 al punto de acceso «Lab3», cuya clave conoces en texto normal (clave123). ¿Qué orden es correcta?",
+        "options": [
+          "`iwconfig wlan0 key \"Lab3\" essid s:clave123`",
+          "`iwlist wlan0 essid \"Lab3\" key s:clave123`",
+          "`iwconfig wlan0 essid \"Lab3\" key s:clave123`",
+          "`iwconfig wlan0 essid \"Lab3\" key clave123`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`essid` lleva el nombre del punto de acceso y `key` la clave; el prefijo `s:` permite escribirla en texto ASCII.",
+        "whyNot": {
+          "0": "Están cruzados: `key` es la clave y `essid` el nombre de la red.",
+          "1": "`iwlist` solo lista las redes detectadas (`scan`); no conecta a ninguna.",
+          "3": "Sin `s:` la clave se interpreta en hexadecimal, y `clave123` no lo es."
+        },
+        "src": "libro",
+        "level": 2,
+        "lesson": "cap06-l09"
+      }
+    },
+    {
+      "id": "cap06-l10",
+      "title": "ifconfig nunca pondrá tu router",
+      "concept": "Sabrás poner y leer el router por defecto con route, y que ip hace a la vez lo de ifconfig y lo de route.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Con ifconfig pones la IP y la máscara, pero nunca el router por defecto.",
+          "visual": {
+            "type": "hook",
+            "text": "Con `ifconfig` nunca pondrás el router por defecto",
+            "sub": "Necesitas otro comando… o uno que lo haga todo"
+          }
+        },
+        {
+          "say": "Para eso está route. Añades una ruta, dices que es la de por defecto y le das la IP de la puerta de enlace.",
+          "visual": {
+            "type": "anatomy",
+            "command": "route add default gw 192.168.1.1",
+            "parts": [
+              {
+                "token": "add",
+                "label": "añade una ruta (`del` la borra)"
+              },
+              {
+                "token": "default",
+                "label": "es la ruta por defecto"
+              },
+              {
+                "token": "gw",
+                "label": "gateway: puerta de enlace"
+              },
+              {
+                "token": "192.168.1.1",
+                "label": "la IP del router"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Route sin nada enseña la tabla de rutas. Tu red local va directa; todo lo demás, hacia la puerta de enlace.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "route"
+              },
+              {
+                "out": "Destination  Gateway        Genmask        Iface"
+              },
+              {
+                "out": "default      192.168.1.254  0.0.0.0        eth0"
+              },
+              {
+                "out": "192.168.1.0  *              255.255.255.0  eth0"
+              },
+              {
+                "note": "`*` = red local: no hace falta puerta de enlace"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Hay un comando más nuevo que lo hace todo: ip. Muestra y establece la dirección, la máscara y también las rutas.",
+          "visual": {
+            "type": "table",
+            "title": "¿Quién configura qué?",
+            "headers": [
+              "Comando",
+              "IP y máscara",
+              "Router"
+            ],
+            "rows": [
+              [
+                "ifconfig",
+                "Sí",
+                "No"
+              ],
+              [
+                "route",
+                "No",
+                "Sí"
+              ],
+              [
+                "ip",
+                "Sí",
+                "Sí"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Con ip addr show ves direcciones y máscaras; con ip route show, las rutas. Para lo inalámbrico existe iw.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ip addr show"
+              },
+              {
+                "note": "Direcciones IP y máscaras"
+              },
+              {
+                "cmd": "ip route show"
+              },
+              {
+                "note": "Rutas, router por defecto incluido"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ifconfig parece el comando completo, pero no toca el router. El único que muestra y pone las tres cosas es ip.",
+          "visual": {
+            "type": "trap",
+            "text": "Solo `ip` muestra **y** pone IP, máscara y router por defecto",
+            "why": "`ifconfig` no pone el router, `route` no pone la IP e `ifup` solo activa una interfaz"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l10-q",
+        "q": "La tabla de `route` muestra `default 192.168.1.254 … eth0` y `192.168.1.0 * 255.255.255.0 … eth0`. Envías un paquete a 74.125.21.103. ¿Qué camino sigue?",
+        "options": [
+          "Sale directo por eth0, sin router, como si fuera la red local",
+          "Sale por la interfaz `lo`, porque no hay ruta para esa red",
+          "Se descarta, porque falta una ruta concreta para esa red",
+          "Sale por eth0 hacia el router 192.168.1.254"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "74.125.21.103 no pertenece a la red 192.168.1.0, así que se aplica la ruta `default`: se entrega a la puerta de enlace 192.168.1.254.",
+        "whyNot": {
+          "0": "Solo va directo lo que pertenece a 192.168.1.0 (la línea con `*`).",
+          "1": "`lo` es el loopback del propio equipo; para lo desconocido está la ruta por defecto.",
+          "2": "La ruta `default` existe precisamente para todo lo que no tiene ruta propia."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l10"
+      }
+    },
+    {
+      "id": "cap06-l11",
+      "title": "Tu ping calla y el servidor está vivo",
+      "concept": "Sabrás el orden del diagnóstico básico y qué te dicen ping, traceroute y mtr (y qué no te dicen).",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Haces ping a un servidor, no contesta nada, y resulta que está encendido y funcionando perfectamente.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu `ping` no responde y el servidor está encendido",
+            "sub": "No es un fallo de la red"
+          }
+        },
+        {
+          "say": "Primero, el orden lógico, de abajo arriba: si el kernel ve la tarjeta, si ves a tus vecinos, si llegas al destino y por dónde pasas.",
+          "visual": {
+            "type": "flow",
+            "title": "Diagnóstico de abajo arriba",
+            "steps": [
+              {
+                "label": "`dmesg`",
+                "sub": "¿El kernel inicializó la tarjeta?"
+              },
+              {
+                "label": "`arp`",
+                "sub": "¿Qué MAC tiene cada IP vecina?"
+              },
+              {
+                "label": "`ping`",
+                "sub": "¿Llego al destino?"
+              },
+              {
+                "label": "`traceroute` / `mtr`",
+                "sub": "¿Por qué routers paso?"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ping envía paquetes ICMP y espera el eco. No para hasta que pulsas control ce; con la opción ce y un número, envía solo esos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ping 10.0.2.2"
+              },
+              {
+                "out": "64 bytes from 10.0.2.2: icmp_seq=1 ttl=63 time=14.6 ms"
+              },
+              {
+                "out": "7 packets transmitted, 7 received, 0% packet loss"
+              },
+              {
+                "note": "Sigue hasta Ctrl+C · con `-c N` envía solo N"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Traceroute lista cada router del camino, cada salto, con lo que tarda. Mtr junta traceroute y ping en una pantalla que se actualiza en tiempo real.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "traceroute",
+              "points": [
+                "Lista los routers del camino",
+                "Cada uno es un **salto** (hop)",
+                "Tiempo hasta cada salto"
+              ]
+            },
+            "right": {
+              "title": "mtr",
+              "points": [
+                "**traceroute + ping** juntos",
+                "Se actualiza en tiempo real",
+                "Pérdidas por salto (`Loss%`)"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Y la respuesta al gancho: muchos equipos no responden a ICMP porque se usa en ataques de denegación de servicio. Que calle no prueba que esté apagado.",
+          "visual": {
+            "type": "trap",
+            "text": "Un `ping` sin respuesta **no** demuestra que el equipo esté apagado",
+            "why": "Muchos equipos ignoran ICMP porque se usa en ataques de denegación de servicio (DoS)"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l11-q",
+        "q": "Llegas a tu router pero una web remota va a tirones. Quieres ver en qué salto se pierden paquetes, con los datos actualizándose en directo. ¿Qué usas?",
+        "options": [
+          "`mtr`",
+          "`ping`",
+          "`arp`",
+          "`dmesg`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`mtr` combina `traceroute` y `ping`: sigue enviando pings a cada router del camino y muestra las pérdidas por salto en tiempo real.",
+        "whyNot": {
+          "1": "`ping` solo prueba el destino final; no te dice por qué routers pasas ni dónde se pierden.",
+          "2": "`arp` enseña la tabla de MAC de tu red local; no mira el camino hacia fuera.",
+          "3": "`dmesg` muestra mensajes del kernel, como la inicialización de la tarjeta; no mide el camino."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap06-l11"
+      }
+    },
+    {
+      "id": "cap06-l12",
+      "title": "Quién envía, quién escucha y quién mira",
+      "concept": "Sabrás simular un servidor y un cliente con nc y distinguirlo de netstat, nmap y tcpdump, que solo observan.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor web todavía no está instalado, y ya puedes comprobar si le llegan conexiones al puerto 80.",
+          "visual": {
+            "type": "hook",
+            "text": "Sin servidor web instalado, y ya recibes conexiones en el 80",
+            "sub": "Con un comando de dos letras"
+          }
+        },
+        {
+          "say": "Es nc, netcat. En un equipo escucha en un puerto; desde otro te conectas a esa IP y puerto, y lo que escribes aparece al otro lado.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "note": "Equipo A, el servidor"
+              },
+              {
+                "cmd": "nc -l 8000"
+              },
+              {
+                "note": "Equipo B, el cliente"
+              },
+              {
+                "cmd": "nc 192.168.1.77 8000"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para hacerte pasar por un servidor web, escuchas en el puerto de HTTP. Por defecto va por TCP; con la opción u, por UDP.",
+          "visual": {
+            "type": "anatomy",
+            "command": "nc -l 80",
+            "parts": [
+              {
+                "token": "-l",
+                "label": "listen: escucha, modo servidor"
+              },
+              {
+                "token": "80",
+                "label": "puerto de HTTP: simulas un servidor web"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Nc envía datos de verdad. Las demás observan: netstat, quién escucha en tu equipo; nmap escanea otros equipos; tcpdump captura paquetes.",
+          "visual": {
+            "type": "table",
+            "title": "Cada herramienta, una tarea",
+            "headers": [
+              "Comando",
+              "Qué hace"
+            ],
+            "rows": [
+              [
+                "`ping`",
+                "Envía ICMP"
+              ],
+              [
+                "`nc`",
+                "Cliente o servidor"
+              ],
+              [
+                "`netstat -l`",
+                "Quién escucha aquí"
+              ],
+              [
+                "`nmap`",
+                "Escanea otros equipos"
+              ],
+              [
+                "`tcpdump`",
+                "Captura paquetes"
+              ]
+            ],
+            "highlightRow": 4
+          }
+        },
+        {
+          "say": "Tcpdump pone la tarjeta en modo promiscuo y ve todo el tráfico, no solo el tuyo. Netstat solo da estadísticas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "tcpdump",
+              "points": [
+                "**Captura** y muestra paquetes",
+                "Modo **promiscuo**: ve todo el tráfico",
+                "`-w` los guarda en un fichero"
+              ]
+            },
+            "right": {
+              "title": "netstat",
+              "points": [
+                "Solo **estadísticas**",
+                "`-l`: quién escucha y en qué puerto",
+                "`-s`: estadísticas por protocolo"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: nc con una IP y el ochenta es el cliente que se conecta a un servidor web. El servidor es el que escucha.",
+          "visual": {
+            "type": "trap",
+            "text": "`nc 192.168.1.77 80` es el **cliente**; el servidor es `nc -l 80`",
+            "why": "Con `-l` escucha; con IP y puerto se conecta. Y `nc -l 22` escucharía en el puerto de SSH"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap06-l12-q",
+        "q": "Antes de instalar tu aplicación quieres comprobar si desde otro equipo llegan conexiones TCP al puerto 8080 de tu servidor. ¿Qué ejecutas en el servidor?",
+        "options": [
+          "`nc 8080`",
+          "`nc -l 8080`",
+          "`netstat -l`",
+          "`tcpdump -w 8080`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`nc -l` deja el servidor escuchando en ese puerto; si desde el otro equipo conectas con `nc <IP> 8080`, verás llegar lo que escribas.",
+        "whyNot": {
+          "0": "Sin `-l` y sin IP no escucha nada: el modo cliente necesita la IP y el puerto del servidor.",
+          "2": "`netstat -l` lista lo que ya escucha; no pone nada a escuchar en el 8080.",
+          "3": "`tcpdump -w` guarda paquetes en un fichero (aquí uno llamado 8080); no acepta conexiones."
+        },
+        "src": "libro",
+        "level": 2,
+        "lesson": "cap06-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap06-t01",
+      "q": "El administrador activa WPA2 en el punto de acceso de la oficina. ¿A qué capa del modelo de cuatro capas del libro pertenece esa medida?",
+      "options": [
+        "Red",
+        "Transporte",
+        "Física",
+        "Aplicación"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El cifrado inalámbrico (WEP, WPA, WPA2) protege el acceso al punto de acceso, que es hardware de conexión: capa física.",
+      "whyNot": {
+        "0": "La capa de red maneja direcciones (IP, máscara, router), no la señal de radio.",
+        "1": "Transporte son los puertos y los protocolos TCP y UDP.",
+        "3": "Aplicación son los programas que procesan los datos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l01"
+    },
+    {
+      "id": "cap06-t02",
+      "q": "Una dirección IPv4 como 192.168.1.10 se reparte en dos porciones. ¿Cuáles son?",
+      "options": [
+        "Parte de red y parte de host",
+        "Máscara de red y parte de host",
+        "Parte de host y puerta de enlace",
+        "Parte de red y nombre de host"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Toda IP tiene una parte de red (común a la red física) y una parte de host (única para cada equipo).",
+      "whyNot": {
+        "1": "La máscara es un dato aparte que marca la frontera; no forma parte de la IP.",
+        "2": "La puerta de enlace es otra máquina con su propia IP.",
+        "3": "El nombre de host lo gestiona el DNS; no está dentro de la IP."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l02"
+    },
+    {
+      "id": "cap06-t03",
+      "q": "Un equipo tiene la IP 192.168.20.5. ¿Qué otro dato hace falta para saber a qué red está conectado?",
+      "options": [
+        "La dirección del servidor DNS",
+        "La puerta de enlace por defecto",
+        "El nombre de host del equipo",
+        "La máscara de red"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La máscara indica qué bits de la IP son de red y cuáles de host; sin ella no se sabe cuál es la red.",
+      "whyNot": {
+        "0": "El DNS traduce nombres a IP; no dice nada de la red local.",
+        "1": "El router es una IP más de la red: no define dónde acaba la parte de red.",
+        "2": "El hostname es solo el nombre del equipo."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l02"
+    },
+    {
+      "id": "cap06-t04",
+      "q": "¿Cuál de estos valores podría configurarse como máscara de red?",
+      "options": [
+        "255.255.0.255",
+        "255.255.255.0",
+        "0.255.255.255",
+        "192.168.1.0"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Una máscara tiene sus unos seguidos y al principio: 255.255.255.0 son 24 unos y 8 ceros.",
+      "whyNot": {
+        "0": "Los unos no son consecutivos: hay ocho ceros en medio.",
+        "2": "Los unos están al final, y deben ir al principio.",
+        "3": "Eso es una dirección de red, no una máscara."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap06-l02"
+    },
+    {
+      "id": "cap06-t05",
+      "q": "¿Cómo se escribe en notación CIDR la red 192.168.20.0 con máscara 255.255.255.0?",
+      "options": [
+        "192.168.20.0/8",
+        "192.168.20.0/255",
+        "192.168.20.0/24",
+        "192.168.20.0/32"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "CIDR indica tras la barra cuántos bits están a 1 en la máscara: 255.255.255.0 tiene 24.",
+      "whyNot": {
+        "0": "/8 serían solo ocho unos, es decir, la máscara 255.0.0.0.",
+        "1": "Tras la barra va el número de bits a 1, no un valor decimal de la máscara.",
+        "3": "/32 serían los 32 bits a 1: no quedaría parte de host."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l02"
+    },
+    {
+      "id": "cap06-t06",
+      "q": "¿Qué longitud tiene una dirección IPv6 completa?",
+      "options": [
+        "32 bits",
+        "64 bits",
+        "256 bits",
+        "128 bits"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "IPv6 usa direcciones de 128 bits, escritas como ocho grupos de cuatro cifras hexadecimales.",
+      "whyNot": {
+        "0": "32 bits es el tamaño de una dirección IPv4.",
+        "1": "Muchas redes IPv6 dedican 64 bits a la red y 64 al host, pero la dirección completa son 128.",
+        "2": "Ninguna versión de IP usa direcciones de 256 bits."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l03"
+    },
+    {
+      "id": "cap06-t07",
+      "q": "¿Qué afirmación sobre la dirección IPv6 link local es correcta?",
+      "options": [
+        "Su red es siempre fe80:: y el host se obtiene de la MAC de la tarjeta",
+        "La entrega un servidor DHCP cuando arranca el equipo",
+        "Sirve para llegar a cualquier host de Internet",
+        "Hay que escribirla a mano en el fichero de la interfaz"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La link local la asigna el propio software IPv6: red `fe80::` y parte de host derivada de la MAC, sin configurar nada.",
+      "whyNot": {
+        "1": "La link local no necesita servidor: se genera automáticamente.",
+        "2": "Solo vale dentro de la red local; para salir hace falta una dirección global.",
+        "3": "Es automática; en Debian, `inet6 auto` precisamente pide solo esa dirección."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l03"
+    },
+    {
+      "id": "cap06-t08",
+      "q": "Tu equipo tiene que enviar un paquete a un host de otra red. ¿Qué ajuste de red indica a qué dispositivo entregárselo?",
+      "options": [
+        "La máscara de red",
+        "El router por defecto",
+        "El servidor DNS",
+        "El nombre de host"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El router por defecto (puerta de enlace) es quien saca los paquetes hacia las redes remotas.",
+      "whyNot": {
+        "0": "La máscara solo define cuál es la red local; no dice adónde mandar lo que va fuera.",
+        "2": "El DNS traduce nombres a IP; no encamina paquetes.",
+        "3": "El hostname identifica a tu propio equipo."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l04"
+    },
+    {
+      "id": "cap06-t09",
+      "q": "Escribes `www.linux.org` en el navegador. ¿Qué ajuste de red dice qué máquina convertirá ese nombre en una dirección IP?",
+      "options": [
+        "El nombre de host",
+        "El router por defecto",
+        "El servidor DNS",
+        "La máscara de red"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El servidor DNS traduce nombres de host a direcciones IP; basta con configurar su dirección.",
+      "whyNot": {
+        "0": "El hostname es el nombre de tu propio equipo, no de quien traduce nombres.",
+        "1": "El router encamina paquetes a otras redes; no traduce nombres.",
+        "3": "La máscara define qué parte de la IP es la red."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l04"
+    },
+    {
+      "id": "cap06-t10",
+      "q": "En una red con doscientos portátiles no quieres configurar las direcciones una a una ni arriesgarte a repetir alguna. ¿Qué te las asigna automáticamente?",
+      "options": [
+        "El comando `ifconfig`",
+        "La tabla ARP",
+        "El ajuste de router por defecto",
+        "Un servidor DHCP"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "DHCP entrega a cada cliente IP, máscara, puerta de enlace y DNS, y evita las direcciones duplicadas.",
+      "whyNot": {
+        "0": "`ifconfig` asigna una dirección a mano (estática), equipo por equipo.",
+        "1": "La tabla ARP relaciona MAC con IP ya asignadas; no asigna nada.",
+        "2": "El router por defecto encamina paquetes; ese ajuste no reparte direcciones."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l04"
+    },
+    {
+      "id": "cap06-t11",
+      "q": "Vas a configurar el servidor web de la empresa. Según el libro, ¿qué tipo de dirección es la más segura para él?",
+      "options": [
+        "Una dirección estática, configurada a mano",
+        "Una dirección dinámica pedida por DHCP en cada arranque",
+        "Solo la dirección link local IPv6",
+        "La dirección de loopback 127.0.0.1"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un servidor necesita una IP fija para que los clientes lo encuentren siempre; lo más seguro es configurarla a mano.",
+      "whyNot": {
+        "1": "Con DHCP la IP puede cambiar al reiniciar, y los clientes dejarían de encontrarlo.",
+        "2": "La link local solo sirve dentro de la red local.",
+        "3": "El loopback solo comunica programas del mismo equipo."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l04"
+    },
+    {
+      "id": "cap06-t12",
+      "q": "¿Qué protocolo de la capa de transporte confirma que cada paquete llega a su destino?",
+      "options": [
+        "UDP",
+        "TCP",
+        "ICMP",
+        "DHCP"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "TCP comprueba que cada trozo de datos llega, en los dos sentidos: garantiza la entrega a costa de más sobrecarga.",
+      "whyNot": {
+        "0": "UDP es más rápido pero no garantiza nada: envía y confía en que llegue.",
+        "2": "ICMP lleva mensajes de control (lo usa `ping`) y no garantiza la entrega.",
+        "3": "DHCP reparte configuración de red; no es un protocolo de transporte."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l05"
+    },
+    {
+      "id": "cap06-t13",
+      "q": "Un cliente quiere abrir una sesión SSH con un servidor. Según la tabla de puertos bien conocidos, ¿a qué puerto TCP se conecta?",
+      "options": [
+        "23",
+        "25",
+        "22",
+        "443"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "SSH (Secure Shell) usa el puerto 22/TCP.",
+      "whyNot": {
+        "0": "El 23 es Telnet.",
+        "1": "El 25 es SMTP, el envío de correo.",
+        "3": "El 443 es HTTPS."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap06-l05"
+    },
+    {
+      "id": "cap06-t14",
+      "q": "En un Fedora buscas dónde están los ficheros de configuración de las interfaces de red. ¿En qué directorio miras?",
+      "options": [
+        "`/etc/sysconfig/network-scripts`",
+        "`/etc/network`",
+        "`/etc/ifcfg-eth0`",
+        "`/etc/iwconfig`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Las distribuciones basadas en Red Hat guardan la configuración de red en ese directorio (por ejemplo, `ifcfg-eth0`).",
+      "whyNot": {
+        "1": "Ahí guarda Debian su fichero `interfaces`.",
+        "2": "`ifcfg-eth0` es un fichero, y no está directamente en `/etc`.",
+        "3": "`iwconfig` es un comando para redes inalámbricas, no un directorio."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l06"
+    },
+    {
+      "id": "cap06-t15",
+      "q": "En un Ubuntu que usa `/etc/network/interfaces`, ¿qué línea hace que eth0 reciba su dirección IPv4 por DHCP?",
+      "options": [
+        "`iface eth0 inet static`",
+        "`auto eth0`",
+        "`iface eth0 inet6 auto`",
+        "`iface eth0 inet dhcp`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En Debian y derivadas, `inet` es IPv4 y `dhcp` pide la configuración al servidor DHCP.",
+      "whyNot": {
+        "0": "`static` es una IP fija, puesta a mano: justo lo contrario.",
+        "1": "`auto` activa la interfaz al arrancar, pero no define ninguna dirección.",
+        "2": "Da solo una dirección link local IPv6; no pide una IPv4 al DHCP."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap06-l06"
+    },
+    {
+      "id": "cap06-t16",
+      "q": "En un CentOS quieres cambiar el nombre del equipo y la puerta de enlace por defecto. ¿Qué fichero editas?",
+      "options": [
+        "`ifcfg-eth0`",
+        "`network`",
+        "`/etc/resolv.conf`",
+        "`/etc/network/interfaces`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En Red Hat, el fichero `network` guarda `HOSTNAME=` y `GATEWAY=`; `ifcfg-eth0` guarda la IP y la máscara.",
+      "whyNot": {
+        "0": "`ifcfg-eth0` define la IP y la máscara de la interfaz, no el hostname ni el router.",
+        "2": "`/etc/resolv.conf` solo contiene los servidores DNS y los dominios de búsqueda.",
+        "3": "Es el fichero de Debian; en Red Hat no se usa."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l06"
+    },
+    {
+      "id": "cap06-t17",
+      "q": "¿Qué fichero editas para cambiar la lista de servidores DNS que usa el sistema?",
+      "options": [
+        "`/etc/hosts.deny`",
+        "`/etc/inetd.conf`",
+        "`/etc/resolv.conf`",
+        "`/etc/hosts.allow`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Todas las distribuciones declaran ahí sus servidores DNS, con una línea `nameserver` por servidor.",
+      "whyNot": {
+        "0": "Es la lista negra de `tcp_wrappers`.",
+        "1": "Define las aplicaciones de red que protege `tcp_wrappers`; no tiene nada del DNS.",
+        "3": "Es la lista blanca de `tcp_wrappers`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l07"
+    },
+    {
+      "id": "cap06-t18",
+      "q": "Quieres acelerar las conexiones a un servidor que usas mucho apuntando a mano su nombre y su IP. ¿Qué fichero consulta Linux antes de preguntar al DNS?",
+      "options": [
+        "`/etc/resolv.conf`",
+        "`/etc/hostname`",
+        "`/etc/hosts.allow`",
+        "`/etc/hosts`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Linux revisa `/etc/hosts` antes de recurrir al DNS; por eso sirve de atajo para los equipos habituales.",
+      "whyNot": {
+        "0": "Dice qué servidores DNS usar; no contiene parejas de nombre e IP.",
+        "1": "Guarda solo el nombre de tu propio equipo.",
+        "2": "Es la lista blanca de `tcp_wrappers`: controla accesos."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l07"
+    },
+    {
+      "id": "cap06-t19",
+      "q": "Una base de datos y una aplicación web corren en el mismo equipo y se comunican con protocolos de red sin que el tráfico salga de él. ¿Qué tipo de dirección usan?",
+      "options": [
+        "La dirección de loopback",
+        "La dirección MAC de la tarjeta",
+        "El nombre de host del equipo",
+        "La dirección del router por defecto"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La interfaz de loopback (`lo`, 127.0.0.1) es virtual y permite que programas del mismo equipo hablen como si estuvieran en red.",
+      "whyNot": {
+        "1": "La MAC identifica el hardware de la tarjeta; no es una dirección para comunicar programas.",
+        "2": "El hostname identifica al equipo ante conexiones remotas.",
+        "3": "El router saca paquetes hacia otras redes, justo lo contrario de lo que se busca."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t20",
+      "q": "¿Cuál de estas órdenes deja eth0 activa con la IP 192.168.1.50 y la máscara 255.255.255.0?",
+      "options": [
+        "`ifconfig eth0 192.168.1.50 255.255.255.0 netmask`",
+        "`ifconfig eth0 up 192.168.1.50 netmask 255.255.255.0`",
+        "`ifconfig netmask 255.255.255.0 eth0 192.168.1.50`",
+        "`ifconfig up eth0 netmask 192.168.1.50`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Orden correcto: interfaz, `up` (opcional), IP, la palabra `netmask` y la máscara.",
+      "whyNot": {
+        "0": "La palabra `netmask` va delante de la máscara, no detrás.",
+        "2": "La interfaz tiene que ir lo primero, justo detrás de `ifconfig`.",
+        "3": "Falta la máscara y la IP aparece donde debería ir la máscara."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t21",
+      "q": "Ejecutas `ifconfig eth0 down 192.168.1.50 netmask 255.255.255.0`. ¿Qué ocurre?",
+      "options": [
+        "Da error, porque `down` no admite una dirección",
+        "Se borra la IP de eth0 y la interfaz se apaga",
+        "eth0 queda con esa IP y esa máscara, pero desactivada",
+        "eth0 se activa con esa IP y esa máscara"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`down` asigna la dirección y deja la interfaz apagada; el formato interfaz, IP, `netmask`, máscara es correcto.",
+      "whyNot": {
+        "0": "`up` y `down` son opcionales y se combinan con la dirección sin problema.",
+        "1": "No se borra nada: se asigna la IP indicada.",
+        "3": "Para activarla habría que usar `up`; `down` la deja desactivada."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap06-l08"
+    },
+    {
+      "id": "cap06-t22",
+      "q": "Llegas a un hotel y quieres saber qué puntos de acceso detecta tu tarjeta wlan0. ¿Qué ejecutas?",
+      "options": [
+        "`iwconfig wlan0`",
+        "`ifconfig wlan0`",
+        "`arp -i wlan0`",
+        "`iwlist wlan0 scan`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`iwlist` con la interfaz y `scan` muestra todas las señales inalámbricas que detecta la tarjeta.",
+      "whyNot": {
+        "0": "`iwconfig` configura (o enseña) la conexión actual a un punto de acceso; no lista los detectados.",
+        "1": "`ifconfig` muestra la IP y la máscara de la interfaz, no las redes cercanas.",
+        "2": "`arp` enseña la tabla de MAC de los equipos con los que ya hablas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l09"
+    },
+    {
+      "id": "cap06-t23",
+      "q": "En `iwconfig`, ¿qué parámetro indica el nombre (SSID) del punto de acceso?",
+      "options": [
+        "`essid`",
+        "`key`",
+        "`channel`",
+        "`netmask`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`essid` fija el SSID del punto de acceso al que se conecta la tarjeta.",
+      "whyNot": {
+        "1": "`key` es la clave de cifrado, no el nombre.",
+        "2": "`channel` es la frecuencia de radio que usa el punto de acceso.",
+        "3": "La máscara no se configura con `iwconfig`, sino con `ifconfig`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l09"
+    },
+    {
+      "id": "cap06-t24",
+      "q": "Quieres un único comando que sirva tanto para consultar como para cambiar la IP, la máscara y la ruta por defecto. ¿Cuál?",
+      "options": [
+        "`ifconfig`",
+        "`ip`",
+        "`route`",
+        "`ifup`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ip` hace todo lo de IP: direcciones y máscaras (`ip addr show`) y rutas (`ip route show`).",
+      "whyNot": {
+        "0": "`ifconfig` pone IP y máscara, pero no el router por defecto.",
+        "2": "`route` gestiona las rutas, pero no la IP ni la máscara.",
+        "3": "`ifup` solo activa una interfaz ya configurada."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t25",
+      "q": "Una máquina no tiene router por defecto y debe salir a otras redes por 192.168.1.254. ¿Qué ejecutas como root?",
+      "options": [
+        "`ifconfig eth0 gw 192.168.1.254`",
+        "`route del default gw 192.168.1.254`",
+        "`route add default gw 192.168.1.254`",
+        "`iwconfig eth0 gw 192.168.1.254`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`route add` añade una ruta, `default` indica que es la de por defecto y `gw` va seguido de la IP del router.",
+      "whyNot": {
+        "0": "`ifconfig` pone IP y máscara; no configura el router por defecto.",
+        "1": "`del` borra una ruta; aquí hay que añadirla.",
+        "3": "`iwconfig` configura SSID y clave inalámbrica, no rutas."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l10"
+    },
+    {
+      "id": "cap06-t26",
+      "q": "¿Qué herramienta envía mensajes ICMP a un host remoto para comprobar si responde?",
+      "options": [
+        "`tcpdump`",
+        "`nmap`",
+        "`netstat`",
+        "`ping`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ping` (y `ping6` en IPv6) envía paquetes ICMP y espera la respuesta del host remoto.",
+      "whyNot": {
+        "0": "`tcpdump` captura paquetes que pasan por la interfaz; no los envía.",
+        "1": "`nmap` escanea los puertos abiertos de otros equipos.",
+        "2": "`netstat` solo muestra estadísticas y conexiones de tu equipo."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t27",
+      "q": "Sospechas que dos equipos de tu red local usan la misma IP. ¿Qué comando te enseña qué dirección MAC corresponde a cada IP?",
+      "options": [
+        "`arp`",
+        "`route`",
+        "`host`",
+        "`netstat -s`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`arp` muestra la tabla ARP (IP y MAC); comparándolas puedes detectar IP duplicadas en la red local.",
+      "whyNot": {
+        "1": "`route` enseña la tabla de rutas, no las MAC.",
+        "2": "`host` consulta el DNS para traducir nombres e IP.",
+        "3": "Muestra estadísticas por protocolo, no la relación entre IP y MAC."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t28",
+      "q": "La tarjeta de red de un servidor no funciona y sospechas que el kernel no cargó su módulo. El servidor lleva semanas encendido y `dmesg` ya no muestra los mensajes de arranque. ¿Dónde los buscas?",
+      "options": [
+        "En `/etc/network/interfaces`",
+        "En `/var/log/messages` o `/var/log/syslog`",
+        "En `/etc/resolv.conf`",
+        "En la salida de `arp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El kernel ring buffer es circular y los mensajes viejos se pierden; entonces hay que ir a los logs de `/var/log` (`dmesg`, `syslog` o `messages`, según la distribución).",
+      "whyNot": {
+        "0": "Es configuración de Debian, no un registro de lo que pasó al arrancar.",
+        "2": "Solo contiene los servidores DNS.",
+        "3": "`arp` enseña la tabla de MAC, no mensajes del kernel."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap06-l11"
+    },
+    {
+      "id": "cap06-t29",
+      "q": "Quieres simular un servidor web en tu equipo para ver qué envía un navegador. ¿Qué orden de `nc` usas?",
+      "options": [
+        "`nc 192.168.1.77 80`",
+        "`nc -l 22`",
+        "`nc -l 80`",
+        "`nc 80 192.168.1.77`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-l` pone `nc` a escuchar (modo servidor) y 80 es el puerto bien conocido de HTTP.",
+      "whyNot": {
+        "0": "Esto es el cliente: se conecta al servidor web de 192.168.1.77.",
+        "1": "Escucha, pero en el puerto de SSH, no en el de HTTP.",
+        "3": "Orden invertido: en modo cliente va primero la IP y luego el puerto."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap06-l12"
+    },
+    {
+      "id": "cap06-t30",
+      "q": "Quieres saber qué aplicaciones de tu servidor están esperando conexiones y en qué puertos. ¿Qué ejecutas?",
+      "options": [
+        "`netstat -s`",
+        "`netstat -u`",
+        "`nmap 10.0.2.2`",
+        "`netstat -l`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`netstat -l` muestra las aplicaciones que escuchan (listening) y en qué puertos.",
+      "whyNot": {
+        "0": "`-s` muestra estadísticas por tipo de paquete, no quién escucha.",
+        "1": "`-u` limita la salida a conexiones UDP, escuchen o no.",
+        "2": "`nmap` escanea otro equipo de la red, no las aplicaciones de tu propio servidor."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap06-l12"
+    },
+    {
+      "id": "cap06-t31",
+      "q": "Necesitas ver los paquetes concretos que se intercambian dos equipos para depurar una aplicación. ¿Qué usas?",
+      "options": [
+        "`tcpdump`",
+        "`netstat`",
+        "`dig`",
+        "`ping`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`tcpdump` captura los paquetes de la interfaz y los muestra o los guarda en un fichero.",
+      "whyNot": {
+        "1": "`netstat` da estadísticas y conexiones, pero no enseña el contenido de los paquetes.",
+        "2": "`dig` consulta registros DNS.",
+        "3": "`ping` envía paquetes ICMP; no captura el tráfico de otros."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap06-l12"
+    },
+    {
+      "id": "cap06-t32",
+      "q": "¿Por qué `tcpdump` puede capturar paquetes que no van dirigidos a tu equipo?",
+      "options": [
+        "Porque hace de intermediario de las aplicaciones de `/etc/inetd.conf`",
+        "Porque pone la tarjeta de red en modo promiscuo",
+        "Porque envía paquetes ICMP a todos los hosts de la red",
+        "Porque escanea los puertos abiertos de cada equipo"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En modo promiscuo la tarjeta acepta todo el tráfico que ve, no solo el suyo; así tu Linux hace de sniffer.",
+      "whyNot": {
+        "0": "Eso describe a `tcp_wrappers`, que filtra accesos por IP.",
+        "2": "Enviar ICMP es cosa de `ping`; `tcpdump` solo escucha.",
+        "3": "Escanear puertos de otros equipos es el trabajo de `nmap`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap06-l12"
+    }
+  ]
+}

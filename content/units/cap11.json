@@ -1,0 +1,2182 @@
+{
+  "id": "cap11",
+  "order": 11,
+  "block": "servicios",
+  "short": "Cap. 11",
+  "title": "Clientes de red: DHCP, PAM y LDAP",
+  "summary": "DHCP y dhcpd.conf, IP fijas y relay; PAM: módulos, ficheros y control; LDAP: dn, slapd y slapadd frente a ldapadd.",
+  "lessons": [
+    {
+      "id": "cap11-l01",
+      "title": "DHCP: cuatro mensajes y un puñado de opciones",
+      "concept": "Sabrás cómo consigue un cliente su IP por DHCP y qué opciones numeradas recibe con ella.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu portátil arranca sin dirección y sin saber dónde está el servidor. Y aun así, en cuatro mensajes, ya tiene IP.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu equipo pide IP sin saber a quién preguntar",
+            "sub": "Y en cuatro mensajes ya la tiene"
+          }
+        },
+        {
+          "say": "Como no tiene dirección, grita a toda la red: es el Discovery, un broadcast. Cada servidor DHCP que lo oye responde con una oferta.",
+          "visual": {
+            "type": "flow",
+            "title": "La conversación DHCP",
+            "steps": [
+              {
+                "label": "Discovery",
+                "sub": "Broadcast: «¿hay algún servidor DHCP?»"
+              },
+              {
+                "label": "Offer",
+                "sub": "Todos los servidores hacen su oferta"
+              },
+              {
+                "label": "Request",
+                "sub": "«Me quedo con la de X», a todos"
+              },
+              {
+                "label": "Acknowledgement",
+                "sub": "El elegido confirma: la IP es tuya"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El cliente acepta una sola oferta, pero manda la petición a todos los servidores, para que cada uno sepa quién ganó. El elegido confirma y listo.",
+          "visual": {
+            "type": "fact",
+            "big": "D-O-R-A",
+            "label": "Discovery, Offer, Request, Acknowledgement",
+            "sub": "El Request va a **todos** los servidores, no solo al elegido"
+          }
+        },
+        {
+          "say": "Con la IP viajan más datos, cada uno con un número estándar: son las opciones DHCP. Máscara, router y DNS bastan para hablar con cualquiera.",
+          "visual": {
+            "type": "table",
+            "title": "Opciones DHCP",
+            "headers": [
+              "Código",
+              "Opción"
+            ],
+            "rows": [
+              [
+                "1",
+                "Máscara de subred"
+              ],
+              [
+                "3",
+                "Router por defecto"
+              ],
+              [
+                "5",
+                "Name server"
+              ],
+              [
+                "6",
+                "Domain name server"
+              ],
+              [
+                "51",
+                "Duración del lease"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "La trampa: la opción uno es la máscara, no el router. El router por defecto es la tres, y el servidor DNS, la seis.",
+          "visual": {
+            "type": "trap",
+            "text": "La opción **1** es la máscara de subred, no el router por defecto",
+            "why": "Router por defecto = 3 · name server = 5 · domain name server = 6"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l01-q",
+        "q": "Un cliente recibe por DHCP su IP y las opciones 1 y 6, pero el servidor no le manda la 3. ¿Qué le pasará?",
+        "options": [
+          "No sabrá qué parte de su IP es la red",
+          "No podrá traducir nombres a direcciones",
+          "Hablará con su subred, pero no saldrá de ella",
+          "No podrá renovar el alquiler de su IP"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "La opción 3 es el router por defecto, la puerta de salida. Sin ella el cliente habla con sus vecinos de subred, pero no sabe a quién entregar lo que va fuera.",
+        "whyNot": {
+          "0": "Eso lo da la opción 1, la máscara de subred, que sí ha recibido.",
+          "1": "La traducción de nombres la da el servidor DNS, opción 6, que también tiene.",
+          "3": "La duración del alquiler es la opción 51; la 3 no tiene que ver con el lease."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l01"
+      }
+    },
+    {
+      "id": "cap11-l02",
+      "title": "DHCPd: el paquete, el demonio y sus dos ficheros",
+      "concept": "Sabrás distinguir el paquete, el programa, la configuración y el registro de alquileres del servidor DHCP.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Instalas isc dhcp server y buscas un fichero con ese nombre. No existe: es solo el nombre del paquete.",
+          "visual": {
+            "type": "hook",
+            "text": "Instalas `isc-dhcp-server` y no hay ningún fichero con ese nombre",
+            "sub": "Es el paquete, no la configuración"
+          }
+        },
+        {
+          "say": "En Debian el paquete es isc dhcp server; en Red Hat, solo dhcp. Los dos instalan el mismo demonio: dhcpd.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "sudo apt-get install isc-dhcp-server"
+              },
+              {
+                "note": "Debian/Ubuntu (antes se llamaba dhcp3-server)"
+              },
+              {
+                "cmd": "yum install dhcp",
+                "root": true
+              },
+              {
+                "note": "Red Hat/CentOS: el paquete se llama solo dhcp"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En las dos familias la configuración es un único fichero, dhcpd punto conf, en la carpeta dhcp de etc. Ahí defines, sobre todo, el rango.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "option domain-name-servers 10.0.0.10 10.0.0.11;",
+              "option smtp-server 10.0.0.100;",
+              "option time-servers 10.0.0.150;",
+              "subnet 10.1.0.0 netmask 255.255.0.0 { … }"
+            ],
+            "highlight": [
+              3
+            ],
+            "note": "Un solo fichero: DHCPd no usa una carpeta con varios"
+          }
+        },
+        {
+          "say": "Lo que va repartiendo lo apunta en otro fichero, el de leases, dentro de var. Ahí ves qué IP está alquilada y hasta cuándo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "dhcpd.conf",
+              "points": [
+                "En `/etc/dhcp/`",
+                "Las reglas: qué se puede repartir",
+                "Lo escribes tú"
+              ]
+            },
+            "right": {
+              "title": "dhcpd.leases",
+              "points": [
+                "En `/var/lib/dhcp/`",
+                "Los alquileres: quién tiene cada IP",
+                "Lo escribe el servidor"
+              ]
+            },
+            "verdict": "Configuración → `/etc` · datos que cambian solos → `/var`"
+          }
+        },
+        {
+          "say": "Y en el otro lado, el cliente. Hay tres: dhcpcd, pump y dhclient, que es el que traen casi todas las Debian y Red Hat.",
+          "visual": {
+            "type": "list",
+            "title": "Clientes DHCP en Linux",
+            "items": [
+              "`dhcpcd`: acaba en **cd**, no es el servidor",
+              "`pump`",
+              "`dhclient`: el habitual en Debian y Red Hat"
+            ]
+          }
+        },
+        {
+          "say": "Ojo: el fichero de leases nunca está junto a la configuración. Las reglas van en etc; lo que cambia solo, en var.",
+          "visual": {
+            "type": "trap",
+            "text": "`dhcpd.leases` no está en `/etc/dhcp`: está en `/var/lib/dhcp`",
+            "why": "En `/etc` van las reglas que escribes tú; los alquileres cambian solos y van en `/var`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l02-q",
+        "q": "Instalas DHCPd en una Debian (`isc-dhcp-server`) y en una CentOS (`dhcp`). ¿Qué tienen en común las dos instalaciones?",
+        "options": [
+          "Las dos instalan `dhclient` y leen `/etc/dhcp/dhcpd.conf`",
+          "Las dos instalan `dhcpd`, pero CentOS usa `/etc/dhcpd.d/`",
+          "Las dos guardan su configuración en `/var/lib/dhcp/`",
+          "Las dos instalan `dhcpd` y leen `/etc/dhcp/dhcpd.conf`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Cambia el nombre del paquete, pero el programa es el mismo demonio `dhcpd` y en ambas familias su configuración es `/etc/dhcp/dhcpd.conf`.",
+        "whyNot": {
+          "0": "`dhclient` es un cliente DHCP, no el servidor que instala el paquete.",
+          "1": "DHCPd no usa una carpeta `.d`: es un único fichero, igual en las dos familias.",
+          "2": "En `/var/lib/dhcp/` está el fichero de alquileres, no la configuración."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l02"
+      }
+    },
+    {
+      "id": "cap11-l03",
+      "title": "La sección subnet: router, broadcast y range",
+      "concept": "Sabrás qué define cada línea de una sección subnet y qué direcciones quedan fuera del reparto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor DHCP tiene libre la dirección acabada en cinco y nunca la reparte. Y está bien configurado.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu servidor DHCP tiene la `.5` libre y nunca la reparte",
+            "sub": "Y la configuración está bien"
+          }
+        },
+        {
+          "say": "Cada subred va en su sección subnet, con su máscara. Dentro: router por defecto, dirección de broadcast y rango.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "subnet 10.1.0.0 netmask 255.255.0.0 {",
+              "  option router 10.1.0.1;",
+              "  option broadcast-address 10.1.255.255;",
+              "  range 10.1.0.10 10.1.0.200;",
+              "}"
+            ],
+            "highlight": [
+              3
+            ],
+            "note": "Cada línea termina en punto y coma"
+          }
+        },
+        {
+          "say": "El test las mezcla, así que fíjate: router es la salida de los clientes, range el bloque que se reparte y smtp server, el correo.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Entrada",
+              "Qué define"
+            ],
+            "rows": [
+              [
+                "router",
+                "Router por defecto"
+              ],
+              [
+                "broadcast-address",
+                "Broadcast de la subred"
+              ],
+              [
+                "range",
+                "Pool de IP a repartir"
+              ],
+              [
+                "smtp-server",
+                "Servidor de correo"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Este rango va de la diez a la doscientos. Lo que queda fuera, de la uno a la nueve, DHCP no lo toca: queda para IP estáticas.",
+          "visual": {
+            "type": "fact",
+            "big": ".10 → .200",
+            "label": "Lo que reparte `range 10.1.0.10 10.1.0.200`",
+            "sub": "De la `.1` a la `.9` quedan fuera: reservadas para IP estáticas"
+          }
+        },
+        {
+          "say": "Si varias subredes comparten opciones, como el DNS, van en un bloque shared net, y valen solo para las de dentro.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "shared-net sales {",
+              "  option domain-name-servers 10.0.0.10;",
+              "  subnet 10.1.0.0 netmask 255.255.0.0 { … }",
+              "  subnet 10.2.0.0 netmask 255.255.0.0 { … }",
+              "}"
+            ],
+            "highlight": [
+              1
+            ]
+          }
+        },
+        {
+          "say": "La trampa: range no es el router. Cada línea hace una sola cosa, y el pool de direcciones solo lo define range.",
+          "visual": {
+            "type": "trap",
+            "text": "`range` no es el router: es el **pool** de direcciones que se reparten",
+            "why": "El router por defecto va en `option router`; `broadcast-address` solo da la dirección de broadcast"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l03-q",
+        "q": "En la subred 10.1.0.0 quieres que DHCPd reparta solo de la 10.1.0.50 a la 10.1.0.99 y dejar el resto para IP fijas. ¿Qué línea escribes?",
+        "options": [
+          "`option router 10.1.0.50 10.1.0.99;`",
+          "`range 10.1.0.50 10.1.0.99;`",
+          "`option broadcast-address 10.1.0.99;`",
+          "`fixed-address 10.1.0.50 10.1.0.99;`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`range` define el pool que se reparte; todo lo que queda fuera de él no lo toca DHCP y sirve para IP estáticas.",
+        "whyNot": {
+          "0": "`router` da el router por defecto de los clientes, no un bloque de direcciones.",
+          "2": "`broadcast-address` es la dirección de broadcast de la subred, no un rango.",
+          "3": "`fixed-address` es la IP fija de un host concreto, dentro de un bloque `host`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l03"
+      }
+    },
+    {
+      "id": "cap11-l04",
+      "title": "IP fija por DHCP: host, hardware y fixed-address",
+      "concept": "Sabrás dar siempre la misma IP a un equipo desde el servidor DHCP, reconociéndolo por su MAC.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu impresora pide la IP por DHCP como todos los demás, y aun así siempre recibe la misma.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu impresora pide IP por DHCP y siempre recibe la misma",
+            "sub": "El servidor la reconoce por algo que no cambia"
+          }
+        },
+        {
+          "say": "Podrías ponerle la IP a mano, pero mejor en el servidor: un único sitio con fijas y dinámicas, sin duplicados.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "A mano en el equipo",
+              "points": [
+                "IP, máscara, router y DNS en cada aparato",
+                "Las fijas quedan dispersas por la red"
+              ]
+            },
+            "right": {
+              "title": "Host fijo en DHCP",
+              "points": [
+                "El equipo pide por DHCP como todos",
+                "Fijas y dinámicas en **un único sitio**"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Se hace con un bloque host. El servidor reconoce al equipo por su MAC, en la línea hardware, y le da la IP de fixed address.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "host shadrach {",
+              "  hardware ethernet 00:01:02:FE:DC:BA;",
+              "  fixed-address 10.1.0.5;",
+              "  option host-name \"shadrach\";",
+              "}"
+            ],
+            "highlight": [
+              1,
+              2
+            ],
+            "note": "Todo el bloque `host` son los ajustes de **un** equipo"
+          }
+        },
+        {
+          "say": "Hardware lleva el tipo de dirección, ethernet, y luego la MAC: el DNI de la tarjeta de red.",
+          "visual": {
+            "type": "anatomy",
+            "command": "hardware ethernet 00:01:02:FE:DC:BA;",
+            "parts": [
+              {
+                "token": "hardware",
+                "label": "la dirección física del equipo"
+              },
+              {
+                "token": "ethernet",
+                "label": "el tipo de dirección"
+              },
+              {
+                "token": "00:01:02:FE:DC:BA",
+                "label": "la MAC de su tarjeta"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Si tienes varios fijos con el mismo router y la misma máscara, los metes en un bloque group y escribes lo común una sola vez.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Palabra",
+              "Qué define"
+            ],
+            "rows": [
+              [
+                "hardware",
+                "La MAC del equipo"
+              ],
+              [
+                "fixed-address",
+                "Su IP fija"
+              ],
+              [
+                "host",
+                "Ajustes de un equipo"
+              ],
+              [
+                "group",
+                "Común a varios hosts"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: fixed address es la IP, no la MAC. Y lo que agrupa los ajustes de un solo cliente es host; group es para varios.",
+          "visual": {
+            "type": "trap",
+            "text": "`fixed-address` es la IP; la MAC va en `hardware`",
+            "why": "Y el bloque de **un** cliente es `host`; `group` junta lo común a **varios** hosts"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l04-q",
+        "q": "Cambias la tarjeta de red del servidor shadrach y deja de recibir su IP fija 10.1.0.5. ¿Qué línea de su bloque `host` tienes que actualizar?",
+        "options": [
+          "`fixed-address`",
+          "`option host-name`",
+          "`hardware ethernet`",
+          "`range`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El servidor reconoce al equipo por la MAC que figura en `hardware ethernet`. La tarjeta nueva tiene otra MAC, así que hay que poner la nueva.",
+        "whyNot": {
+          "0": "La IP que quieres darle sigue siendo la misma; lo que ha cambiado es la MAC.",
+          "1": "El nombre del equipo no sirve para reconocerlo: el servidor mira la MAC.",
+          "3": "`range` es el pool dinámico de la subred y no va dentro de un bloque `host`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l04"
+      }
+    },
+    {
+      "id": "cap11-l05",
+      "title": "DHCP relay: cruzar el router",
+      "concept": "Sabrás por qué un cliente no llega a un servidor DHCP de otra subred y cómo lo resuelve un relay.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tu servidor DHCP funciona perfecto, pero los clientes del otro lado del router se quedan sin IP.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu servidor DHCP va bien y media red se queda sin IP",
+            "sub": "La media que está al otro lado del router"
+          }
+        },
+        {
+          "say": "Recuerda: el cliente busca servidor con un broadcast. Y los routers, normalmente, no dejan pasar los broadcasts de una subred a otra.",
+          "visual": {
+            "type": "flow",
+            "title": "Sin relay",
+            "steps": [
+              {
+                "label": "Cliente sin IP",
+                "sub": "Lanza un Discover en broadcast"
+              },
+              {
+                "label": "Router",
+                "sub": "No deja pasar el broadcast"
+              },
+              {
+                "label": "Servidor en otra subred",
+                "sub": "Nunca se entera de la petición"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para no montar un servidor en cada subred, pones un relay. Escucha los Discover de su red local y los reenvía al servidor central.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Sin relay",
+              "points": [
+                "Un servidor DHCP **en cada subred**",
+                "Configuración repetida"
+              ]
+            },
+            "right": {
+              "title": "Con relay",
+              "points": [
+                "Un único servidor central",
+                "Un relay **por subred** reenvía los Discover"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Casi todos los routers lo traen: configuras cada interfaz para reenviar los Discover. Si el tuyo no, el paquete de ISC trae dhcrelay.",
+          "visual": {
+            "type": "list",
+            "title": "Dónde vive el relay",
+            "items": [
+              "En el **router**: casi todos lo traen incorporado",
+              "Si no, `dhcrelay`, del paquete ISC DHCPd",
+              "`dhcrelay` corre en cualquier Linux, cliente o servidor"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: dhclient no reenvía nada, solo pide IP para su propio equipo. El reenviador del paquete de ISC es dhcrelay.",
+          "visual": {
+            "type": "trap",
+            "text": "`dhclient` pide IP para sí mismo; quien reenvía peticiones es `dhcrelay`",
+            "why": "Hace falta **un relay por subred**, salvo que el router ya lo traiga incorporado"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l05-q",
+        "q": "Tienes tres subredes y un único servidor DHCP en la primera. El router no admite relay. ¿Qué haces para que las otras dos reciban IP?",
+        "options": [
+          "Ejecutar `dhcrelay` en un Linux de cada una de esas subredes",
+          "Ejecutar `dhclient` en el router para que pida IP por ellas",
+          "Declarar las tres subredes dentro de un bloque `shared-net`",
+          "Ampliar `range` para que cubra las tres subredes"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "El Discover es un broadcast que el router no deja pasar. Un `dhcrelay` en cada subred lo recoge y lo reenvía al servidor central.",
+        "whyNot": {
+          "1": "`dhclient` es un cliente: pide IP para su propio equipo, no reenvía peticiones de otros.",
+          "2": "`shared-net` agrupa opciones comunes en la configuración, pero no hace que el broadcast cruce el router.",
+          "3": "Un rango más grande no sirve si las peticiones nunca llegan al servidor."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l05"
+      }
+    },
+    {
+      "id": "cap11-l06",
+      "title": "PAM: un torno con lectores enchufables",
+      "concept": "Sabrás qué hace PAM y qué módulo usar para cada base de autenticación.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Login, sshd y su comprueban tu contraseña, y ninguno de los tres sabe dónde está guardada.",
+          "visual": {
+            "type": "hook",
+            "text": "`login`, `sshd` y `su` comprueban tu contraseña sin saber dónde está",
+            "sub": "Se lo preguntan a un intermediario"
+          }
+        },
+        {
+          "say": "Ese intermediario es PAM. Las aplicaciones le hablan siempre igual, por una API común, y él pasa la pregunta al módulo que toque.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "La aplicación",
+                "sub": "login, sshd, su…"
+              },
+              {
+                "label": "PAM",
+                "sub": "Una API común para todas"
+              },
+              {
+                "label": "El módulo .so",
+                "sub": "Traduce la petición y la respuesta"
+              },
+              {
+                "label": "La base de cuentas",
+                "sub": "passwd y shadow, LDAP, Kerberos…"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cada módulo soporta un solo método, y el nombre lo delata: unix son los ficheros clásicos de cuentas, y ldap, un directorio de red.",
+          "visual": {
+            "type": "table",
+            "title": "Módulos de autenticación",
+            "headers": [
+              "Módulo",
+              "Autentica contra"
+            ],
+            "rows": [
+              [
+                "pam_unix.so",
+                "passwd y shadow"
+              ],
+              [
+                "pam_ldap.so",
+                "Un directorio LDAP"
+              ],
+              [
+                "pam_krb5.so",
+                "Kerberos 5"
+              ],
+              [
+                "pam_sss.so",
+                "El demonio SSSD"
+              ],
+              [
+                "pam_userdb.so",
+                "Una base .db local"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Otros módulos no autentican: añaden reglas a las cuentas. Cracklib, por ejemplo, comprueba que la contraseña no sea fácil de romper.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Autenticación",
+              "points": [
+                "Dicen **contra qué** se comprueba",
+                "`pam_unix.so`, `pam_ldap.so`…"
+              ]
+            },
+            "right": {
+              "title": "Biblioteca",
+              "points": [
+                "Añaden **reglas** a las cuentas",
+                "`pam_cracklib.so`: fortaleza de la clave"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: pam limits suena a limitar contraseñas, pero limita recursos, como los ficheros abiertos. Para contraseñas, cracklib.",
+          "visual": {
+            "type": "trap",
+            "text": "`pam_limits.so` no restringe contraseñas: limita **recursos**",
+            "why": "Por ejemplo, el número de ficheros abiertos. La fortaleza de la contraseña la vigila `pam_cracklib.so`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l06-q",
+        "q": "Las cuentas de tu empresa están en un servidor OpenLDAP y quieres que el login de tus Linux las compruebe directamente ahí. ¿Qué módulo PAM necesitas?",
+        "options": [
+          "`pam_unix.so`",
+          "`pam_ldap.so`",
+          "`pam_userdb.so`",
+          "`pam_cracklib.so`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`pam_ldap.so` traduce las peticiones de PAM para un servidor LDAP, es decir, un directorio de red.",
+        "whyNot": {
+          "0": "`pam_unix.so` solo mira los ficheros locales `/etc/passwd` y `/etc/shadow`.",
+          "2": "`pam_userdb.so` usa un fichero de base de datos `.db` local, no un directorio de red.",
+          "3": "`pam_cracklib.so` no autentica: comprueba la fortaleza de las contraseñas."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l06"
+      }
+    },
+    {
+      "id": "cap11-l07",
+      "title": "Dónde vive PAM y qué dice cada línea",
+      "concept": "Sabrás leer una línea de configuración de PAM y dónde está según el método que use tu distribución.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Abres la configuración de PAM del login y a todas las líneas les falta una columna. No es un error.",
+          "visual": {
+            "type": "hook",
+            "text": "A cada línea de este fichero PAM le falta una columna",
+            "sub": "Y no es un error"
+          }
+        },
+        {
+          "say": "Método uno: todo en un solo fichero, pam punto conf. Cada línea tiene cinco campos: servicio, tipo, control, módulo y argumentos.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/pam.conf",
+            "lines": [
+              "# service type control module arguments",
+              "login   auth   required   pam_unix.so"
+            ],
+            "highlight": [
+              1
+            ],
+            "note": "El primer campo dice a qué aplicación se aplica"
+          }
+        },
+        {
+          "say": "Método dos: la carpeta pam punto d, con un fichero por aplicación. Como el fichero ya se llama login, el campo servicio sobra.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/pam.d/login",
+            "lines": [
+              "#%PAM-1.0",
+              "auth       substack     system-auth",
+              "account    required     pam_nologin.so",
+              "password   include      system-auth",
+              "session    optional     pam_console.so"
+            ],
+            "note": "Sin campo `service`: lo dice el nombre del fichero"
+          }
+        },
+        {
+          "say": "El segundo campo es el tipo. Hay cuatro, cada uno en su línea. Session da servicios externos, como apuntar los intentos en un log.",
+          "visual": {
+            "type": "table",
+            "title": "Tipos de PAM",
+            "headers": [
+              "Tipo",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "account",
+                "Verificar la cuenta"
+              ],
+              [
+                "auth",
+                "Autenticar"
+              ],
+              [
+                "password",
+                "Gestionar contraseñas"
+              ],
+              [
+                "session",
+                "Log, montar directorio"
+              ]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "La trampa: no hay un pam punto conf dentro de pam punto d. O un único fichero, o una carpeta con uno por aplicación.",
+          "visual": {
+            "type": "trap",
+            "text": "`/etc/pam.d/pam.conf` y `/etc/pamd.conf` no existen",
+            "why": "Un solo fichero: `/etc/pam.conf`. Uno por aplicación: la carpeta `/etc/pam.d`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l07-q",
+        "q": "Pasas la regla `sshd auth required pam_unix.so` de `/etc/pam.conf` al fichero `/etc/pam.d/sshd`. ¿Cómo queda la línea?",
+        "options": [
+          "`sshd required pam_unix.so`",
+          "`sshd auth pam_unix.so`",
+          "`sshd auth required pam_unix.so`",
+          "`auth required pam_unix.so`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "En `/etc/pam.d` el fichero se llama como el servicio, así que se quita el campo `service` y quedan tipo, control y módulo.",
+        "whyNot": {
+          "0": "Has quitado el tipo (`auth`), que sigue siendo obligatorio.",
+          "1": "Has quitado el control (`required`), que sigue siendo obligatorio.",
+          "2": "Esa es la línea de `/etc/pam.conf`: en `/etc/pam.d` el servicio sobra."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l07"
+      }
+    },
+    {
+      "id": "cap11-l08",
+      "title": "Banderas de control: requisite no es required",
+      "concept": "Sabrás qué pasa con la autenticación según la bandera de control de cada regla PAM.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Dos reglas PAM fallan exactamente igual. Una corta el login al instante; la otra deja seguir comprobando.",
+          "visual": {
+            "type": "hook",
+            "text": "Dos reglas fallan igual y solo una corta en seco",
+            "sub": "La diferencia está en una palabra"
+          }
+        },
+        {
+          "say": "El tercer campo es el control: qué pasa si la regla falla. Hay cuatro, y cada uno reacciona distinto al fallo y al acierto.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Control",
+              "Si falla",
+              "Si acierta"
+            ],
+            "rows": [
+              [
+                "requisite",
+                "Termina ya",
+                "Sigue"
+              ],
+              [
+                "required",
+                "Fallo, pero sigue",
+                "Sigue"
+              ],
+              [
+                "sufficient",
+                "Sigue",
+                "Para con éxito"
+              ],
+              [
+                "optional",
+                "No bloquea",
+                "Cuenta si es la única"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Piensa en un aeropuerto. Requisite es pasaportes: si fallas, a casa ya. Required te deja pasar los demás controles, pero al final no embarcas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "requisite",
+              "points": [
+                "Si falla, **termina** la aplicación",
+                "No se comprueba nada más"
+              ]
+            },
+            "right": {
+              "title": "required",
+              "points": [
+                "Si falla, devuelve **fallo**",
+                "Pero **sigue** comprobando las demás"
+              ]
+            },
+            "verdict": "Las dos acaban denegando; solo cambia cuándo"
+          }
+        },
+        {
+          "say": "Sufficient es el pase VIP: si acierta, entras sin más controles. Y optional apenas cuenta, salvo que sea la única regla.",
+          "visual": {
+            "type": "list",
+            "items": [
+              "`sufficient` acierta: el proceso **para con éxito**",
+              "`sufficient` falla: no corta nada",
+              "`optional`: no hace falta, **salvo que sea la única**"
+            ]
+          }
+        },
+        {
+          "say": "PAM recorre las reglas en el orden del fichero. Si falla cualquier paso required, el login acaba denegado.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/pam.d/login",
+            "lines": [
+              "account    required     pam_nologin.so",
+              "session    required     pam_loginuid.so",
+              "session    optional     pam_console.so"
+            ],
+            "note": "Se leen **de arriba abajo**"
+          }
+        },
+        {
+          "say": "La trampa: required también acaba en fallo, pero no corta. La que termina la aplicación en seco es requisite.",
+          "visual": {
+            "type": "trap",
+            "text": "La que **termina** la aplicación al fallar es `requisite`, no `required`",
+            "why": "`required` también deniega, pero antes sigue comprobando el resto de reglas"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l08-q",
+        "q": "Al principio de un fichero PAM, una regla `auth requisite pam_unix.so` falla. ¿Qué pasa con las reglas que vienen detrás?",
+        "options": [
+          "Se comprueban y, si todas aciertan, el login entra",
+          "Se comprueban, pero el resultado final será fallo",
+          "No se comprueban: la aplicación termina ahí",
+          "Solo se comprueban las marcadas como `sufficient`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`requisite` termina la aplicación en cuanto falla: no se comprueba ninguna regla más.",
+        "whyNot": {
+          "0": "Un fallo en `requisite` o `required` nunca se compensa con aciertos posteriores.",
+          "1": "Eso es lo que haría `required`: devolver fallo pero seguir mirando las demás reglas.",
+          "3": "Tras un fallo en `requisite` no se comprueba nada, tampoco las `sufficient`."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap11-l08"
+      }
+    },
+    {
+      "id": "cap11-l09",
+      "title": "El árbol LDAP: object class, atributos y dn",
+      "concept": "Sabrás qué es cada pieza de una base LDAP y cómo se nombra cada objeto con su distinguished name.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "En tu empresa hay tres usuarios llamados rich, y LDAP nunca los confunde.",
+          "visual": {
+            "type": "hook",
+            "text": "Tres usuarios se llaman «rich» y LDAP nunca los confunde",
+            "sub": "Porque su nombre completo incluye el camino"
+          }
+        },
+        {
+          "say": "PAM unifica el login dentro de un servidor. LDAP va más allá: una base de usuarios que comparte toda la red, organizada en forma de árbol.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "PAM",
+              "points": [
+                "Unifica el login **en una máquina**",
+                "Las apps comparten la base local"
+              ]
+            },
+            "right": {
+              "title": "LDAP",
+              "points": [
+                "Unifica el login **en toda la red**",
+                "Varios servidores, una base en árbol"
+              ]
+            }
+          }
+        },
+        {
+          "say": "El schema dice qué objetos hay. La object class es la plantilla, el formulario en blanco. Y los atributos son los datos de verdad.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Pieza",
+              "Qué es"
+            ],
+            "rows": [
+              [
+                "Schema",
+                "Qué objetos hay"
+              ],
+              [
+                "Object class",
+                "Plantilla de atributos"
+              ],
+              [
+                "Object ID",
+                "Identificador único"
+              ],
+              [
+                "Attributes",
+                "Datos: nombre y valor"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Cada objeto tiene un nombre único, el distinguished name o dn. Lleva todo el camino del árbol, del objeto al dominio, como una dirección postal.",
+          "visual": {
+            "type": "anatomy",
+            "command": "cn=bblum, dc=engineering, dc=ispnet1, dc=net",
+            "parts": [
+              {
+                "token": "cn=bblum",
+                "label": "el objeto: el usuario"
+              },
+              {
+                "token": "dc=engineering",
+                "label": "un contenedor: el departamento"
+              },
+              {
+                "token": "dc=ispnet1, dc=net",
+                "label": "la raíz: el dominio ispnet1.net"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para escribir un objeto en texto se usa LDIF: primero su dn, y después un atributo con su valor en cada línea.",
+          "visual": {
+            "type": "file",
+            "path": "ldif.txt",
+            "lines": [
+              "dn: cn=rblum, dc=engineering, dc=ispnet1, dc=net",
+              "cn: Rich Blum",
+              "sn: Blum",
+              "mail: rich@myhost.com",
+              "objectClass: inetOrgPerson",
+              "objectClass: top"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "`inetOrgPerson`: la plantilla de «páginas blancas»"
+          }
+        },
+        {
+          "say": "La trampa: el object ID también es único, pero no es un nombre. El nombre único de cada objeto es el distinguished name.",
+          "visual": {
+            "type": "trap",
+            "text": "El nombre único de cada objeto es el **dn**, no el object ID",
+            "why": "El object ID también es único, pero solo identifica; la object class es la plantilla, sin valores"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l09-q",
+        "q": "En el objeto LDAP de un empleado cambias su teléfono de 312-555-1234 a otro número. ¿Qué parte del objeto has modificado?",
+        "options": [
+          "Su object class",
+          "Su schema",
+          "Su distinguished name",
+          "Un atributo"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "El teléfono es información del objeto: un atributo, con su nombre (`telephoneNumber`) y su valor.",
+        "whyNot": {
+          "0": "La object class es la plantilla que dice qué atributos puede tener, no sus valores.",
+          "1": "El schema define qué objetos existen en la base, no los datos de uno concreto.",
+          "2": "El dn es su posición en el árbol; cambiar el teléfono no lo mueve de sitio."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l09"
+      }
+    },
+    {
+      "id": "cap11-l10",
+      "title": "slapd y slurpd: atender y replicar",
+      "concept": "Sabrás qué hace cada demonio de OpenLDAP y en qué modo de base de datos hace falta slurpd.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "OpenLDAP tiene dos demonios con nombre casi igual, y uno de ellos solo trabaja si tienes réplicas.",
+          "visual": {
+            "type": "hook",
+            "text": "OpenLDAP tiene dos demonios y uno solo trabaja si replicas",
+            "sub": "`slapd`… y `slurpd`"
+          }
+        },
+        {
+          "say": "Una base LDAP puede vivir entera en un servidor, entera copiada en varios, o repartida a trozos entre varios.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Modo",
+              "La base",
+              "Ojo"
+            ],
+            "rows": [
+              [
+                "Stand-alone",
+                "Toda en un servidor",
+                "Todo va a él"
+              ],
+              [
+                "Replicated",
+                "Toda en varios",
+                "Cualquiera responde"
+              ],
+              [
+                "Distributed",
+                "A trozos en varios",
+                "Sin redundancia"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Slapd es el corazón: corre en segundo plano, escucha las peticiones LDAP y devuelve los resultados. Todas sus opciones son opcionales.",
+          "visual": {
+            "type": "anatomy",
+            "command": "slapd -f config_file -h URL -u user",
+            "parts": [
+              {
+                "token": "-f config_file",
+                "label": "fichero de configuración alternativo"
+              },
+              {
+                "token": "-h URL",
+                "label": "URL a la que se enlaza el servidor"
+              },
+              {
+                "token": "-u user",
+                "label": "usuario alternativo con el que corre"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Slurpd solo trabaja en modo replicado. Lee el log de replicación, manda los cambios a los slapd esclavos y se duerme hasta la siguiente vuelta.",
+          "visual": {
+            "type": "flow",
+            "title": "El ciclo de slurpd",
+            "steps": [
+              {
+                "label": "Lee el log de replicación",
+                "sub": "Donde se apuntan los cambios"
+              },
+              {
+                "label": "Envía los cambios",
+                "sub": "A los slapd de los servidores esclavos"
+              },
+              {
+                "label": "Se duerme",
+                "sub": "Un rato, sin hacer nada"
+              },
+              {
+                "label": "Despierta y relee",
+                "sub": "Si el log está vacío, vuelve a dormir"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: quien atiende a los clientes es slapd. Slurpd no responde consultas: solo propaga cambios a las réplicas.",
+          "visual": {
+            "type": "trap",
+            "text": "El servidor que escucha a los clientes es `slapd`, no `slurpd`",
+            "why": "`slurpd` solo propaga cambios a los esclavos; únicamente se usa en un entorno replicado"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l10-q",
+        "q": "Tu empresa tiene dos sedes unidas por WAN. Quieres la base LDAP completa en ambas, para que cada cliente pregunte al servidor de su sede. ¿Qué montas?",
+        "options": [
+          "Modo distribuido, con `slurpd` propagando los cambios",
+          "Modo replicado, con `slurpd` propagando los cambios",
+          "Modo stand-alone, con un `slapd` en cada sede",
+          "Modo distribuido, con `slapindex` en cada sede"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Base entera en varios servidores es el modo replicado, ideal con enlaces WAN. `slurpd` lleva los cambios a los `slapd` esclavos.",
+        "whyNot": {
+          "0": "En el modo distribuido cada servidor tiene solo una parte; ninguno la tiene entera.",
+          "2": "Stand-alone es toda la base en un solo servidor: no hay copia en la otra sede.",
+          "3": "Además de no tener la base entera, `slapindex` solo reindexa; no replica nada."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l10"
+      }
+    },
+    {
+      "id": "cap11-l11",
+      "title": "Configurar OpenLDAP: slapd.conf o slapd-config",
+      "concept": "Sabrás los dos métodos para configurar OpenLDAP y qué definen suffix, rootdn y rootpw.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "La configuración de tu servidor LDAP está en una carpeta llena de ficheros, y no debes editar ninguno a mano.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu configuración LDAP está en ficheros que no se editan a mano",
+            "sub": "Y aun así la puedes cambiar"
+          }
+        },
+        {
+          "say": "Hay dos métodos. El clásico, slapd punto conf, es un único fichero de texto. El moderno, slapd config, son varios ficheros LDIF en una carpeta.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "slapd.conf",
+              "points": [
+                "**Un único** fichero de texto",
+                "Lo editas tú",
+                "El método clásico"
+              ]
+            },
+            "right": {
+              "title": "slapd-config",
+              "points": [
+                "Varios **LDIF** en `/etc/slapd.d`",
+                "El principal: `cn=config`",
+                "Desde la 2.3.3; hoy, por defecto"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En el clásico tocas tres líneas: suffix es la raíz del árbol, rootdn el administrador con todos los permisos, y rootpw su contraseña.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/slapd.conf",
+            "lines": [
+              "suffix  \"dc=ispnet1, dc=net\"",
+              "rootdn  \"cn=Administrator, dc=ispnet1, dc=net\"",
+              "rootpw  testpasswd"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "`suffix`: la raíz, normalmente el dominio (ispnet1.net)"
+          }
+        },
+        {
+          "say": "Las versiones antiguas guardaban esa contraseña en texto plano. Las nuevas, cifrada: la generas con slappasswd y la pegas detrás del prefijo SHA.",
+          "visual": {
+            "type": "anatomy",
+            "command": "rootpw {SHA}<encrypted password>",
+            "parts": [
+              {
+                "token": "{SHA}",
+                "label": "indica que el valor va cifrado"
+              },
+              {
+                "token": "<encrypted password>",
+                "label": "lo genera `slappasswd`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el moderno, el árbol base va en ficheros LDIF que cargas con slapadd, y OpenLDAP crea más ficheros.",
+          "visual": {
+            "type": "flow",
+            "title": "Método slapd-config",
+            "steps": [
+              {
+                "label": "Escribes un LDIF",
+                "sub": "Con los nodos del árbol base"
+              },
+              {
+                "label": "Lo cargas con slapadd",
+                "sub": "Nada de abrir el fichero y editar"
+              },
+              {
+                "label": "OpenLDAP crea ficheros",
+                "sub": "En `/etc/slapd.d`, junto a `cn=config`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: en slapd config no abres el fichero y lo cambias. Todo pasa por las utilidades de OpenLDAP y por ficheros LDIF.",
+          "visual": {
+            "type": "trap",
+            "text": "Los ficheros de `/etc/slapd.d` **nunca** se editan a mano",
+            "why": "Se cambian con las utilidades de OpenLDAP y ficheros LDIF, por ejemplo cargándolos con `slapadd`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l11-q",
+        "q": "Configuras OpenLDAP con el método `slapd.conf` para la empresa ispnet1.net. ¿Qué línea define la raíz del árbol?",
+        "options": [
+          "`rootdn \"dc=ispnet1, dc=net\"`",
+          "`suffix \"dc=ispnet1, dc=net\"`",
+          "`rootpw \"dc=ispnet1, dc=net\"`",
+          "`cn=config \"dc=ispnet1, dc=net\"`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`suffix` marca la raíz del árbol de la organización, que normalmente es su nombre de dominio.",
+        "whyNot": {
+          "0": "`rootdn` es el objeto administrador con todos los privilegios, no la raíz del árbol.",
+          "2": "`rootpw` es la contraseña de ese administrador.",
+          "3": "`cn=config` es el fichero principal del otro método, slapd-config, no una línea de `slapd.conf`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l11"
+      }
+    },
+    {
+      "id": "cap11-l12",
+      "title": "slapadd contra ldapadd",
+      "concept": "Sabrás cuándo cargar objetos con slapadd en el servidor y cuándo con ldapadd como cliente, y cómo consultarlos.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Para añadir usuarios con slapadd, primero tienes que apagar el servidor LDAP. Con ldapadd, justo al revés.",
+          "visual": {
+            "type": "hook",
+            "text": "Para añadir usuarios con `slapadd`, primero apaga el servidor",
+            "sub": "Con `ldapadd`, justo al revés"
+          }
+        },
+        {
+          "say": "Lo que empieza por slap es del servidor y toca los ficheros de la base directamente. Lo que empieza por ldap es un cliente que se lo pide a slapd.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "slapadd",
+              "points": [
+                "Programa de **servidor**",
+                "Escribe directo en la base",
+                "`slapd` **parado**: bloquea la base",
+                "Rápido en cargas masivas"
+              ]
+            },
+            "right": {
+              "title": "ldapadd",
+              "points": [
+                "Programa **cliente**",
+                "Pide a `slapd` que añada",
+                "`slapd` **en marcha**",
+                "Más lento con muchos objetos"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Con la opción ele le dices qué fichero LDIF leer. Slapadd coloca cada objeto según su dn y reindexa la base él solo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "slapadd -l ldif.txt",
+                "root": true
+              },
+              {
+                "note": "-l: el fichero LDIF que se va a leer"
+              },
+              {
+                "note": "Varios objetos: separados por una línea en blanco"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Las demás herramientas siguen la regla. Slapcat exporta y slapindex reindexa. En el cliente, ldapmodify cambia atributos y ldapsearch consulta.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Acción",
+              "Servidor",
+              "Cliente"
+            ],
+            "rows": [
+              [
+                "Añadir",
+                "slapadd",
+                "ldapadd"
+              ],
+              [
+                "Exportar a LDIF",
+                "slapcat",
+                "—"
+              ],
+              [
+                "Reindexar",
+                "slapindex",
+                "—"
+              ],
+              [
+                "Modificar atributos",
+                "—",
+                "ldapmodify"
+              ],
+              [
+                "Consultar",
+                "—",
+                "ldapsearch"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Para consultar, ldapsearch. Con la be eliges desde qué nodo empieza la búsqueda, y el filtro objectclass con asterisco lo devuelve todo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ldapsearch -b 'dc=ispnet1, dc=net' '(objectclass=*)'"
+              },
+              {
+                "out": "dn: dc=ispnet1, dc=net"
+              },
+              {
+                "out": "dn: cn=Administrator, dc=ispnet1, dc=net"
+              },
+              {
+                "out": "result: 0 Success"
+              },
+              {
+                "out": "# numEntries: 2"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ldapmodify es cliente, pero solo cambia objetos que ya existen. Para añadir como cliente, ldapadd.",
+          "visual": {
+            "type": "trap",
+            "text": "Añadir como cliente: `ldapadd`. `ldapmodify` cambia objetos que ya existen",
+            "why": "Y `slapadd` también añade, pero desde el servidor y con `slapd` parado"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap11-l12-q",
+        "q": "Tienes que cargar miles de usuarios desde un LDIF en un servidor OpenLDAP nuevo que aún no has abierto a los clientes. ¿Qué haces?",
+        "options": [
+          "Dejas `slapd` en marcha y lanzas `slapadd -l`",
+          "Paras `slapd` y lanzas `ldapadd` con el LDIF",
+          "Usas `slapindex` para insertar el LDIF",
+          "Paras `slapd` y cargas el LDIF con `slapadd -l`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Para inserciones masivas antes de abrir el directorio, `slapadd` es lo rápido; necesita bloquear la base, así que `slapd` debe estar parado.",
+        "whyNot": {
+          "0": "`slapadd` no puede trabajar con `slapd` en marcha: necesita bloquear la base.",
+          "1": "`ldapadd` es un cliente que se conecta a `slapd`: con el servidor parado no tiene a quién pedírselo.",
+          "2": "`slapindex` reindexa la base según un atributo; no inserta objetos."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap11-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap11-t01",
+      "q": "En la lista de opciones DHCP estándar, ¿qué código lleva la máscara de subred que recibe el cliente?",
+      "options": [
+        "3",
+        "6",
+        "1",
+        "5"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La opción 1 es la subnet mask, la máscara de subred.",
+      "whyNot": {
+        "0": "La 3 es el router por defecto.",
+        "1": "La 6 es el domain name server, el servidor DNS.",
+        "3": "La 5 es el name server."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t02",
+      "q": "Un cliente recién arrancado consigue su IP por DHCP. ¿En qué orden se intercambian los mensajes?",
+      "options": [
+        "Request, Offer, Discovery, Acknowledgement",
+        "Discovery, Offer, Request, Acknowledgement",
+        "Discovery, Request, Offer, Acknowledgement",
+        "Offer, Discovery, Acknowledgement, Request"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Primero el cliente difunde el Discovery, los servidores responden con su Offer, el cliente envía el Request y el elegido confirma con el Acknowledgement (D-O-R-A).",
+      "whyNot": {
+        "0": "El cliente no puede pedir nada antes de saber que hay servidores: empieza por el Discovery.",
+        "2": "El Request responde a una oferta, así que va después del Offer.",
+        "3": "Ningún servidor ofrece nada hasta oír el Discovery del cliente."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap11-l01"
+    },
+    {
+      "id": "cap11-t03",
+      "q": "Acabas de instalar DHCPd en una Debian y quieres definir el rango de direcciones que repartirá. ¿Qué editas?",
+      "options": [
+        "La carpeta `/etc/dhcpd.d/`",
+        "El fichero `/etc/services`",
+        "El fichero `isc-dhcp-server`",
+        "El fichero `/etc/dhcp/dhcpd.conf`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Tanto en Debian como en Red Hat, DHCPd lee su configuración de `/etc/dhcp/dhcpd.conf`, y ahí se define el rango.",
+      "whyNot": {
+        "0": "DHCPd no usa una carpeta con varios ficheros de configuración.",
+        "1": "`/etc/services` es la lista de puertos TCP y UDP del sistema.",
+        "2": "`isc-dhcp-server` es el nombre del paquete en Debian, no un fichero de configuración."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l02"
+    },
+    {
+      "id": "cap11-t04",
+      "q": "Un usuario se queja de que su portátil tiene una IP rara. En el servidor DHCPd, ¿qué fichero te dice qué IP tiene alquilada ahora cada equipo?",
+      "options": [
+        "`/var/lib/dhcp/dhcpd.leases`",
+        "`/etc/dhcp/dhcpd.leases`",
+        "`/var/lib/dhcp/dhcpd.conf`",
+        "`/etc/dhcp/dhcpd.conf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Cada vez que DHCPd asigna una IP lo apunta en `/var/lib/dhcp/dhcpd.leases`: ahí ves qué está alquilado y por cuánto tiempo.",
+      "whyNot": {
+        "1": "El nombre es correcto, pero la carpeta no: los datos que cambian solos van en `/var`.",
+        "2": "La carpeta es correcta, pero `dhcpd.conf` es la configuración, no los alquileres.",
+        "3": "Es la configuración: dice qué se puede repartir, no qué se ha repartido."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l02"
+    },
+    {
+      "id": "cap11-t05",
+      "q": "Instalas una Debian en un equipo con tarjeta de red. ¿Qué cliente DHCP queda instalado por defecto?",
+      "options": [
+        "`pump`",
+        "`dhcpcd`",
+        "`dhclient`",
+        "`dhcpd`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`dhclient` es el cliente que usan la mayoría de distribuciones Debian y Red Hat; se instala si se detecta una tarjeta de red.",
+      "whyNot": {
+        "0": "`pump` es otro cliente DHCP de Linux, pero no el habitual en Debian y Red Hat.",
+        "1": "`dhcpcd` también es un cliente, pero no el que instalan por defecto estas familias.",
+        "3": "`dhcpd` es el servidor, no un cliente."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap11-l02"
+    },
+    {
+      "id": "cap11-t06",
+      "q": "En la sección `subnet` quieres decir a los clientes por qué equipo deben salir de su red. ¿Qué entrada usas?",
+      "options": [
+        "`range`",
+        "`router`",
+        "`broadcast-address`",
+        "`smtp-server`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`router` define el router por defecto que usará cada cliente de esa subred.",
+      "whyNot": {
+        "0": "`range` es el pool de direcciones que se reparten.",
+        "2": "`broadcast-address` es la dirección para enviar broadcasts en la subred.",
+        "3": "`smtp-server` indica el servidor de correo por defecto."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l03"
+    },
+    {
+      "id": "cap11-t07",
+      "q": "Quieres que DHCPd solo entregue a los clientes de la subred 10.1.0.0 un bloque concreto de direcciones. ¿Qué entrada lo define?",
+      "options": [
+        "`smtp-server`",
+        "`broadcast-address`",
+        "`router`",
+        "`range`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`range` define el pool de direcciones IP que se asignan a los clientes de la subred.",
+      "whyNot": {
+        "0": "`smtp-server` es el servidor de correo por defecto, no tiene que ver con las IP.",
+        "1": "`broadcast-address` es una única dirección: la de broadcast de la subred.",
+        "2": "`router` es el router por defecto de los clientes."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l03"
+    },
+    {
+      "id": "cap11-t08",
+      "q": "Una subred tiene `range 10.1.0.10 10.1.0.200;`. ¿Qué pasa con la dirección 10.1.0.5?",
+      "options": [
+        "Queda fuera del reparto: libre para usarla como IP estática",
+        "DHCPd la entrega cuando se agota el rango",
+        "Se asigna siempre al router por defecto",
+        "DHCPd la reserva como dirección de broadcast"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Las direcciones fuera de `range` no las toca el servidor DHCP: quedan reservadas para IP estáticas.",
+      "whyNot": {
+        "1": "DHCPd solo reparte dentro del rango; si se agota, no tira de las de fuera.",
+        "2": "El router por defecto es el que indique `option router`, no lo que quede fuera del rango.",
+        "3": "La dirección de broadcast es la de `broadcast-address` (10.1.255.255 en el ejemplo)."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap11-l03"
+    },
+    {
+      "id": "cap11-t09",
+      "q": "Quieres que el servidor DHCP reconozca la impresora por la dirección 00:01:02:AB:CD:EF de su tarjeta. ¿Qué ajuste lleva ese dato?",
+      "options": [
+        "`fixed-address`",
+        "`host-name`",
+        "`hardware`",
+        "`range`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`hardware` indica el tipo de dirección (ethernet) y la MAC del equipo; con ella el servidor sabe a quién dar la IP fija.",
+      "whyNot": {
+        "0": "`fixed-address` es la IP fija que se le dará, no su MAC.",
+        "1": "`host-name` es el nombre que se asigna al equipo.",
+        "3": "`range` es el pool de direcciones dinámicas de la subred."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l04"
+    },
+    {
+      "id": "cap11-t10",
+      "q": "Necesitas un bloque de `dhcpd.conf` que reúna la MAC, la IP fija y el nombre de un único equipo. ¿Cuál es?",
+      "options": [
+        "`host`",
+        "`group`",
+        "`fixed-address`",
+        "`range`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`host` agrupa todos los ajustes asignados a un cliente concreto.",
+      "whyNot": {
+        "1": "`group` junta ajustes comunes a varios hosts, no los de uno solo.",
+        "2": "`fixed-address` es un único ajuste (la IP fija); no agrupa nada.",
+        "3": "`range` es el pool dinámico de una subred."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l04"
+    },
+    {
+      "id": "cap11-t11",
+      "q": "Tienes veinte equipos con IP fija que comparten router, broadcast y máscara. ¿Cómo evitas repetir esas tres líneas en cada uno?",
+      "options": [
+        "Metiéndolos todos en un único bloque `host`",
+        "Poniendo sus IP fijas en la línea `range`",
+        "Escribiendo todas las MAC en una línea `hardware`",
+        "Metiéndolos en un `group` con lo común arriba"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`group` permite escribir una sola vez los ajustes comunes y meter dentro un bloque `host` por equipo.",
+      "whyNot": {
+        "0": "Un bloque `host` es para un solo equipo: lleva una única MAC y una única IP fija.",
+        "1": "`range` es el pool dinámico; las IP fijas van fuera de él, en `fixed-address`.",
+        "2": "Cada `hardware` lleva la MAC de un único equipo."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap11-l04"
+    },
+    {
+      "id": "cap11-t12",
+      "q": "El router entre tus subredes no admite relay. Un Linux de la subred B debe reenviar los Discover al servidor DHCP de la A. ¿Qué programa ejecuta?",
+      "options": [
+        "`dhclient`",
+        "`dhcrelay`",
+        "`pump`",
+        "`dhcpcd`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El paquete ISC DHCPd incluye `dhcrelay`, que puede correr en cualquier Linux para hacer de relay DHCP.",
+      "whyNot": {
+        "0": "`dhclient` es un cliente: pide IP para su propio equipo.",
+        "2": "`pump` es otro cliente DHCP, no un relay.",
+        "3": "`dhcpcd` es un cliente DHCP (no confundir con el servidor `dhcpd`)."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l05"
+    },
+    {
+      "id": "cap11-t13",
+      "q": "Tu servidor solo tiene cuentas locales en `/etc/passwd` y `/etc/shadow`. ¿Qué módulo PAM las comprueba?",
+      "options": [
+        "`pam_ldap.so`",
+        "`pam_userdb.so`",
+        "`pam_sss.so`",
+        "`pam_unix.so`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`pam_unix.so` autentica contra los ficheros estándar `/etc/passwd` y `/etc/shadow`.",
+      "whyNot": {
+        "0": "`pam_ldap.so` consulta un servidor LDAP.",
+        "1": "`pam_userdb.so` usa un fichero de base de datos `.db` local.",
+        "2": "`pam_sss.so` se apoya en el SSSD para servidores de directorio en red."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l06"
+    },
+    {
+      "id": "cap11-t14",
+      "q": "Las cuentas de tu red están en un directorio de red y quieres que el login las compruebe allí sin pasar por SSSD. ¿Qué módulo PAM configuras?",
+      "options": [
+        "`pam_access.so`",
+        "`pam_ldap.so`",
+        "`pam_userdb.so`",
+        "`pam_unix.so`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pam_ldap.so` autentica contra un servidor LDAP, es decir, un directorio de red.",
+      "whyNot": {
+        "0": "`pam_access.so` sirve para logins anónimos en servidores FTP públicos.",
+        "2": "`pam_userdb.so` usa una base de datos `.db` local, no un directorio de red.",
+        "3": "`pam_unix.so` solo mira `/etc/passwd` y `/etc/shadow` locales."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l06"
+    },
+    {
+      "id": "cap11-t15",
+      "q": "Auditoría te pide que el sistema rechace contraseñas fáciles de romper. ¿Qué módulo PAM añades?",
+      "options": [
+        "`pam_limits.so`",
+        "`pam_unix.so`",
+        "`pam_userdb.so`",
+        "`pam_cracklib.so`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`pam_cracklib.so` comprueba la fortaleza de las contraseñas.",
+      "whyNot": {
+        "0": "`pam_limits.so` limita recursos de las cuentas, como los ficheros abiertos, no las contraseñas.",
+        "1": "`pam_unix.so` autentica contra passwd y shadow, pero no evalúa la fortaleza.",
+        "2": "`pam_userdb.so` autentica contra una base `.db`; no pone reglas a las contraseñas."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap11-l06"
+    },
+    {
+      "id": "cap11-t16",
+      "q": "Quieres que tus usuarios entren en los equipos Linux con la misma cuenta que usan en Windows, guardada en Active Directory. ¿Qué enchufas a PAM?",
+      "options": [
+        "`pam_userdb.so`, con una base `.db` local",
+        "`pam_cracklib.so`, que valida contra el dominio",
+        "El SSSD, a través de `pam_sss.so`",
+        "`pam_limits.so`, con la lista del dominio"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El SSSD permite autenticar contra directorios de red como Active Directory u OpenLDAP, con el mismo usuario y contraseña en Linux y Windows, y se enchufa a PAM con `pam_sss.so`.",
+      "whyNot": {
+        "0": "Una base `.db` local no comparte cuentas con Windows.",
+        "1": "`pam_cracklib.so` solo comprueba la fortaleza de las contraseñas.",
+        "3": "`pam_limits.so` impone límites de recursos a las cuentas."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l06"
+    },
+    {
+      "id": "cap11-t17",
+      "q": "Tu distribución guarda toda la configuración de PAM en un solo fichero. ¿Cuál es?",
+      "options": [
+        "`/etc/pam.d`",
+        "`/etc/pamd.conf`",
+        "`/etc/pam.conf`",
+        "`/etc/pam.d/pam.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con el método de fichero único, todo va en `/etc/pam.conf`, con líneas de cinco campos.",
+      "whyNot": {
+        "0": "`/etc/pam.d` es la carpeta del otro método, con un fichero por aplicación.",
+        "1": "Ese fichero no existe.",
+        "3": "Mezcla los dos métodos y no existe."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l07"
+    },
+    {
+      "id": "cap11-t18",
+      "q": "Quieres revisar la configuración PAM propia de `sshd` en un sistema que usa un fichero por aplicación. ¿Dónde la buscas?",
+      "options": [
+        "En `/etc/pam.conf`",
+        "En `/etc/pam.d/pam.conf`",
+        "En `/etc/pamd.conf`",
+        "En la carpeta `/etc/pam.d`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con este método cada aplicación tiene su fichero, con el nombre del servicio, dentro de la carpeta `/etc/pam.d`.",
+      "whyNot": {
+        "0": "`/etc/pam.conf` es el fichero único del otro método.",
+        "1": "Mezcla los dos métodos y no existe.",
+        "2": "Ese fichero no existe."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l07"
+    },
+    {
+      "id": "cap11-t19",
+      "q": "Quieres que cada intento de autenticación quede apuntado en un fichero de log. ¿En qué tipo de línea PAM va esa regla?",
+      "options": [
+        "`auth`",
+        "`session`",
+        "`account`",
+        "`password`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El tipo `session` da servicios externos, como registrar los intentos en un fichero de log.",
+      "whyNot": {
+        "0": "`auth` comprueba quién eres, pero no registra los intentos.",
+        "2": "`account` solo verifica la cuenta.",
+        "3": "`password` gestiona las contraseñas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l07"
+    },
+    {
+      "id": "cap11-t20",
+      "q": "¿Por qué las líneas de `/etc/pam.d/su` tienen un campo menos que las de `/etc/pam.conf`?",
+      "options": [
+        "Porque el servicio ya lo dice el nombre del fichero",
+        "Porque en `/etc/pam.d` no se escriben argumentos",
+        "Porque el control se hereda de `common-auth`",
+        "Porque PAM deduce el tipo a partir del módulo"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En `/etc/pam.d` cada fichero se llama como el servicio, así que el campo `service` sobra.",
+      "whyNot": {
+        "1": "Los argumentos siguen siendo posibles, como en `pam_selinux.so close`.",
+        "2": "El control se escribe en cada línea; los `common` se incluyen, no sustituyen un campo.",
+        "3": "El tipo es obligatorio en cada línea: PAM no lo deduce."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l07"
+    },
+    {
+      "id": "cap11-t21",
+      "q": "Quieres que, si una regla falla, la aplicación termine en ese momento sin comprobar nada más. ¿Qué control pones?",
+      "options": [
+        "`required`",
+        "`requisite`",
+        "`sufficient`",
+        "`optional`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`requisite` termina la aplicación de inmediato si la regla falla.",
+      "whyNot": {
+        "0": "`required` devuelve fallo, pero sigue comprobando las demás reglas.",
+        "2": "Si una regla `sufficient` falla, no corta el proceso.",
+        "3": "`optional` no bloquea nada si falla."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l08"
+    },
+    {
+      "id": "cap11-t22",
+      "q": "Una regla `required` falla, pero todas las que vienen detrás aciertan. ¿Cuál es el resultado?",
+      "options": [
+        "La aplicación terminó al fallar, sin ver las demás",
+        "Las siguientes compensan el fallo y el login entra",
+        "Se comprueban las demás, pero el resultado es fallo",
+        "La regla se ignora porque no es la única"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`required` devuelve estado de fallo pero deja seguir comprobando; al final, como ha fallado un paso `required`, el acceso se deniega.",
+      "whyNot": {
+        "0": "Eso lo hace `requisite`, que corta en seco.",
+        "1": "Un fallo `required` no se compensa con aciertos posteriores.",
+        "3": "Lo de «salvo que sea la única» es de `optional`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap11-l08"
+    },
+    {
+      "id": "cap11-t23",
+      "q": "En LDAP, ¿qué pieza es el «formulario en blanco» con el conjunto de atributos que puede tener un objeto?",
+      "options": [
+        "El schema",
+        "La object class",
+        "El object ID",
+        "El distinguished name"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La object class es la plantilla que define el conjunto de atributos asignables a un objeto.",
+      "whyNot": {
+        "0": "El schema define qué objetos hay en la base y cómo se relacionan, no la plantilla de uno.",
+        "2": "El object ID solo identifica el objeto.",
+        "3": "El dn es el nombre único del objeto en el árbol."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t24",
+      "q": "El nombre, el correo y el teléfono de un usuario guardados en la base LDAP son…",
+      "options": [
+        "Su object class",
+        "Su schema",
+        "Su object ID",
+        "Sus attributes"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los attributes guardan la información del objeto, cada uno con nombre y valor.",
+      "whyNot": {
+        "0": "La object class es la plantilla, sin valores.",
+        "1": "El schema define la estructura de la base de datos.",
+        "2": "El object ID es solo un identificador único."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t25",
+      "q": "`cn=bblum, dc=engineering, dc=ispnet1, dc=net` identifica a un único objeto en toda la base. ¿Cómo se llama ese nombre?",
+      "options": [
+        "Object ID",
+        "Object class",
+        "Distinguished name",
+        "Suffix"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El distinguished name (dn) es el nombre único de cada objeto e incluye todo el camino del árbol hasta él.",
+      "whyNot": {
+        "0": "El object ID también es único, pero es un identificador, no este nombre con el camino.",
+        "1": "La object class es la plantilla de atributos.",
+        "3": "`suffix` es la línea de `slapd.conf` que marca la raíz del árbol."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l09"
+    },
+    {
+      "id": "cap11-t26",
+      "q": "¿Qué demonio de OpenLDAP escucha en segundo plano las peticiones LDAP de los clientes y les devuelve los resultados?",
+      "options": [
+        "`slapd`",
+        "`slurpd`",
+        "`slapindex`",
+        "`slapadd`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`slapd` es el servidor LDAP principal: escucha las peticiones y las procesa contra la base de datos.",
+      "whyNot": {
+        "1": "`slurpd` solo propaga cambios a los servidores esclavos en un entorno replicado.",
+        "2": "`slapindex` reindexa la base de datos.",
+        "3": "`slapadd` añade objetos desde un LDIF."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap11-l10"
+    },
+    {
+      "id": "cap11-t27",
+      "q": "Tu base LDAP está en modo distribuido: cada sede guarda solo su rama. Cae el servidor de la rama de ventas. ¿Qué ocurre?",
+      "options": [
+        "Otro servidor responde por ventas: todos tienen la base entera",
+        "`slurpd` reconstruye la rama desde el log de replicación",
+        "La rama de ventas deja de estar disponible",
+        "Los clientes pasan a modo stand-alone automáticamente"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En el modo distribuido ningún servidor tiene la base entera y no hay redundancia: si cae uno, su rama no está disponible.",
+      "whyNot": {
+        "0": "Eso describe el modo replicado, no el distribuido.",
+        "1": "`slurpd` envía cambios a réplicas; en el modo distribuido no hay copia de esa rama.",
+        "3": "No existe tal cambio automático de modo."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l10"
+    },
+    {
+      "id": "cap11-t28",
+      "q": "Tu Red Hat moderna usa el método de configuración de OpenLDAP que hoy viene por defecto. ¿Dónde está esa configuración?",
+      "options": [
+        "En varios LDIF de `/etc/slapd.d`, con `cn=config` como principal",
+        "En un único fichero de texto con `suffix`, `rootdn` y `rootpw`",
+        "En `/etc/pam.d`, con un fichero por cada servicio LDAP",
+        "En el log de replicación que va leyendo `slurpd`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El método slapd-config, por defecto en Debian y Red Hat, usa ficheros LDIF en `/etc/slapd.d`; el principal es `cn=config`.",
+      "whyNot": {
+        "1": "Ese es el método clásico, `slapd.conf`.",
+        "2": "`/etc/pam.d` es la configuración de PAM, no de OpenLDAP.",
+        "3": "El log de replicación apunta cambios de la base para las réplicas, no la configuración."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l11"
+    },
+    {
+      "id": "cap11-t29",
+      "q": "Montas el directorio antes de abrirlo a los clientes y quieres añadir objetos trabajando directamente sobre los ficheros de la base. ¿Qué programa de servidor usas?",
+      "options": [
+        "`ldapadd`",
+        "`slapindex`",
+        "`slapadd`",
+        "`ldapmodify`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`slapadd` es la utilidad de servidor que añade objetos nuevos directamente a la base, leyéndolos de un LDIF.",
+      "whyNot": {
+        "0": "`ldapadd` es un cliente que se conecta a `slapd`.",
+        "1": "`slapindex` solo reindexa la base existente.",
+        "3": "`ldapmodify` es un cliente que modifica objetos existentes."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t30",
+      "q": "Desde tu portátil quieres añadir un usuario nuevo, descrito en un LDIF, a un servidor OpenLDAP que está en marcha. ¿Qué herramienta usas?",
+      "options": [
+        "`slapadd`",
+        "`ldapadd`",
+        "`ldapmodify`",
+        "`slapcat`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`ldapadd` es la aplicación cliente que se conecta al servidor y le pide que añada los objetos del LDIF.",
+      "whyNot": {
+        "0": "`slapadd` trabaja en el propio servidor y con `slapd` parado.",
+        "2": "`ldapmodify` es cliente, pero modifica atributos de objetos que ya existen.",
+        "3": "`slapcat` exporta la base a LDIF, en el servidor."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t31",
+      "q": "Vas a lanzar `slapadd -l ldif.txt` para una carga masiva. ¿Qué tienes que hacer antes?",
+      "options": [
+        "Arrancar `slurpd` para que propague los cambios",
+        "Comprobar que `slapd` está en marcha",
+        "Ejecutar `slapindex` para preparar la base",
+        "Parar `slapd`, porque hay que bloquear la base"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`slapadd` escribe directamente en la base y necesita bloquearla, así que `slapd` no debe estar en marcha.",
+      "whyNot": {
+        "0": "`slurpd` solo sirve para replicar; no tiene nada que ver con cargar objetos.",
+        "1": "Es al revés: con `slapd` en marcha, `slapadd` no puede bloquear la base.",
+        "2": "No hace falta: `slapadd` reindexa la base automáticamente al insertar."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap11-l12"
+    },
+    {
+      "id": "cap11-t32",
+      "q": "Con `ldapsearch` quieres buscar solo dentro de la rama `dc=sales, dc=sample, dc=com`. ¿Qué parámetro indica ese punto de partida?",
+      "options": [
+        "`-b`",
+        "`-D`",
+        "`-L`",
+        "`-s`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-b` fija el dn base desde el que empieza la búsqueda; no hace falta empezar en la raíz.",
+      "whyNot": {
+        "1": "`-D` es el dn con el que inicias sesión en la base de datos.",
+        "2": "`-L` muestra el resultado en formato LDIF.",
+        "3": "`-s` fija el ámbito de la búsqueda, no el nodo de partida."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap11-l12"
+    }
+  ]
+}

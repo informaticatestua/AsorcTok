@@ -1,0 +1,1248 @@
+{
+  "id": "t0",
+  "order": 0,
+  "block": "bases",
+  "short": "T0",
+  "title": "Redes e IPv4",
+  "summary": "El protocolo IP, direcciones IPv4, máscaras y CIDR, red y broadcast, clases, privadas, NAT y subnetting paso a paso.",
+  "lessons": [
+    {
+      "id": "t0-l01",
+      "title": "IP envía sin garantizar nada",
+      "concept": "Sabrás qué tres rasgos tiene el protocolo IP, para qué sirve el TTL y qué capa garantiza la entrega.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tu paquete puede perderse por el camino y el protocolo IP no te avisará. No es un fallo: está diseñado así.",
+          "visual": { "type": "hook", "text": "IP pierde tu paquete y no te avisa. Está diseñado así", "sub": "El protocolo estrella del nivel de red" }
+        },
+        {
+          "say": "TCP IP se organiza en cuatro capas. En la de internet, la capa de red, vive IP, junto a ICMP y NAT.",
+          "visual": {
+            "type": "table",
+            "title": "Las 4 capas de TCP/IP",
+            "headers": ["Capa", "Protocolos"],
+            "rows": [
+              ["Aplicación", "DNS, DHCP, HTTP"],
+              ["Transporte", "TCP, UDP"],
+              ["Internet (red)", "IP, ICMP, NAT, OSPF"],
+              ["Acceso a red", "ARP, Ethernet, PPP"]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "IP no avisa al destino antes de enviar, no garantiza que el paquete llegue y le da igual el cable, la fibra o el wifi.",
+          "visual": {
+            "type": "list",
+            "title": "El protocolo IP es…",
+            "items": [
+              "**Sin conexión**: no abre un canal antes de enviar",
+              "**No confiable**: no garantiza que el paquete llegue",
+              "**Independiente del medio**: cable, fibra o WiFi"
+            ]
+          }
+        },
+        {
+          "say": "Es como echar una carta sin avisar y sin remitente. Si se pierde, nadie se entera. La fiabilidad la pone TCP, una capa más arriba.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "IP", "points": ["Capa de red", "Entrega sin garantías"] },
+            "right": { "title": "TCP", "points": ["Capa de transporte", "Se encarga de la fiabilidad"] }
+          }
+        },
+        {
+          "say": "Para que un paquete perdido no dé vueltas eternamente, lleva un contador, el TTL. Cada router le resta uno y, a cero, se destruye.",
+          "visual": { "type": "fact", "big": "TTL", "label": "Baja 1 en cada router; al llegar a 0, el paquete se destruye", "sub": "En IPv6 se llama «límite de saltos»" }
+        },
+        {
+          "say": "La trampa de examen: que IP garantiza la entrega. Falso. Quien lo garantiza es TCP.",
+          "visual": { "type": "trap", "text": "«IP garantiza la entrega» es **falso**", "why": "IP es sin conexión y no confiable; la fiabilidad la pone TCP, en la capa de transporte" }
+        }
+      ],
+      "check": {
+        "id": "t0-l01-q",
+        "q": "Un paquete IPv4 sale con TTL 3 y necesita atravesar 5 routers para llegar a su destino. ¿Qué ocurre?",
+        "options": [
+          "Llega a su destino, pero con el TTL a cero",
+          "Lo destruye el tercer router por el que pasa",
+          "Lo descarta el destino al ver el TTL agotado",
+          "IP avisa al emisor y lo reenvía con más TTL"
+        ],
+        "answer": [1],
+        "why": "Cada router resta 1: el primero lo deja en 2, el segundo en 1 y el tercero en 0. Al llegar a 0, ese router destruye el paquete.",
+        "whyNot": {
+          "0": "Un paquete con TTL a 0 no sigue avanzando: se destruye en el router donde llega a cero.",
+          "2": "Nunca alcanza el destino: muere en el tercer router, dos saltos antes.",
+          "3": "IP es no confiable: no reenvía nada. De recuperar lo perdido se ocupa TCP."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l01"
+      }
+    },
+    {
+      "id": "t0-l02",
+      "title": "Una IPv4 son cuatro octetos",
+      "concept": "Sabrás cómo es una dirección IPv4, por qué ningún número pasa de 255 y en qué se diferencia de la MAC.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Esta dirección parece una IP perfecta, y ningún equipo del mundo puede tenerla.",
+          "visual": { "type": "hook", "text": "`192.256.15.2` parece una IP y ningún equipo puede tenerla" }
+        },
+        {
+          "say": "Una dirección IPv4 son 4 bytes, 32 bits. Se escribe como cuatro números en decimal separados por puntos.",
+          "visual": { "type": "fact", "big": "32 bits", "label": "4 octetos de 8 bits, separados por puntos", "sub": "Ejemplo: 193.155.52.211" }
+        },
+        {
+          "say": "Cada número es un octeto: ocho bits. Con todos a uno sale el máximo, 255. Por eso el 256 no cabe y esa IP no vale.",
+          "visual": {
+            "type": "table",
+            "headers": ["Binario", "Suma", "Decimal"],
+            "rows": [
+              ["11000000", "128 + 64", "192"],
+              ["00001101", "8 + 4 + 1", "13"],
+              ["11111111", "todos a 1", "255"]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "No la confundas con la MAC. La MAC es tu DNI: viene de fábrica y no cambia. La IP es tu dirección postal: cambia si te mudas de red.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "MAC", "points": ["48 bits, en hexadecimal", "De fábrica: identifica la tarjeta"] },
+            "right": { "title": "IP", "points": ["IPv4: 32 bits, en decimal", "Lógica: dice en qué red estás"] }
+          }
+        },
+        {
+          "say": "Toda IP tiene dos partes: la de red, que es la calle, y la de equipo, que es el número del portal.",
+          "visual": {
+            "type": "list",
+            "title": "Las dos partes de una IP",
+            "items": ["**Red**: en qué red está el equipo (la calle)", "**Equipo**: quién es dentro de esa red (el portal)"]
+          }
+        },
+        {
+          "say": "Y no cruces los tamaños: 32 bits es IPv4, 48 la MAC y 128 IPv6.",
+          "visual": { "type": "trap", "text": "32 bits = IPv4 · 48 bits = MAC · 128 bits = IPv6", "why": "La MAC identifica la tarjeta; IPv6 usa 16 bytes en hexadecimal" }
+        }
+      ],
+      "check": {
+        "id": "t0-l02-q",
+        "q": "¿Cuál de estas puede ser la dirección IPv4 de un equipo?",
+        "options": [
+          "`192.168.1.256`",
+          "`10.0.300.4`",
+          "`200.15.7.33`",
+          "`00:0c:29:aa:d6:53`"
+        ],
+        "answer": [2],
+        "why": "Son cuatro números separados por puntos y todos están entre 0 y 255, que es lo máximo que cabe en un octeto.",
+        "whyNot": {
+          "0": "256 no cabe en un octeto: con 8 bits el máximo es 255.",
+          "1": "300 tampoco cabe en 8 bits.",
+          "3": "Eso es una dirección MAC: 48 bits en hexadecimal."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l02"
+      }
+    },
+    {
+      "id": "t0-l03",
+      "title": "La máscara marca la frontera",
+      "concept": "Sabrás leer una máscara y la notación CIDR para separar la parte de red y la de equipo de una IP.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "¿Te has fijado en el número que va detrás de la barra cuando alguien te da una IP?",
+          "visual": { "type": "hook", "text": "¿Qué significa el `/24` que va detrás de tu IP?" }
+        },
+        {
+          "say": "Es la máscara: otros 32 bits, primero una fila de unos y después una de ceros, nunca mezclados. Los unos marcan la red; los ceros, el equipo.",
+          "visual": {
+            "type": "table",
+            "headers": ["Máscara", "Bits a 1", "CIDR"],
+            "rows": [
+              ["255.0.0.0", "8", "/8"],
+              ["255.255.0.0", "16", "/16"],
+              ["255.255.255.0", "24", "/24"]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "El número tras la barra, la notación CIDR, solo cuenta los unos. Barra veinticuatro son veinticuatro unos: 255.255.255.0.",
+          "visual": {
+            "type": "anatomy",
+            "command": "192.168.26.10/24",
+            "parts": [
+              { "token": "192.168.26", "label": "parte de red: los 24 bits a 1" },
+              { "token": ".10", "label": "parte de equipo: el equipo 10" },
+              { "token": "/24", "label": "máscara 255.255.255.0" }
+            ]
+          }
+        },
+        {
+          "say": "Así que tus vecinos de red empiezan igual, por 192.168.26, y solo cambia el último número.",
+          "visual": { "type": "fact", "big": "192.168.26", "label": "Lo comparten todos los equipos de esa red", "sub": "Cambia solo el final: .11, .12, .13…" }
+        },
+        {
+          "say": "Si la máscara corta en mitad de un octeto, ese octeto solo puede valer ocho cosas. Apréndetelas.",
+          "visual": {
+            "type": "list",
+            "title": "Valores de un octeto de máscara",
+            "items": ["1 bit → 128 · 2 → 192 · 3 → 224 · 4 → 240", "5 bits → 248 · 6 → 252 · 7 → 254 · 8 → 255"]
+          }
+        },
+        {
+          "say": "Te llevas esto: unos para la red, ceros para el equipo, y la barra cuenta los unos.",
+          "visual": {
+            "type": "recap",
+            "points": ["Máscara: unos seguidos de ceros", "Unos → red · ceros → equipo", "`/n` = nº de bits a 1: `/24` = 255.255.255.0"]
+          }
+        }
+      ],
+      "check": {
+        "id": "t0-l03-q",
+        "q": "¿Qué máscara equivale a `/26`?",
+        "options": [
+          "255.255.255.26",
+          "255.255.255.192",
+          "255.255.255.224",
+          "255.255.192.0"
+        ],
+        "answer": [1],
+        "why": "26 unos = 24 (tres octetos a 255) + 2 bits en el cuarto octeto. Dos bits a 1 valen 128 + 64 = 192.",
+        "whyNot": {
+          "0": "El número tras la barra cuenta bits a 1; no se copia en el último octeto.",
+          "2": "224 son tres bits a 1 en el último octeto: sería `/27`.",
+          "3": "Ahí los dos bits extra están en el tercer octeto: sería `/18`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l03"
+      }
+    },
+    {
+      "id": "t0-l04",
+      "title": "Red, broadcast y 2ⁿ − 2",
+      "concept": "Sabrás qué dos direcciones de cada red no se asignan y cuántos equipos caben con n bits de equipo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu red barra veinticuatro tiene 256 direcciones, y solo puedes repartir 254.",
+          "visual": { "type": "hook", "text": "Tu red tiene 256 direcciones y solo puedes repartir 254" }
+        },
+        {
+          "say": "Hay dos reservadas. Con todos los bits de equipo a cero, la dirección de red, que le da nombre. Con todos a uno, el broadcast, que llega a todos.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Dirección de red", "points": ["Bits de equipo **a 0**", "Nombra a la red"] },
+            "right": { "title": "Broadcast", "points": ["Bits de equipo **a 1**", "Llega a **todos** los equipos"] },
+            "verdict": "Ninguna de las dos se asigna a un equipo"
+          }
+        },
+        {
+          "say": "En la red 192.168.26.0, la primera es la de red, la última el broadcast, y los equipos van del 1 al 254.",
+          "visual": {
+            "type": "flow",
+            "title": "192.168.26.0/24",
+            "steps": [
+              { "label": "Red", "sub": "192.168.26.0" },
+              { "label": "Primer equipo", "sub": "192.168.26.1" },
+              { "label": "Último equipo", "sub": "192.168.26.254" },
+              { "label": "Broadcast", "sub": "192.168.26.255" }
+            ]
+          }
+        },
+        {
+          "say": "La fórmula: con ene bits de equipo hay dos elevado a ene direcciones. Le restas dos y tienes los equipos que caben.",
+          "visual": { "type": "fact", "big": "2ⁿ − 2", "label": "direcciones asignables con n bits de equipo", "sub": "Se restan la de red y la de broadcast" }
+        },
+        {
+          "say": "Barra veinticuatro, 254. Barra veintiséis, 62. Barra veintiocho, 14. Y barra treinta, solo 2.",
+          "visual": {
+            "type": "table",
+            "headers": ["Prefijo", "Bits de equipo", "Asignables"],
+            "rows": [
+              ["/24", "8", "254"],
+              ["/26", "6", "62"],
+              ["/28", "4", "14"],
+              ["/30", "2", "2"]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: una clase C admite 254 equipos. Ni 256 ni 255. Siempre restas dos.",
+          "visual": { "type": "trap", "text": "Una clase C (`/24`) admite **254** equipos, no 256 ni 255", "why": "256 son todas las combinaciones; hay que restar la de red y la de broadcast" }
+        }
+      ],
+      "check": {
+        "id": "t0-l04-q",
+        "q": "¿Cuántos equipos puedes direccionar como máximo en una red `/27`?",
+        "options": ["32", "62", "30", "31"],
+        "answer": [2],
+        "why": "`/27` deja 32 − 27 = 5 bits de equipo: 2⁵ = 32 direcciones, menos la de red y la de broadcast = 30.",
+        "whyNot": {
+          "0": "32 es el total de direcciones; falta restar la de red y la de broadcast.",
+          "1": "62 son los de una `/26` (6 bits de equipo).",
+          "3": "Solo resta una; hay que quitar las dos reservadas."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l04"
+      }
+    },
+    {
+      "id": "t0-l05",
+      "title": "El gateway, la puerta de tu red",
+      "concept": "Sabrás cuándo un equipo entrega un paquete directamente y cuándo se lo pasa a la puerta de enlace.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Sin puerta de enlace, tu equipo sigue hablando con la impresora de al lado, pero no sale de tu red.",
+          "visual": { "type": "hook", "text": "Sin gateway hablas con la impresora de al lado, pero no sales de tu red" }
+        },
+        {
+          "say": "Antes de enviar, tu equipo compara la parte de red del destino con la suya. Si coincide, entrega directo. Si no, se lo pasa al gateway.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Compara la parte de red", "sub": "la del destino con la tuya" },
+              { "label": "Coincide", "sub": "entrega directa en tu red" },
+              { "label": "No coincide", "sub": "se lo entrega al gateway" },
+              { "label": "El router decide", "sub": "consulta su tabla de enrutamiento" }
+            ]
+          }
+        },
+        {
+          "say": "Ejemplo de clase: tus equipos están en la 192.133.219. El destino, la 192.31.7.15, es otra red. Así que el paquete va al router, la punto 1.",
+          "visual": {
+            "type": "table",
+            "headers": ["Quién", "IP"],
+            "rows": [
+              ["Equipos de la red", "192.133.219.x"],
+              ["Router (gateway)", "192.133.219.1"],
+              ["Destino", "192.31.7.15"]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "El gateway es la puerta del edificio. Para ir a otro piso no la usas; para ir a otra calle, sales por ella.",
+          "visual": { "type": "fact", "big": "Gateway", "label": "La IP del router **en tu propia red**", "sub": "Solo se usa cuando el destino está en otra red" }
+        },
+        {
+          "say": "La trampa: el gateway tiene que estar en tu misma red. Si estuviera fuera, tu equipo no podría llegar hasta él.",
+          "visual": { "type": "trap", "text": "El gateway **tiene que estar en tu misma red**", "why": "Si estuviera en otra red, tu equipo no podría entregarle el paquete" }
+        }
+      ],
+      "check": {
+        "id": "t0-l05-q",
+        "q": "Tu PC es `192.168.26.10 /24` y su gateway, `192.168.26.1`. ¿A cuál de estos destinos entrega el paquete directamente, sin pasar por el gateway?",
+        "options": [
+          "`192.168.27.10`",
+          "`192.168.26.200`",
+          "`80.58.3.25`",
+          "`10.168.26.10`"
+        ],
+        "answer": [1],
+        "why": "Con `/24` la parte de red son los tres primeros números. `192.168.26.200` empieza por `192.168.26`, igual que tu PC: está en tu red y se entrega directamente.",
+        "whyNot": {
+          "0": "Cambia el tercer número (27): es otra red, así que va al gateway.",
+          "2": "Es una red totalmente distinta: el paquete sale por el gateway.",
+          "3": "Acaba igual, pero lo que cuenta es la parte de red, y empieza por 10: otra red."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l05"
+      }
+    },
+    {
+      "id": "t0-l06",
+      "title": "Las clases: lo dice el primer número",
+      "concept": "Sabrás clasificar una IP en A, B, C, D o E por su primer octeto y qué máscara trae cada clase por defecto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Mirando solo el primer número de una IP ya sabes de qué clase es y qué máscara trae.",
+          "visual": { "type": "hook", "text": "Con solo el primer número de una IP ya sabes su clase" }
+        },
+        {
+          "say": "Al principio las direcciones se repartían por clases, y la clase la decide el primer octeto.",
+          "visual": {
+            "type": "table",
+            "headers": ["Clase", "1.er octeto", "Máscara"],
+            "rows": [
+              ["A", "1 – 127", "/8"],
+              ["B", "128 – 191", "/16"],
+              ["C", "192 – 223", "/24"],
+              ["D", "224 – 239", "multicast"],
+              ["E", "240 – 255", "experimental"]
+            ]
+          }
+        },
+        {
+          "say": "La A deja tres bytes para equipos: redes enormes. La B, dos: medianas. La C, uno solo: redes pequeñas de 254 equipos.",
+          "visual": {
+            "type": "list",
+            "items": [
+              "**A** · R.H.H.H → redes grandes",
+              "**B** · R.R.H.H → redes medianas",
+              "**C** · R.R.R.H → redes pequeñas, 254 equipos"
+            ]
+          }
+        },
+        {
+          "say": "Un detalle: el 127 está reservado al bucle local, el propio equipo. Por eso redes de clase A utilizables hay 126.",
+          "visual": { "type": "fact", "big": "127", "label": "Reservado al bucle local (loopback, `127.0.0.1`)", "sub": "Redes de clase A utilizables: 126" }
+        },
+        {
+          "say": "Trampa: la C acaba en 223. Del 224 al 239 es la D, multicast, y del 240 en adelante la E, experimental. Ninguna se da a un equipo.",
+          "visual": { "type": "trap", "text": "`225.223.2.1` no es de clase C: 225 ya es **clase D**", "why": "La C acaba en 223. D (224–239) es multicast y E (240–255) experimental: no se asignan a equipos" }
+        }
+      ],
+      "check": {
+        "id": "t0-l06-q",
+        "q": "Te dan la IP `172.48.27.3` sin máscara. ¿Qué máscara le corresponde por defecto según su clase?",
+        "options": [
+          "255.0.0.0",
+          "255.255.255.0",
+          "255.255.0.0",
+          "255.255.252.0"
+        ],
+        "answer": [2],
+        "why": "El primer octeto, 172, está entre 128 y 191: clase B, cuya máscara por defecto es `/16` = 255.255.0.0.",
+        "whyNot": {
+          "0": "255.0.0.0 es la máscara de la clase A (primer octeto de 1 a 127).",
+          "1": "255.255.255.0 es la de la clase C (de 192 a 223).",
+          "3": "Es una máscara `/22`; ninguna clase la trae por defecto."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l06"
+      }
+    },
+    {
+      "id": "t0-l07",
+      "title": "Direcciones privadas: se repiten",
+      "concept": "Sabrás reconocer los tres rangos privados y por qué esas direcciones se pueden repetir en cada red local.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Miles de casas usan exactamente las mismas direcciones IP, y nunca chocan entre sí.",
+          "visual": { "type": "hook", "text": "Miles de casas usan las mismas IP y nunca chocan" }
+        },
+        {
+          "say": "No hay IPv4 para todos, así que se reservó un rango privado en cada clase: toda la diez, de la 172.16 a la 172.31, y toda la 192.168.",
+          "visual": {
+            "type": "table",
+            "title": "Rangos privados",
+            "headers": ["Clase", "Desde", "Hasta", "Redes"],
+            "rows": [
+              ["A", "10.0.0.0", "10.255.255.255", "1"],
+              ["B", "172.16.0.0", "172.31.255.255", "16"],
+              ["C", "192.168.0.0", "192.168.255.255", "256"]
+            ]
+          }
+        },
+        {
+          "say": "Las privadas no se enrutan en Internet, así que cada casa y cada empresa puede repetirlas. Las públicas son únicas y las reparte la IANA.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "IP pública", "points": ["Única en todo el mundo", "Enrutable; la reparte la IANA"] },
+            "right": { "title": "IP privada", "points": ["Se repite en cada red local", "No es enrutable en Internet"] }
+          }
+        },
+        {
+          "say": "Por eso el router tiene dos caras: una IP privada hacia tu red, que hace de gateway, y una pública hacia Internet.",
+          "visual": { "type": "fact", "big": "2 caras", "label": "Router: IP privada hacia dentro, pública hacia fuera", "sub": "Ej.: 192.168.0.254 en la LAN y 80.58.3.25 hacia Internet" }
+        },
+        {
+          "say": "La trampa: la 172.32 no es privada. En la B solo valen del 16 al 31 en el segundo número. Y la 192.169 tampoco.",
+          "visual": { "type": "trap", "text": "`172.32.0.1` **no** es privada", "why": "En la clase B el segundo octeto privado va de 16 a 31. Tampoco lo son `192.169.1.1` ni `11.0.0.1`" }
+        }
+      ],
+      "check": {
+        "id": "t0-l07-q",
+        "q": "Configuras la conexión a Internet de un router. ¿Cuál de estas IP puede llevar en su cara pública?",
+        "options": [
+          "`172.20.1.1`",
+          "`10.1.1.1`",
+          "`192.168.0.254`",
+          "`172.48.27.3`"
+        ],
+        "answer": [3],
+        "why": "`172.48` queda fuera del rango privado de clase B (segundo octeto de 16 a 31), así que es una dirección pública y puede usarse hacia Internet.",
+        "whyNot": {
+          "0": "`172.20` está entre 172.16 y 172.31: es privada y no se enruta en Internet.",
+          "1": "Toda la red `10` es privada.",
+          "2": "`192.168` es el rango privado de clase C: va en la cara interna, como gateway."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l07"
+      }
+    },
+    {
+      "id": "t0-l08",
+      "title": "NAT: muchas privadas, una pública",
+      "concept": "Sabrás cómo el router saca a Internet a muchos equipos privados con una sola IP pública y devuelve cada respuesta.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Toda tu casa sale a Internet con una sola IP, y aun así cada respuesta llega al móvil que la pidió.",
+          "visual": { "type": "hook", "text": "Toda tu casa sale con una sola IP y cada respuesta llega a su móvil" }
+        },
+        {
+          "say": "Tu PC envía desde su IP privada. Al salir, el router cambia esa IP por su IP pública y apunta el cambio en una tabla.",
+          "visual": {
+            "type": "flow",
+            "title": "NAT",
+            "steps": [
+              { "label": "El PC envía", "sub": "desde su IP privada + un puerto" },
+              { "label": "El router traduce", "sub": "a su IP pública + un puerto al azar" },
+              { "label": "Lo apunta en su tabla", "sub": "privada + puerto ↔ pública + puerto" },
+              { "label": "Llega la respuesta", "sub": "mira la tabla y la reenvía al PC" }
+            ]
+          }
+        },
+        {
+          "say": "¿Cómo distingue a cada PC? Por los puertos lógicos de la capa de transporte, que hay 65 536. Cada salida queda ligada a un puerto.",
+          "visual": { "type": "fact", "big": "65 536", "label": "puertos lógicos de la capa de transporte", "sub": "El puerto le dice al router a qué PC devolver la respuesta" }
+        },
+        {
+          "say": "Es como la centralita de una empresa: desde fuera se ve un solo número. Así ahorras IP públicas y, además, ocultas las internas.",
+          "visual": {
+            "type": "list",
+            "title": "Ventajas de NAT",
+            "items": ["**Ahorra** direcciones públicas", "**Oculta** las IP internas: una capa extra de seguridad"]
+          }
+        },
+        {
+          "say": "No lo confundas: NAT traduce direcciones; quien las reparte automáticamente es DHCP. Y con IPv6, NAT ya no hace falta.",
+          "visual": { "type": "trap", "text": "NAT no reparte IP: **traduce** las privadas a una pública", "why": "La IP, la máscara y el gateway automáticos los da DHCP. Con IPv6 cada equipo puede tener IP pública y sobra NAT" }
+        }
+      ],
+      "check": {
+        "id": "t0-l08-q",
+        "q": "Tres PC de una oficina navegan a la vez tras un router con una sola IP pública. Llega una respuesta a esa IP. ¿Cómo sabe el router a qué PC entregarla?",
+        "options": [
+          "Por el puerto de destino, que busca en su tabla NAT",
+          "Por la MAC del PC, que viaja en el paquete desde Internet",
+          "Por el TTL, que es distinto para cada uno de los PC",
+          "La envía en broadcast y se la queda quien la pidió"
+        ],
+        "answer": [0],
+        "why": "Al salir, el router apuntó «IP privada + puerto» ↔ «IP pública + puerto». La respuesta llega a ese puerto público, y la tabla le dice a qué PC pertenece.",
+        "whyNot": {
+          "1": "La MAC solo sirve dentro de la red local; desde Internet no llega la MAC de tu PC.",
+          "2": "El TTL es un contador de saltos; no identifica equipos.",
+          "3": "NAT no reparte a todos: entrega la respuesta solo al PC que figura en su tabla."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l08"
+      }
+    },
+    {
+      "id": "t0-l09",
+      "title": "Red y broadcast con el tamaño de bloque",
+      "concept": "Sabrás calcular la red, el broadcast y el rango de hosts de cualquier IP con la receta del tamaño de bloque.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si te dan 192.168.26.10 barra 29, puedes sacar su red y su broadcast sin pasar nada a binario.",
+          "visual": { "type": "hook", "text": "La red de `192.168.26.10/29`, sin tocar el binario", "sub": "La receta del tamaño de bloque" }
+        },
+        {
+          "say": "Barra 29 es 255.255.255.248. Busca el octeto partido, el que no es ni 255 ni cero, y réstalo de 256. Bloque: 8.",
+          "visual": { "type": "fact", "big": "256 − 248", "label": "= tamaño de bloque **8**", "sub": "`/29` = 255.255.255.248: el octeto partido es el cuarto" }
+        },
+        {
+          "say": "Las subredes empiezan en múltiplos de 8. Tu 10 cae en la que empieza en 8: esa es la red. El broadcast, la anterior a la siguiente: la punto 15.",
+          "visual": {
+            "type": "flow",
+            "title": "192.168.26.10/29",
+            "steps": [
+              { "label": "Múltiplos del bloque", "sub": "0, 8, 16, 24…" },
+              { "label": "Red: múltiplo ≤ 10", "sub": "192.168.26.8" },
+              { "label": "Broadcast: siguiente − 1", "sub": "16 − 1 → 192.168.26.15" },
+              { "label": "Hosts entre medias", "sub": ".9 a .14 → 2³ − 2 = 6" }
+            ]
+          }
+        },
+        {
+          "say": "Si corta en el tercer octeto, igual. Barra 22, bloque 4. El 27 cae en la del 24; el último octeto va a cero en la red y a 255 en el broadcast.",
+          "visual": {
+            "type": "table",
+            "headers": ["172.48.27.3/22", "Resultado"],
+            "rows": [
+              ["Bloque (3.er octeto)", "256 − 252 = 4"],
+              ["Red", "172.48.24.0"],
+              ["Broadcast", "172.48.27.255"],
+              ["Asignables", "2¹⁰ − 2 = 1022"]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "La trampa: copiar los tres primeros números y poner un cero. Eso solo vale con barra 24; con otra máscara, calcula el bloque.",
+          "visual": { "type": "trap", "text": "La red de `172.48.27.3/22` **no** es `172.48.27.0`", "why": "Con /22 el bloque es 4 en el tercer octeto: el 27 cae en la subred que empieza en 24" }
+        }
+      ],
+      "check": {
+        "id": "t0-l09-q",
+        "q": "¿Cuál es la dirección de broadcast de la red en la que está `192.168.26.100 /27`?",
+        "options": [
+          "192.168.26.127",
+          "192.168.26.255",
+          "192.168.26.111",
+          "192.168.26.126"
+        ],
+        "answer": [0],
+        "why": "`/27` = 255.255.255.224 → bloque 256 − 224 = 32. Múltiplos: 0, 32, 64, 96, 128. El 100 cae en la subred que empieza en 96; la siguiente empieza en 128, así que el broadcast es 128 − 1 = 127.",
+        "whyNot": {
+          "1": "Sería el broadcast con `/24`; con `/27` la red es mucho más pequeña.",
+          "2": "Sería con `/28` (bloque 16: de 96 a 111).",
+          "3": "Es la última dirección asignable; el broadcast es la siguiente."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l09"
+      }
+    },
+    {
+      "id": "t0-l10",
+      "title": "Subnetting: el método básico",
+      "concept": "Sabrás dividir una red en subredes iguales robando bits de equipo y comprobar si cabe en la clase elegida.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Necesitas tres subredes y el cálculo te da cuatro. No te has equivocado: los bits solo dan potencias de dos.",
+          "visual": { "type": "hook", "text": "Pides 3 subredes y te salen 4. No te has equivocado", "sub": "Los bits solo dan potencias de 2" }
+        },
+        {
+          "say": "Segmentar es partir una red en subredes más pequeñas. Ganas menos broadcast, más seguridad entre departamentos y menos direcciones perdidas.",
+          "visual": {
+            "type": "list",
+            "title": "Por qué segmentar",
+            "items": ["Menos tráfico de **broadcast**", "Más **seguridad**: separas departamentos", "Menos direcciones **desperdiciadas**"]
+          }
+        },
+        {
+          "say": "La idea es robar bits de equipo para numerar subredes. Bits de subred, hasta cubrir las que necesitas. Bits de equipo, para la mayor más tres: red, broadcast y router.",
+          "visual": {
+            "type": "flow",
+            "title": "Método básico",
+            "steps": [
+              { "label": "Bits de subred", "sub": "2ˢ ≥ nº de subredes" },
+              { "label": "Bits de equipo", "sub": "2ʰ ≥ equipos de la mayor + 3" },
+              { "label": "¿Cabe s + h?", "sub": "C: 8 · B: 16 · A: 24" },
+              { "label": "Nueva máscara", "sub": "la de la clase + s bits" }
+            ]
+          }
+        },
+        {
+          "say": "Ejemplo: redes de 7, 20 y 60 equipos. Tres subredes piden 2 bits. La mayor, 60 más 3, pide 6. Suman 8: cabe en una clase C.",
+          "visual": { "type": "fact", "big": "2 + 6 = 8", "label": "bits: caben en una clase C (`192.168.1.0/24`)", "sub": "3 subredes → 2 bits · 60 + 3 = 63 → 6 bits (64)" }
+        },
+        {
+          "say": "La máscara pasa a barra 26, bloque 64. Salen cuatro subredes: tres para tus redes y una libre para crecer.",
+          "visual": {
+            "type": "table",
+            "headers": ["Bits", "Red", "Broadcast"],
+            "rows": [
+              ["00", "192.168.1.0/26", "192.168.1.63"],
+              ["01", "192.168.1.64/26", "192.168.1.127"],
+              ["10", "192.168.1.128/26", "192.168.1.191"],
+              ["11 (libre)", "192.168.1.192/26", "192.168.1.255"]
+            ]
+          }
+        },
+        {
+          "say": "Y si los bits no caben en la clase, no hay truco: pasas a una clase mayor.",
+          "visual": {
+            "type": "recap",
+            "points": ["Bits de subred: 2ˢ ≥ nº de subredes", "Bits de equipo: 2ʰ ≥ equipos de la mayor + 3", "Si s + h no cabe en la clase, sube de clase"]
+          }
+        }
+      ],
+      "check": {
+        "id": "t0-l10-q",
+        "q": "Con el método básico (contando red, broadcast y router), necesitas 6 subredes y la mayor tiene 25 equipos. Partiendo de `192.168.1.0 /24`, ¿qué máscara sale?",
+        "options": [
+          "255.255.255.192",
+          "255.255.255.224",
+          "255.255.255.240",
+          "255.255.255.248"
+        ],
+        "answer": [1],
+        "why": "6 subredes → 3 bits (2³ = 8). 25 + 3 = 28 → 5 bits (2⁵ = 32). 3 + 5 = 8: cabe en la C. Máscara: 24 + 3 = `/27` = 255.255.255.224.",
+        "whyNot": {
+          "0": "`/26` solo toma 2 bits de subred: 4 subredes, y hacen falta 6.",
+          "2": "`/28` deja 4 bits de equipo: 16 direcciones, y hacen falta 28.",
+          "3": "`/29` deja 3 bits de equipo: 8 direcciones, muy lejos de 28."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l10"
+      }
+    },
+    {
+      "id": "t0-l11",
+      "title": "CIDR y VLSM: a cada subred, su máscara",
+      "concept": "Sabrás repartir una red con máscaras de longitud variable, de mayor a menor, sin desperdiciar direcciones.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tu enlace entre dos routers usa solo dos direcciones, y con el método básico le has dado 62.",
+          "visual": { "type": "hook", "text": "Tu enlace entre routers usa 2 IP y le has dado 62", "sub": "El método básico desperdicia; VLSM lo arregla" }
+        },
+        {
+          "say": "CIDR olvida las clases: cualquier IP puede llevar cualquier máscara. VLSM aprovecha eso: cada subred lleva la máscara que necesita.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "CIDR", "points": ["Se olvidan las clases", "Cualquier IP con cualquier máscara"] },
+            "right": { "title": "VLSM", "points": ["Máscaras de longitud variable", "Cada subred, la que necesita"] }
+          }
+        },
+        {
+          "say": "La receta: ordena de mayor a menor, busca los bits justos para cada una y colócala donde acabó la anterior.",
+          "visual": {
+            "type": "flow",
+            "title": "Receta VLSM",
+            "steps": [
+              { "label": "Ordena de mayor a menor" },
+              { "label": "Bits: 2ʰ − 2 ≥ equipos", "sub": "máscara = 32 − h" },
+              { "label": "Asigna a continuación", "sub": "justo donde acabó la anterior" }
+            ]
+          }
+        },
+        {
+          "say": "Ejemplo: 75, 55 y 30 equipos. La de 75 pide barra 25. La de 55, barra 26, desde la 128. La de 30, barra 27, desde la 192.",
+          "visual": {
+            "type": "table",
+            "title": "192.168.10.0/24",
+            "headers": ["Equipos", "Subred", "Broadcast"],
+            "rows": [
+              ["75", "192.168.10.0/25", ".127"],
+              ["55", "192.168.10.128/26", ".191"],
+              ["30", "192.168.10.192/27", ".223"]
+            ]
+          }
+        },
+        {
+          "say": "Y los enlaces entre dos routers solo necesitan dos direcciones, una por router. Dos bits de equipo: barra 30.",
+          "visual": { "type": "fact", "big": "/30", "label": "Enlace entre dos routers: 2² − 2 = 2 direcciones", "sub": "Una para cada router, sin desperdicio" }
+        },
+        {
+          "say": "Resumiendo: sin clases, una máscara a la medida de cada subred, y barra 30 para los enlaces.",
+          "visual": {
+            "type": "recap",
+            "points": ["CIDR: sin clases, cualquier IP con cualquier máscara", "VLSM: cada subred con su máscara, de mayor a menor", "Enlace entre routers → `/30`"]
+          }
+        }
+      ],
+      "check": {
+        "id": "t0-l11-q",
+        "q": "Con VLSM sobre `192.168.5.0 /24`, la primera subred es para 60 equipos: `192.168.5.0 /26`. La siguiente es para 30 equipos (2ʰ − 2 ≥ equipos). ¿Cuál le toca?",
+        "options": [
+          "`192.168.5.32 /27`",
+          "`192.168.5.64 /26`",
+          "`192.168.5.64 /27`",
+          "`192.168.5.63 /27`"
+        ],
+        "answer": [2],
+        "why": "La `/26` ocupa de la .0 a la .63, así que la siguiente empieza en la .64. Para 30 equipos bastan 5 bits (2⁵ − 2 = 30): `/27`.",
+        "whyNot": {
+          "0": "La .32 está dentro de la primera subred (.0 a .63): se solaparían.",
+          "1": "Empieza bien, pero `/26` le da 62 direcciones; VLSM ajusta la máscara a 30 equipos.",
+          "3": "La .63 es el broadcast de la primera subred; la siguiente empieza en la .64."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "t0-l11"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "t0-t01",
+      "q": "¿Cuántos bits tiene una dirección IPv4?",
+      "options": ["32 bits", "16 bits", "48 bits", "128 bits"],
+      "answer": [0],
+      "why": "Una IPv4 son 4 bytes = 32 bits, escritos como cuatro números decimales de 0 a 255 separados por puntos.",
+      "whyNot": {
+        "1": "16 bits son solo dos octetos: media dirección IPv4.",
+        "2": "48 bits tiene la dirección MAC de la tarjeta de red.",
+        "3": "128 bits (16 bytes) tiene una dirección IPv6."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l02"
+    },
+    {
+      "id": "t0-t02",
+      "q": "¿Cuál de estas afirmaciones describe correctamente al protocolo IP?",
+      "options": [
+        "Abre un canal con el destino antes de enviar",
+        "Garantiza que todos los paquetes llegan",
+        "Es sin conexión y no confiable",
+        "Solo funciona sobre cable Ethernet"
+      ],
+      "answer": [2],
+      "why": "IP es sin conexión (no avisa al destino), no confiable (no garantiza la entrega) e independiente del medio físico.",
+      "whyNot": {
+        "0": "Eso sería un protocolo orientado a conexión; IP envía sin establecer nada antes.",
+        "1": "IP no garantiza la entrega: de la fiabilidad se ocupa TCP, en la capa de transporte.",
+        "3": "IP es independiente del medio: cable, fibra o WiFi."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l01"
+    },
+    {
+      "id": "t0-t03",
+      "q": "¿Qué campo del encabezado IPv4 baja en 1 cada vez que el paquete atraviesa un router?",
+      "options": ["Servicios diferenciados", "Tiempo de vida (TTL)", "Protocolo", "Checksum del encabezado"],
+      "answer": [1],
+      "why": "El TTL es un contador que baja en cada router; al llegar a 0 el paquete se destruye, para que no dé vueltas eternamente.",
+      "whyNot": {
+        "0": "Servicios diferenciados marca la prioridad del paquete.",
+        "2": "Protocolo indica qué lleva dentro: ICMP, TCP o UDP.",
+        "3": "El checksum comprueba si hay errores en el encabezado."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l01"
+    },
+    {
+      "id": "t0-t04",
+      "q": "¿Qué máscara equivale a la notación `/24`?",
+      "options": ["255.0.0.0", "255.255.0.0", "255.255.255.255", "255.255.255.0"],
+      "answer": [3],
+      "why": "`/24` son 24 bits a 1: los tres primeros octetos a 255 y el cuarto a 0.",
+      "whyNot": {
+        "0": "255.0.0.0 tiene 8 bits a 1: es `/8`.",
+        "1": "255.255.0.0 tiene 16 bits a 1: es `/16`.",
+        "2": "Serían 32 bits a 1: no quedaría ningún bit para equipos."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l03"
+    },
+    {
+      "id": "t0-t05",
+      "q": "Un equipo tiene la IP `192.168.26.10 /24`. ¿Cuál de estas direcciones pertenece a su misma red?",
+      "options": ["`192.168.25.10`", "`192.168.26.200`", "`192.169.26.10`", "`192.168.27.10`"],
+      "answer": [1],
+      "why": "Con `/24` la parte de red son los tres primeros octetos: `192.168.26`. Solo `192.168.26.200` los comparte.",
+      "whyNot": {
+        "0": "El tercer octeto es 25: es otra red.",
+        "2": "Cambia el segundo octeto (169): es otra red.",
+        "3": "El tercer octeto es 27: es otra red, aunque el equipo sea también el 10."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "t0-l03"
+    },
+    {
+      "id": "t0-t06",
+      "q": "¿Cuál de estas NO puede ser una máscara de red?",
+      "options": ["255.255.255.224", "255.255.248.0", "255.255.255.200", "255.255.255.252"],
+      "answer": [2],
+      "why": "Un octeto de máscara solo puede valer 0, 128, 192, 224, 240, 248, 252, 254 o 255, porque los unos van seguidos. 200 es 11001000: mezcla unos y ceros.",
+      "whyNot": {
+        "0": "224 son tres unos seguidos (`/27`): es válida.",
+        "1": "248 en el tercer octeto son cinco unos seguidos (`/21`): es válida.",
+        "3": "252 son seis unos seguidos (`/30`): es válida."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "t0-l03"
+    },
+    {
+      "id": "t0-t07",
+      "q": "¿Cuántos equipos admite como máximo una red de clase C con su máscara por defecto?",
+      "options": ["256", "255", "126", "254"],
+      "answer": [3],
+      "why": "La clase C deja 8 bits de equipo: 2⁸ = 256 direcciones, menos la de red y la de broadcast = 254.",
+      "whyNot": {
+        "0": "256 son todas las combinaciones, pero dos no se asignan.",
+        "1": "Solo resta una; hay que quitar la de red y la de broadcast.",
+        "2": "126 son los hosts de una subred `/25` (7 bits de equipo)."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l04"
+    },
+    {
+      "id": "t0-t08",
+      "q": "¿Cuántas direcciones asignables a equipos tiene una subred `/26`?",
+      "options": ["62", "64", "30", "126"],
+      "answer": [0],
+      "why": "`/26` deja 32 − 26 = 6 bits de equipo: 2⁶ = 64 direcciones, menos red y broadcast = 62.",
+      "whyNot": {
+        "1": "64 es el total del bloque; faltan por restar red y broadcast.",
+        "2": "30 son las de una `/27` (5 bits de equipo).",
+        "3": "126 son las de una `/25` (7 bits de equipo)."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l04"
+    },
+    {
+      "id": "t0-t09",
+      "q": "¿Cuántos equipos se pueden direccionar en una red con máscara `255.255.254.0`?",
+      "options": ["512", "254", "510", "1022"],
+      "answer": [2],
+      "why": "254 en el tercer octeto son 7 unos: 16 + 7 = `/23`. Quedan 9 bits de equipo: 2⁹ − 2 = 510.",
+      "whyNot": {
+        "0": "512 es el total de direcciones; hay que restar red y broadcast.",
+        "1": "254 serían con `/24` (8 bits de equipo).",
+        "3": "1022 serían con `/22` (255.255.252.0)."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "t0-l04"
+    },
+    {
+      "id": "t0-t10",
+      "q": "Necesitas una sola red para hasta 1000 equipos desperdiciando lo menos posible. ¿Qué máscara eliges?",
+      "options": ["255.255.252.0", "255.255.254.0", "255.255.255.0", "255.255.0.0"],
+      "answer": [0],
+      "why": "Hace falta 2ʰ − 2 ≥ 1000: con 9 bits salen 510 (no llega) y con 10 bits, 1022. 32 − 10 = `/22` = 255.255.252.0.",
+      "whyNot": {
+        "1": "`/23` da 2⁹ − 2 = 510 equipos: no llega a 1000.",
+        "2": "`/24` solo da 254 equipos.",
+        "3": "`/16` da 65 534: caben, pero desperdicia más de 64 000 direcciones."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l04"
+    },
+    {
+      "id": "t0-t11",
+      "q": "Tu PC es `192.133.219.20 /24` y quiere enviar un paquete a `192.31.7.15`. ¿A quién se lo entrega?",
+      "options": [
+        "Directamente a `192.31.7.15`, por su MAC",
+        "A la dirección de broadcast de su red",
+        "A su gateway, el router de su propia red",
+        "A la dirección de red `192.31.7.0`"
+      ],
+      "answer": [2],
+      "why": "La parte de red del destino (`192.31.7`) no coincide con la suya (`192.133.219`): está en otra red, así que el PC entrega el paquete al gateway por defecto.",
+      "whyNot": {
+        "0": "Solo se entrega directamente cuando el destino está en tu misma red.",
+        "1": "El broadcast llega a todos los equipos de tu red, no sale de ella.",
+        "3": "Una dirección de red solo nombra a la red; no se asigna a nadie que pueda recibir el paquete."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l05"
+    },
+    {
+      "id": "t0-t12",
+      "q": "Configuras un PC con IP `192.168.1.21` y máscara `255.255.255.0`. ¿Cuál de estas puedes poner como puerta de enlace?",
+      "options": ["`192.168.1.255`", "`192.168.1.1`", "`192.168.2.1`", "`192.168.1.0`"],
+      "answer": [1],
+      "why": "El gateway es la IP del router en tu propia red: tiene que empezar por `192.168.1` y ser una dirección asignable (de .1 a .254). `192.168.1.1` cumple las dos cosas.",
+      "whyNot": {
+        "0": "Es la dirección de broadcast de la red: no se asigna a ningún equipo, tampoco al router.",
+        "2": "Está en otra red (`192.168.2`): el PC no podría llegar hasta ella.",
+        "3": "Es la dirección de red: tampoco se asigna a ningún equipo."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "t0-l05"
+    },
+    {
+      "id": "t0-t13",
+      "q": "¿En qué rango está el primer octeto de una dirección de clase B?",
+      "options": ["De 1 a 127", "De 192 a 223", "De 224 a 239", "De 128 a 191"],
+      "answer": [3],
+      "why": "La clase B empieza por los bits `10`, lo que da un primer octeto de 128 a 191. Su máscara por defecto es `/16`.",
+      "whyNot": {
+        "0": "De 1 a 127 es la clase A (máscara `/8`).",
+        "1": "De 192 a 223 es la clase C (máscara `/24`).",
+        "2": "De 224 a 239 es la clase D (multicast)."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l06"
+    },
+    {
+      "id": "t0-t14",
+      "q": "¿A qué clase pertenece la dirección `225.223.2.1`?",
+      "options": ["Clase D", "Clase C", "Clase B", "Clase E"],
+      "answer": [0],
+      "why": "El primer octeto, 225, está entre 224 y 239: clase D, reservada a multicast y no asignable a equipos.",
+      "whyNot": {
+        "1": "La clase C acaba en 223; 225 ya la supera (el 223 del segundo octeto no cuenta).",
+        "2": "La clase B va de 128 a 191.",
+        "3": "La clase E empieza en 240."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l06"
+    },
+    {
+      "id": "t0-t15",
+      "q": "¿Cuál de estas direcciones es de clase C?",
+      "options": ["`191.200.3.1`", "`215.34.12.1`", "`224.10.0.1`", "`127.0.0.1`"],
+      "answer": [1],
+      "why": "215 está entre 192 y 223: clase C, con máscara por defecto `/24`.",
+      "whyNot": {
+        "0": "191 es el último valor de la clase B (128–191).",
+        "2": "224 es el primer valor de la clase D (multicast).",
+        "3": "127 queda en el rango de la A y está reservado al bucle local (loopback)."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l06"
+    },
+    {
+      "id": "t0-t16",
+      "q": "¿Cuál de estas direcciones es privada?",
+      "options": ["`172.32.0.1`", "`192.169.1.1`", "`11.0.0.1`", "`172.20.5.9`"],
+      "answer": [3],
+      "why": "El rango privado de clase B va de `172.16.0.0` a `172.31.255.255`, y 172.20 cae dentro.",
+      "whyNot": {
+        "0": "172.32 se queda fuera por uno: el segundo octeto privado va de 16 a 31.",
+        "1": "El rango privado de clase C es `192.168`; `192.169` es pública.",
+        "2": "Solo es privada la red `10`; la `11` es pública."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l07"
+    },
+    {
+      "id": "t0-t17",
+      "q": "¿Cuál de estas direcciones NO es privada?",
+      "options": ["`10.200.1.1`", "`172.31.0.9`", "`172.48.27.3`", "`192.168.255.1`"],
+      "answer": [2],
+      "why": "En la clase B solo son privadas las que tienen el segundo octeto entre 16 y 31. `172.48` queda fuera: es pública.",
+      "whyNot": {
+        "0": "Toda la red `10.0.0.0` – `10.255.255.255` es privada.",
+        "1": "172.31 es el último valor del rango privado de clase B: sigue siendo privada.",
+        "3": "Todo `192.168.0.0` – `192.168.255.255` es privado, también la `192.168.255`."
+      },
+      "src": "clase",
+      "level": 3,
+      "lesson": "t0-l07"
+    },
+    {
+      "id": "t0-t18",
+      "q": "En un esquema, el router tiene `10.12.124.36` en su conexión a Internet y `190.35.4.1` hacia la red local, cuyos PC usan de `190.35.4.2` a `190.35.4.5`. ¿Qué está mal?",
+      "options": [
+        "Nada: la 10 es pública y la 190 es privada",
+        "El router no puede tener dos IP distintas",
+        "Los PC y el router no pueden compartir red",
+        "Está al revés: la 10 es privada y va dentro"
+      ],
+      "answer": [3],
+      "why": "`10.x.x.x` es el rango privado de clase A: no es enrutable en Internet. La privada va en la red local y hacia Internet va una IP pública.",
+      "whyNot": {
+        "0": "Es al contrario: la red 10 es privada y `190.35` es una dirección pública de clase B.",
+        "1": "El router tiene precisamente una IP por cada red que une: una hacia dentro y otra hacia fuera.",
+        "2": "Tienen que compartirla: el gateway debe estar en la misma red que los PC."
+      },
+      "src": "clase",
+      "level": 3,
+      "lesson": "t0-l07"
+    },
+    {
+      "id": "t0-t19",
+      "q": "¿Para qué sirve NAT?",
+      "options": [
+        "Para dar IP, máscara y gateway automáticamente",
+        "Para que muchas IP privadas salgan por una pública",
+        "Para comprobar la conectividad entre dos equipos",
+        "Para dividir una red con máscaras variables"
+      ],
+      "answer": [1],
+      "why": "El router traduce las IP privadas a su IP pública al salir y deshace el cambio a la vuelta, usando una tabla de IP privada + puerto.",
+      "whyNot": {
+        "0": "La configuración automática la reparte DHCP.",
+        "2": "Eso lo hace `ping`, que usa ICMP.",
+        "3": "Eso es VLSM (máscaras de longitud variable)."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l08"
+    },
+    {
+      "id": "t0-t20",
+      "q": "¿Qué dos ventajas aporta NAT según el tema? (Marca dos.)",
+      "options": [
+        "Garantiza que los paquetes lleguen",
+        "Ahorra direcciones IP públicas",
+        "Asigna la IP a cada equipo al arrancar",
+        "Oculta las IP de la red interna"
+      ],
+      "answer": [1, 3],
+      "why": "Como muchos equipos comparten una sola IP pública, NAT ahorra direcciones públicas; y como desde fuera solo se ve la del router, oculta las internas.",
+      "whyNot": {
+        "0": "NAT solo traduce direcciones; la entrega fiable es cosa de TCP.",
+        "2": "Repartir IP al arrancar es trabajo de DHCP, no de NAT."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l08"
+    },
+    {
+      "id": "t0-t21",
+      "q": "Un equipo tiene la IP `192.168.2.24 /28`. ¿Cuál es la dirección de su red?",
+      "options": ["192.168.2.0", "192.168.2.24", "192.168.2.16", "192.168.2.32"],
+      "answer": [2],
+      "why": "`/28` = 255.255.255.240 → bloque 256 − 240 = 16. Las subredes empiezan en 0, 16, 32… y el 24 cae en la que empieza en 16 (de .16 a .31).",
+      "whyNot": {
+        "0": "Sería la red con `/24`; con `/28` la subred .0 solo llega a la .15.",
+        "1": "Es la IP del propio equipo: 24 no es múltiplo de 16, así que no puede ser una red.",
+        "3": "La .32 es la siguiente subred (de .32 a .47)."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l09"
+    },
+    {
+      "id": "t0-t22",
+      "q": "Dada la red `190.32.132.0` con máscara `255.255.252.0`, ¿cuál es su dirección de broadcast?",
+      "options": ["190.32.135.255", "190.32.132.255", "190.32.133.255", "190.32.255.255"],
+      "answer": [0],
+      "why": "Bloque 256 − 252 = 4 en el tercer octeto: la red ocupa de 132 a 135 y la siguiente empieza en 136. El broadcast es la última: `190.32.135.255`.",
+      "whyNot": {
+        "1": "Sería el broadcast con `/24` (255.255.255.0).",
+        "2": "Sería con `/23` (bloque 2: de 132 a 133).",
+        "3": "Sería con la máscara `/16` por defecto de la clase B."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l09"
+    },
+    {
+      "id": "t0-t23",
+      "q": "Un equipo tiene la IP `192.168.26.10 /29`. ¿Cuál de estas direcciones puedes asignar a otro equipo de su misma subred?",
+      "options": ["`192.168.26.7`", "`192.168.26.15`", "`192.168.26.16`", "`192.168.26.14`"],
+      "answer": [3],
+      "why": "`/29` → bloque 256 − 248 = 8. El 10 cae en la subred .8 – .15: red .8, broadcast .15 y equipos de .9 a .14. La .14 es la última asignable.",
+      "whyNot": {
+        "0": "La .7 es el broadcast de la subred anterior (.0 – .7).",
+        "1": "La .15 está en la subred, pero es su broadcast: no se asigna.",
+        "2": "La .16 es la dirección de red de la subred siguiente."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "t0-l09"
+    },
+    {
+      "id": "t0-t24",
+      "q": "La red `192.168.1.0 /24` se divide tomando 2 bits para subredes. ¿A qué subred pertenece el equipo `192.168.1.130`?",
+      "options": ["`192.168.1.128 /26`", "`192.168.1.64 /26`", "`192.168.1.192 /26`", "`192.168.1.130 /26`"],
+      "answer": [0],
+      "why": "Con 2 bits más la máscara pasa a `/26` y el bloque es 64: subredes .0, .64, .128 y .192. El 130 está entre 128 y 191.",
+      "whyNot": {
+        "1": "La subred .64 va de la .64 a la .127.",
+        "2": "La subred .192 va de la .192 a la .255.",
+        "3": "130 no es múltiplo de 64: no puede ser una dirección de red `/26`."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l10"
+    },
+    {
+      "id": "t0-t25",
+      "q": "Con el método básico (misma máscara para todas, contando red, broadcast y router), necesitas 5 subredes y la mayor tiene 50 equipos. ¿Sirve una clase C?",
+      "options": [
+        "Sí: 2 bits de subred y 6 de equipo, 8 en total",
+        "No: 3 bits de subred y 6 de equipo, 9 en total",
+        "Sí: 3 bits de subred y 5 de equipo, 8 en total",
+        "No: 2 bits de subred y 7 de equipo, 9 en total"
+      ],
+      "answer": [1],
+      "why": "5 subredes → 3 bits (2² = 4 no llega; 2³ = 8 sí). 50 + 3 = 53 → 6 bits (2⁶ = 64). Suman 9 y la clase C solo deja 8: hay que pasar a una clase B.",
+      "whyNot": {
+        "0": "Con 2 bits solo salen 4 subredes, y hacen falta 5.",
+        "2": "Con 5 bits de equipo hay 32 direcciones por subred: no caben 53.",
+        "3": "La conclusión es buena, pero 2 bits no dan 5 subredes y para 53 direcciones bastan 6 bits."
+      },
+      "src": "clase",
+      "level": 3,
+      "lesson": "t0-l10"
+    },
+    {
+      "id": "t0-t26",
+      "q": "¿Qué propone CIDR (enrutamiento entre dominios sin clase)?",
+      "options": [
+        "Que cada clase use siempre su máscara por defecto",
+        "Traducir las IP privadas a una IP pública",
+        "Que cualquier IP pueda llevar cualquier máscara",
+        "Pasar de direcciones de 32 bits a 128 bits"
+      ],
+      "answer": [2],
+      "why": "CIDR abandona las clases y sus máscaras fijas. De ahí sale la notación `/n` y la posibilidad de usar VLSM.",
+      "whyNot": {
+        "0": "Ese es justo el sistema con clases que CIDR sustituye.",
+        "1": "Eso es NAT.",
+        "3": "Eso es IPv6, otra solución distinta a la escasez de direcciones."
+      },
+      "src": "clase",
+      "level": 1,
+      "lesson": "t0-l11"
+    },
+    {
+      "id": "t0-t27",
+      "q": "Haces VLSM y te queda por direccionar el enlace entre dos routers. ¿Qué máscara le das para no desperdiciar direcciones?",
+      "options": ["`/29`", "`/30`", "`/28`", "`/32`"],
+      "answer": [1],
+      "why": "El enlace necesita 2 direcciones, una por router. Con 2 bits de equipo hay 2² − 2 = 2 asignables: 32 − 2 = `/30`.",
+      "whyNot": {
+        "0": "`/29` deja 3 bits: 6 asignables, sobran 4.",
+        "2": "`/28` deja 4 bits: 14 asignables, sobran 12.",
+        "3": "`/32` no deja ningún bit para equipos."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l11"
+    },
+    {
+      "id": "t0-t28",
+      "q": "Con VLSM sobre `192.168.10.0 /24` creas subredes para 75, 55 y 30 equipos, de mayor a menor y una tras otra (con 2ʰ − 2 ≥ equipos). ¿Qué red le toca a la de 30?",
+      "options": ["`192.168.10.192 /27`", "`192.168.10.128 /27`", "`192.168.10.160 /27`", "`192.168.10.224 /27`"],
+      "answer": [0],
+      "why": "75 → 7 bits → `192.168.10.0 /25` (hasta la .127). 55 → 6 bits → `192.168.10.128 /26` (hasta la .191). 30 → 5 bits (30 justas) → `192.168.10.192 /27`.",
+      "whyNot": {
+        "1": "La .128 es donde empieza la subred de 55 equipos: se solaparían.",
+        "2": "La .160 cae dentro de la subred de 55 equipos (.128 a .191).",
+        "3": "Dejaría sin usar el hueco .192 – .223; cada subred va justo donde acabó la anterior."
+      },
+      "src": "clase",
+      "level": 2,
+      "lesson": "t0-l11"
+    },
+    {
+      "id": "t0-t29",
+      "q": "Llevas tu portátil de la red de casa a la de la universidad. ¿Qué cambia?",
+      "options": [
+        "Cambian la IP y también la MAC",
+        "No cambia ni la IP ni la MAC",
+        "Cambia la MAC; la IP se mantiene",
+        "Cambia la IP; la MAC se mantiene"
+      ],
+      "answer": [3],
+      "why": "La MAC viene de fábrica en la tarjeta: es el DNI del equipo. La IP es lógica, como una dirección postal: depende de la red en la que estés.",
+      "whyNot": {
+        "0": "La MAC no cambia al cambiar de red: es del hardware.",
+        "1": "La IP tiene que cambiar: su parte de red dice en qué red estás.",
+        "2": "Es justo al revés: la MAC es fija y la IP depende de la red."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "t0-l02"
+    }
+  ]
+}

@@ -1,0 +1,2411 @@
+{
+  "id": "p3a",
+  "order": 15,
+  "block": "practicas",
+  "short": "P3·A",
+  "title": "FTP, NFS, Samba, web, bases de datos y Squid",
+  "summary": "Práctica 3, UD1–UD5: vsftpd con chroot y pasivo, NFS y Samba, vhosts, MariaDB con PHP y Squid transparente con ACL.",
+  "lessons": [
+    {
+      "id": "p3a-l01",
+      "title": "Modo pasivo: el canal de datos de FTP",
+      "concept": "Sabrás por qué vsftpd necesita un rango de puertos pasivos abierto además del 21 y dónde se configura.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Te conectas por FTP, el usuario y la contraseña entran bien, y al pedir un listado todo se queda colgado.",
+          "visual": {
+            "type": "hook",
+            "text": "Login correcto… y el `ls` se queda colgado",
+            "sub": "El fallo no está en la contraseña"
+          }
+        },
+        {
+          "say": "FTP abre dos conexiones. La de control, por el 21, lleva el login y los comandos. La de datos se abre y se cierra con cada listado.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Canal de control",
+              "points": [
+                "Puerto **TCP 21**",
+                "`USER`, `PASS`, `CWD`, `LIST`…",
+                "Abierto toda la sesión"
+              ]
+            },
+            "right": {
+              "title": "Canal de datos",
+              "points": [
+                "TCP 20 (activo) o puerto pasivo",
+                "Se abre en cada listado o fichero",
+                "Se cierra al terminar"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En modo pasivo, el cliente pide PASV y el servidor le dice a qué puerto conectarse. Es el modo obligatorio desde el Windows anfitrión.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Cliente → TCP 21",
+                "sub": "login y comandos"
+              },
+              {
+                "label": "Cliente envía `PASV`",
+                "sub": "por el canal de control"
+              },
+              {
+                "label": "vsftpd elige un puerto",
+                "sub": "dentro de 40000-40100"
+              },
+              {
+                "label": "Cliente conecta ahí",
+                "sub": "y viajan los datos"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ese rango se fija en vsftpd conf, junto con la dirección que el servidor anuncia al cliente.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/vsftpd/vsftpd.conf",
+            "lines": [
+              "pasv_enable=YES",
+              "pasv_min_port=40000",
+              "pasv_max_port=40100",
+              "pasv_address=192.168.26.10"
+            ],
+            "highlight": [
+              1,
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "say": "Y el cortafuegos tiene que dejarlo pasar. El servicio ftp cubre el control; el rango pasivo se abre aparte, como puertos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "firewall-cmd --permanent --add-service=ftp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-port=40000-40100/tcp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: si el login va y el listado no, no toques usuarios. Revisa el rango pasivo en vsftpd y en firewalld.",
+          "visual": {
+            "type": "trap",
+            "text": "Login OK y `ls` colgado = falla el **canal de datos**, no la autenticación",
+            "why": "Revisa `pasv_min_port`/`pasv_max_port` y que `40000-40100/tcp` esté abierto en firewalld"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l01-q",
+        "q": "Desde Windows, `usuario_free` se autentica bien pero el listado no llega. `vsftpd.conf` tiene `pasv_min_port=40000` y `pasv_max_port=40100`, y `firewall-cmd --list-all` solo muestra `services: ftp ssh`. ¿Qué te falta?",
+        "options": [
+          "`firewall-cmd --permanent --add-port=20/tcp` y `--reload`",
+          "`setsebool -P ftpd_full_access 1` y reiniciar vsftpd",
+          "`firewall-cmd --permanent --add-port=40000-40100/tcp` y `--reload`",
+          "Poner `connect_from_port_20=NO` en `vsftpd.conf`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El servicio `ftp` solo cubre el control. En modo pasivo los datos viajan por un puerto del rango 40000-40100, que hay que abrir con `--add-port` y recargar.",
+        "whyNot": {
+          "0": "El 20 es el puerto de datos del modo activo; desde el Windows anfitrión se usa el pasivo.",
+          "1": "Ese booleano permite leer y escribir en directorios personales; no abre puertos del cortafuegos.",
+          "3": "Esa directiva afecta al modo activo; el bloqueo está en el cortafuegos del rango pasivo."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l01"
+      }
+    },
+    {
+      "id": "p3a-l02",
+      "title": "chroot_list: la lista de los que salen libres",
+      "concept": "Sabrás qué directivas enjaulan a todos los usuarios de vsftpd y por qué chroot_list contiene a los que quedan libres.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este usuario aparece en la lista de chroot y, justo por eso, puede pasearse por todo el sistema.",
+          "visual": {
+            "type": "hook",
+            "text": "Está en la lista de `chroot`… y por eso es el único **libre**",
+            "sub": "La lista no es de presos: es de excepciones"
+          }
+        },
+        {
+          "say": "Chroot cambia la raíz que ve el usuario: su carpeta personal pasa a ser la raíz. Desde ahí no puede subir a etc ni a var.",
+          "visual": {
+            "type": "terminal",
+            "title": "ftp> como usuario_jailed",
+            "lines": [
+              {
+                "cmd": "pwd"
+              },
+              {
+                "out": "257 \"/\" is current directory."
+              },
+              {
+                "cmd": "cd /etc"
+              },
+              {
+                "out": "550 Failed to change directory."
+              }
+            ]
+          }
+        },
+        {
+          "say": "Lo montas con dos directivas: la primera enjaula por defecto a todos los usuarios locales; la segunda activa una lista de excepciones.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/vsftpd/vsftpd.conf",
+            "lines": [
+              "chroot_local_user=YES",
+              "chroot_list_enable=YES",
+              "chroot_list_file=/etc/vsftpd/chroot_list",
+              "allow_writeable_chroot=YES"
+            ],
+            "highlight": [
+              0,
+              1
+            ],
+            "note": "`allow_writeable_chroot` deja escribir dentro de la jaula"
+          }
+        },
+        {
+          "say": "En esa lista escribes solo al usuario libre. El enjaulado no aparece en ella.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "echo \"usuario_free\" > /etc/vsftpd/chroot_list",
+                "root": true
+              },
+              {
+                "cmd": "systemctl restart vsftpd",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Resultado: el enjaulado ve una raíz falsa y choca con un error. El libre ve su ruta real y entra en etc sin problema.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "usuario_jailed",
+              "points": [
+                "`pwd` → `257 \"/\"`",
+                "`cd /etc` → `550 Failed…`"
+              ]
+            },
+            "right": {
+              "title": "usuario_free",
+              "points": [
+                "`pwd` → su ruta real",
+                "`cd /etc` → `250 Directory…`"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: para enjaular al libre no se toca su cuenta. Lo quitas de la lista y reinicias vsftpd.",
+          "visual": {
+            "type": "trap",
+            "text": "Para **enjaular** a `usuario_free`: quítalo de `chroot_list` y reinicia vsftpd",
+            "why": "Con `chroot_local_user=YES`, estar en la lista te **libera**; no estar te enjaula"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l02-q",
+        "q": "Con `chroot_local_user=YES` y `chroot_list_enable=YES`, el profesor te pide que `usuario_jailed` pase a ser libre sin tocar su cuenta. ¿Qué haces?",
+        "options": [
+          "Añadirlo a `/etc/vsftpd/chroot_list` y reiniciar vsftpd",
+          "Añadirlo a `/etc/vsftpd/user_list` y reiniciar vsftpd",
+          "Poner `allow_writeable_chroot=NO` y reiniciar vsftpd",
+          "Quitarlo de `/etc/vsftpd/chroot_list` y reiniciar vsftpd"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Con el enjaulado global activo, `chroot_list` es la lista de excepciones: quien está en ella queda libre.",
+        "whyNot": {
+          "1": "`user_list` decide quién puede entrar por FTP, no quién sale de la jaula.",
+          "2": "Esa directiva solo afecta a si se puede escribir en la raíz de la jaula; no libera a nadie.",
+          "3": "No está en la lista: por eso está enjaulado. Quitarlo no cambia nada."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l02"
+      }
+    },
+    {
+      "id": "p3a-l03",
+      "title": "user_list: con userlist_deny=NO es lista blanca",
+      "concept": "Sabrás que con userlist_deny=NO solo entran por FTP los usuarios escritos en user_list.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Creas un usuario, su contraseña es correcta, y vsftpd no le deja entrar. No has hecho nada mal.",
+          "visual": {
+            "type": "hook",
+            "text": "Contraseña correcta y vsftpd te cierra la puerta",
+            "sub": "No es un fallo: es una lista"
+          }
+        },
+        {
+          "say": "Tres directivas deciden quién puede llamar a la puerta: activar la lista, decir que no es de denegados, y qué fichero es.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/vsftpd/vsftpd.conf",
+            "lines": [
+              "anonymous_enable=NO",
+              "local_enable=YES",
+              "userlist_enable=YES",
+              "userlist_deny=NO",
+              "userlist_file=/etc/vsftpd/user_list"
+            ],
+            "highlight": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "say": "Así la lista funciona como lista blanca: si tu nombre no está escrito, no entras, por muy buena que sea tu clave.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "En user_list",
+              "points": [
+                "Puede autenticarse",
+                "Después se aplica el chroot"
+              ]
+            },
+            "right": {
+              "title": "Fuera de user_list",
+              "points": [
+                "No entra por FTP",
+                "Aunque exista en Linux y la clave sea buena"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En la práctica se escriben los dos usuarios. Fíjate: el primero con un solo mayor que, que crea el fichero; el segundo con dos, que añade.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "echo \"usuario_jailed\" > /etc/vsftpd/user_list",
+                "root": true
+              },
+              {
+                "cmd": "echo \"usuario_free\" >> /etc/vsftpd/user_list",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "No la confundas con la lista de chroot. Una decide quién entra; la otra, quién va libre una vez dentro.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Fichero",
+              "Responde a…"
+            ],
+            "rows": [
+              [
+                "user_list",
+                "¿Puede entrar?"
+              ],
+              [
+                "chroot_list",
+                "¿Sale de la jaula?"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Quédate con esto: lista blanca, dos usuarios, y cada lista con su pregunta.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "`userlist_deny=NO` → `user_list` es **lista blanca**",
+              "Fuera de la lista = no entra, aunque la clave sea buena",
+              "`>` sobrescribe, `>>` añade al fichero",
+              "`chroot_list` decide otra cosa: quién va libre"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l03-q",
+        "q": "Creas `usuario_nuevo` con `useradd` y `chpasswd`. Al conectarse por FTP la contraseña es correcta, pero vsftpd lo rechaza. La configuración tiene `userlist_enable=YES` y `userlist_deny=NO`. ¿Qué falta?",
+        "options": [
+          "Añadir `usuario_nuevo` a `/etc/vsftpd/chroot_list`",
+          "Poner `anonymous_enable=YES` en `vsftpd.conf`",
+          "Ejecutar `setsebool -P ftpd_full_access 1`",
+          "Añadir `usuario_nuevo` a `/etc/vsftpd/user_list`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Con `userlist_deny=NO`, `user_list` es una lista blanca: solo los usuarios escritos en ella pueden iniciar sesión.",
+        "whyNot": {
+          "0": "`chroot_list` solo decide si queda libre o enjaulado una vez dentro.",
+          "1": "Eso abriría el acceso anónimo; el usuario local seguiría fuera de la lista blanca.",
+          "2": "El booleano afecta a lectura y escritura en directorios, no al permiso de iniciar sesión."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l03"
+      }
+    },
+    {
+      "id": "p3a-l04",
+      "title": "NFS: el root del cliente llega como nobody",
+      "concept": "Sabrás leer una línea de /etc/exports, aplicarla con exportfs y qué cambia entre root_squash y no_root_squash.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Eres root en el cliente, creas un fichero por NFS, y en el servidor aparece a nombre de nobody.",
+          "visual": {
+            "type": "hook",
+            "text": "Eres `root` en el cliente… y en el servidor eres `nobody`",
+            "sub": "No es un fallo: es la opción segura por defecto"
+          }
+        },
+        {
+          "say": "NFS compara números de usuario, no nombres. Por seguridad, el root del cliente se mapea al usuario anónimo del servidor. Eso es el root squash.",
+          "visual": {
+            "type": "fact",
+            "big": "UID 65534",
+            "label": "`nobody` / `nfsnobody`: así llega el root del cliente",
+            "sub": "`root_squash` es el comportamiento por defecto"
+          }
+        },
+        {
+          "say": "La práctica exporta con no root squash, para que el root del cliente conserve sus privilegios en la carpeta compartida.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "root_squash",
+              "points": [
+                "Por defecto",
+                "root del cliente → `nobody`",
+                "Protege el servidor"
+              ]
+            },
+            "right": {
+              "title": "no_root_squash",
+              "points": [
+                "Hay que escribirlo",
+                "root del cliente sigue siendo root",
+                "Es lo que usa la práctica"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Cada línea de exports tiene tres piezas: qué carpeta, a quién, y con qué opciones entre paréntesis, pegadas al cliente.",
+          "visual": {
+            "type": "table",
+            "title": "/etc/exports",
+            "headers": [
+              "Pieza",
+              "Significado"
+            ],
+            "rows": [
+              [
+                "/srv/nfs_share",
+                "carpeta exportada"
+              ],
+              [
+                "192.168.26.0/24",
+                "quién puede montar"
+              ],
+              [
+                "rw,sync",
+                "escritura síncrona"
+              ],
+              [
+                "no_subtree_check",
+                "sin revisar subárboles"
+              ],
+              [
+                "no_root_squash",
+                "root mantiene poder"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Guardar no basta. Exportfs con erre, a y uve vuelve a exportar todo. Y desde el cliente, showmount con la e te enseña qué se ofrece.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "exportfs -rav",
+                "root": true
+              },
+              {
+                "cmd": "exportfs -v",
+                "root": true
+              },
+              {
+                "note": "desde el cliente:"
+              },
+              {
+                "cmd": "showmount -e 192.168.26.10"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ver nobody no es un error de permisos. Es root squash actuando, porque no escribiste la opción contraria.",
+          "visual": {
+            "type": "trap",
+            "text": "Ficheros de root creados como `nobody` = `root_squash` actuando, no un fallo",
+            "why": "Para que root conserve privilegios: `no_root_squash` en `/etc/exports` y `exportfs -rav`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l04-q",
+        "q": "Montas el recurso NFS como root en el cliente y los ficheros nuevos aparecen en el servidor con propietario `nobody`. En `/etc/exports` la línea es `/srv/nfs_share 192.168.26.0/24(rw,sync)`. ¿Qué haces para que root conserve sus privilegios?",
+        "options": [
+          "Añadir `root_squash` a las opciones y ejecutar `exportfs -rav`",
+          "Añadir `no_root_squash` a las opciones y ejecutar `exportfs -rav`",
+          "Cambiar `sync` por `no_subtree_check` y reiniciar `nfs-server`",
+          "Ejecutar `setsebool -P nfs_export_all_rw 1` y volver a montar"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Sin opción explícita, NFS aplica `root_squash` y mapea el root del cliente a `nobody`. `no_root_squash` lo desactiva, y `exportfs -rav` aplica el cambio.",
+        "whyNot": {
+          "0": "`root_squash` es justo lo que está pasando: escribirlo no cambia nada.",
+          "2": "`no_subtree_check` solo evita comprobar subárboles; el mapeo de root sigue igual.",
+          "3": "Ese booleano permite exportar en escritura con SELinux, pero no toca el mapeo de UID."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l04"
+      }
+    },
+    {
+      "id": "p3a-l05",
+      "title": "Samba tiene su propia base de contraseñas",
+      "concept": "Sabrás que un usuario de Samba debe existir en Linux y, además, darse de alta con smbpasswd -a.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este usuario no puede abrir ni una shell en el servidor, y aun así entra por Samba desde Windows.",
+          "visual": {
+            "type": "hook",
+            "text": "No puede abrir una shell… y entra por Samba",
+            "sub": "Samba no usa la contraseña de Linux"
+          }
+        },
+        {
+          "say": "Samba valida con su propia base de datos, separada de la contraseña de Linux. Por eso hacen falta dos altas distintas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Linux · useradd",
+              "points": [
+                "Crea el usuario real (UID)",
+                "Shell `/sbin/nologin`: sin login"
+              ]
+            },
+            "right": {
+              "title": "Samba · smbpasswd",
+              "points": [
+                "Guarda la clave en `tdbsam`",
+                "Es la que pide Windows"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Primero el usuario de sistema, aquí sin shell por seguridad. Después smbpasswd: con la a lo registra en Samba, con la e lo habilita.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "useradd -m -s /sbin/nologin user_samba",
+                "root": true
+              },
+              {
+                "cmd": "smbpasswd -a user_samba",
+                "root": true
+              },
+              {
+                "cmd": "smbpasswd -e user_samba",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "En la sección global de smb conf se declara: seguridad por usuario y base de datos tdbsam.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/samba/smb.conf",
+            "lines": [
+              "[global]",
+              "    workgroup = WORKGROUP",
+              "    security = user",
+              "    passdb backend = tdbsam"
+            ],
+            "highlight": [
+              2,
+              3
+            ],
+            "note": "La base vive en `/var/lib/samba/private/passdb.tdb`"
+          }
+        },
+        {
+          "say": "Desde Windows lo compruebas mapeando el recurso a una unidad con ese usuario y su clave de Samba.",
+          "visual": {
+            "type": "terminal",
+            "title": "CMD del Host Windows",
+            "lines": [
+              {
+                "cmd": "net use Z: \\\\192.168.26.10\\samba_share /user:user_samba"
+              },
+              {
+                "cmd": "type Z:\\prueba_host.txt"
+              },
+              {
+                "cmd": "net use Z: /delete"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: existir en Linux no basta. Sin el alta con smbpasswd, Samba rechaza la conexión aunque la clave de Linux sea buena.",
+          "visual": {
+            "type": "trap",
+            "text": "Usuario creado con `useradd` y Samba lo rechaza: falta `smbpasswd -a`",
+            "why": "Samba valida contra `tdbsam`, no contra la contraseña del sistema"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l05-q",
+        "q": "Desde Windows, `net use Z: \\\\192.168.26.10\\samba_share /user:ana` falla por credenciales. `ana` existe en Rocky (`id ana` funciona) y el recurso tiene `valid users = ana`. ¿Qué falta?",
+        "options": [
+          "`passwd ana` para fijarle una contraseña de Linux",
+          "`chown -R ana:ana /srv/samba_share`",
+          "`setsebool -P samba_enable_home_dirs 1`",
+          "`smbpasswd -a ana` y después `smbpasswd -e ana`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Samba valida contra su base `tdbsam`. Un usuario de Linux no existe para Samba hasta que se registra con `smbpasswd -a` y se habilita con `-e`.",
+        "whyNot": {
+          "0": "La contraseña de Linux no es la que comprueba Samba.",
+          "1": "Los permisos POSIX importan al escribir, pero el fallo está antes: la autenticación.",
+          "2": "Ese booleano da acceso a los directorios personales; no da de alta al usuario en Samba."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l05"
+      }
+    },
+    {
+      "id": "p3a-l06",
+      "title": "Samba: escribir exige pasar varias capas",
+      "concept": "Sabrás que en Samba escribir depende del recurso en smb.conf, de los permisos POSIX de la carpeta y de SELinux.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "En smb conf pone que el recurso es escribible, y aun así Windows te dice acceso denegado al crear un fichero.",
+          "visual": {
+            "type": "hook",
+            "text": "`writable = yes`… y Windows dice «acceso denegado»",
+            "sub": "Samba no es la única cerradura"
+          }
+        },
+        {
+          "say": "Primera capa, la del recurso: quién puede entrar y si se permite escribir.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/samba/smb.conf",
+            "lines": [
+              "[samba_share]",
+              "    path = /srv/samba_share",
+              "    valid users = user_samba",
+              "    writable = yes",
+              "    read only = no",
+              "    create mask = 0664",
+              "    directory mask = 0775"
+            ],
+            "highlight": [
+              2,
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "say": "Segunda capa, la del disco: la carpeta tiene que dejar escribir a ese usuario de Linux. Por eso la práctica se la da en propiedad.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "chown -R user_samba:user_samba /srv/samba_share",
+                "root": true
+              },
+              {
+                "cmd": "chmod -R 775 /srv/samba_share",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Y en Rocky, encima, SELinux: la carpeta lleva la etiqueta samba share, y un booleano permite compartir en lectura y escritura.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "chcon -R -t samba_share_t /srv/samba_share",
+                "root": true
+              },
+              {
+                "note": "persistente: semanage fcontext -a -t samba_share_t …"
+              },
+              {
+                "cmd": "restorecon -R -v /srv/samba_share",
+                "root": true
+              },
+              {
+                "cmd": "setsebool -P samba_export_all_rw 1",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Antes de arrancar, testparm revisa la sintaxis. Luego arrancas smb, que sirve los ficheros, y nmb, que da los nombres NetBIOS.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "testparm -s",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now smb nmb",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-service=samba",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el recurso escribible no basta. Si la carpeta es de root o no tiene su etiqueta, la escritura falla igual.",
+          "visual": {
+            "type": "trap",
+            "text": "`writable = yes` no basta: la carpeta también debe dejar escribir al usuario",
+            "why": "Recurso (`smb.conf`) + POSIX (`chown`/`chmod`) + SELinux (`samba_share_t`): cada una falla por separado"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l06-q",
+        "q": "`smb.conf` tiene `writable = yes` y `valid users = user_samba`. `user_samba` entra y lista, pero al crear un fichero recibe acceso denegado. `ls -ld /srv/samba_share` muestra `drwxr-xr-x root root`. ¿Qué haces?",
+        "options": [
+          "Añadir `read only = yes` al recurso",
+          "`chown -R user_samba:user_samba /srv/samba_share`",
+          "Repetir `smbpasswd -a user_samba`",
+          "`firewall-cmd --permanent --add-service=samba`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El recurso permite escribir, pero la carpeta es de root con 755: el usuario de Linux no puede crear nada. Hay que darle la propiedad (y la práctica usa además 775).",
+        "whyNot": {
+          "0": "Eso prohibiría escribir en el propio recurso: empeora el problema.",
+          "2": "La autenticación ya funciona, porque entra y lista.",
+          "3": "Si el cortafuegos bloqueara Samba, no podría ni listar."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l06"
+      }
+    },
+    {
+      "id": "p3a-l07",
+      "title": "Una IP, dos webs: Apache mira la cabecera Host",
+      "concept": "Sabrás cómo Apache elige el virtual host por ServerName y ServerAlias, y por qué Windows necesita su fichero hosts.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Dos webs distintas, en la misma IP y el mismo puerto, y Apache nunca las confunde.",
+          "visual": {
+            "type": "hook",
+            "text": "Una IP, un puerto, dos webs… y Apache nunca se equivoca",
+            "sub": "El navegador le dice qué dominio quiere"
+          }
+        },
+        {
+          "say": "En cada petición, el navegador manda una cabecera Host con el dominio que has escrito. Apache la compara con cada bloque y sirve su carpeta.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Escribes el dominio",
+                "sub": "`www.almondtheolive.com`"
+              },
+              {
+                "label": "Windows resuelve la IP",
+                "sub": "con su `hosts` → 192.168.26.10"
+              },
+              {
+                "label": "Petición al puerto 80",
+                "sub": "con la cabecera `Host:`"
+              },
+              {
+                "label": "Apache busca coincidencia",
+                "sub": "en `ServerName` o `ServerAlias`"
+              },
+              {
+                "label": "Sirve su DocumentRoot",
+                "sub": "`/var/www/vhosts/almondtheolive`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cada sitio es un bloque VirtualHost en el puerto 80. El nombre principal, el alias con www, y la carpeta que sirve.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/httpd/conf.d/vhosts.conf",
+            "lines": [
+              "<VirtualHost *:80>",
+              "  DocumentRoot \"/var/www/vhosts/almondtheolive\"",
+              "  ServerName almondtheolive.com",
+              "  ServerAlias www.almondtheolive.com",
+              "</VirtualHost>"
+            ],
+            "highlight": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "say": "Sin DNS, ¿cómo sabe Windows que esos dominios son tu máquina virtual? Por su fichero hosts, que manda antes que el DNS. Después vacías su caché.",
+          "visual": {
+            "type": "file",
+            "path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+            "lines": [
+              "192.168.26.10  almendraslaavellana.com",
+              "192.168.26.10  www.almendraslaavellana.com",
+              "192.168.26.10  almondtheolive.com",
+              "192.168.26.10  www.almondtheolive.com"
+            ],
+            "note": "Después, en CMD: `ipconfig /flushdns`"
+          }
+        },
+        {
+          "say": "La trampa: si los dos dominios enseñan la misma web, revisa los nombres. Cuando ninguno coincide, Apache tira del primer bloque.",
+          "visual": {
+            "type": "trap",
+            "text": "Los dos dominios muestran la misma web → `ServerName`/`ServerAlias` no coinciden",
+            "why": "Apache elige por la cabecera `Host`; si ningún bloque coincide, sirve el primero"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l07-q",
+        "q": "Desde Windows, `http://almondtheolive.com` muestra Joomla, pero `http://www.almondtheolive.com` muestra WordPress. El `hosts` de Windows tiene los cuatro nombres bien. ¿Qué revisas en `vhosts.conf`?",
+        "options": [
+          "Que el bloque de Joomla escuche en `<VirtualHost *:443>`",
+          "Que `LogLevel debug` esté dentro de cada bloque",
+          "Que el bloque de Joomla tenga `ServerAlias www.almondtheolive.com`",
+          "Que el bloque de WordPress tenga `AllowOverride All`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Sin el nombre con www, ningún bloque coincide con esa cabecera `Host` y Apache sirve el primer VirtualHost (WordPress). El `ServerAlias` lo arregla.",
+        "whyNot": {
+          "0": "Los dos sitios funcionan por HTTP en el 80; cambiar a 443 dejaría Joomla sin servir.",
+          "1": "`LogLevel` solo cambia el detalle de los registros, no qué sitio se elige.",
+          "3": "`AllowOverride` permite usar `.htaccess`; no interviene en la elección del vhost."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l07"
+      }
+    },
+    {
+      "id": "p3a-l08",
+      "title": "Apache o Nginx, pero nunca los dos a la vez",
+      "concept": "Sabrás por qué httpd y nginx no pueden arrancar juntos y cómo validar la sintaxis antes de arrancar el elegido.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Si arrancas Nginx con Apache encendido, el segundo se cae nada más arrancar.",
+          "visual": {
+            "type": "hook",
+            "text": "Arranca Nginx con Apache encendido… y muere al instante",
+            "sub": "Dos demonios, un solo puerto"
+          }
+        },
+        {
+          "say": "Los dos quieren el puerto 80 de la misma IP. El primero se lo queda; el segundo falla porque la dirección ya está en uso.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "note": "httpd ya escucha en 192.168.26.10:80"
+              },
+              {
+                "cmd": "systemctl enable --now nginx",
+                "root": true
+              },
+              {
+                "out": "Address already in use"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Por eso eliges solo uno. Apache usa bloques VirtualHost y admite htaccess. Nginx usa bloques server y siempre pasa el PHP a PHP FPM.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Apache (httpd)",
+              "points": [
+                "Bloques `<VirtualHost>`",
+                "Admite `.htaccess`",
+                "PHP vía `mod_proxy_fcgi`"
+              ]
+            },
+            "right": {
+              "title": "Nginx",
+              "points": [
+                "Bloques `server { }`",
+                "Sin `.htaccess`",
+                "PHP vía `fastcgi_pass`"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Si eliges Apache: apagas y deshabilitas Nginx, compruebas la sintaxis con httpd y la te, y arrancas la pila con PHP FPM y MariaDB.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "systemctl disable --now nginx",
+                "root": true
+              },
+              {
+                "cmd": "httpd -t",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now php-fpm mariadb httpd",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con Nginx es el espejo: deshabilitas httpd, pruebas con nginx y la te, y su fichero vive en su propio directorio.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Tarea",
+              "Apache",
+              "Nginx"
+            ],
+            "rows": [
+              [
+                "Apagar el otro",
+                "disable --now nginx",
+                "disable --now httpd"
+              ],
+              [
+                "Probar sintaxis",
+                "httpd -t",
+                "nginx -t"
+              ],
+              [
+                "Vhosts en",
+                "/etc/httpd/conf.d",
+                "/etc/nginx/conf.d"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no puedes repartir los dominios entre los dos servidores en el mismo puerto. El segundo ni arranca.",
+          "visual": {
+            "type": "trap",
+            "text": "Apache y Nginx juntos no se reparten dominios: el segundo no arranca",
+            "why": "Ambos piden `192.168.26.10:80`; deshabilita uno con `systemctl disable --now`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l08-q",
+        "q": "Tienes Apache sirviendo los dos vhosts. Instalas Nginx para probar y `systemctl enable --now nginx` falla con «Address already in use». ¿Qué haces según la práctica?",
+        "options": [
+          "Añadir `firewall-cmd --permanent --add-service=http` para Nginx",
+          "Elegir uno y ejecutar `systemctl disable --now` sobre el otro",
+          "Activar `setsebool -P httpd_unified 1` y reintentar",
+          "Ejecutar `nginx -t`, que libera el puerto antes de arrancar"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "httpd ya ocupa `192.168.26.10:80`. La práctica exige un único servidor web: deshabilitas el otro con `systemctl disable --now`.",
+        "whyNot": {
+          "0": "El cortafuegos no causa «Address already in use»; ese error es de un socket ya ocupado.",
+          "2": "Es un booleano de SELinux para los ficheros web; no libera el puerto.",
+          "3": "`nginx -t` solo valida la sintaxis; no libera nada."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l08"
+      }
+    },
+    {
+      "id": "p3a-l09",
+      "title": "SELinux en la web: leer, escribir y conectar",
+      "concept": "Sabrás qué etiquetas y booleanos de SELinux necesita la web para servir vhosts, escribir en wp-content y hablar con MariaDB.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "La carpeta tiene permisos siete siete cinco y el usuario correcto, y aun así el servidor web no puede escribir en ella.",
+          "visual": {
+            "type": "hook",
+            "text": "`chmod 775` y aun así Apache no puede escribir",
+            "sub": "Hay una segunda cerradura: SELinux"
+          }
+        },
+        {
+          "say": "Con SELinux en modo enforcing, Apache y Nginx corren en el dominio httpd. Solo tocan ficheros con la etiqueta adecuada.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Etiqueta",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "httpd_sys_content_t",
+                "leer los vhosts"
+              ],
+              [
+                "httpd_sys_rw_content_t",
+                "escribir (wp-content)"
+              ],
+              [
+                "mysqld_db_t",
+                "datos de MariaDB"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Para leer, toda la carpeta de vhosts lleva httpd sys content. Se fija con semanage o chcon, y se aplica con restorecon.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "chcon -R -t httpd_sys_content_t /var/www/vhosts",
+                "root": true
+              },
+              {
+                "note": "persistente: semanage fcontext -a -t … \"…(/.*)?\""
+              },
+              {
+                "cmd": "restorecon -R -v /var/www/vhosts",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para que el CMS escriba, solo las carpetas que lo necesitan llevan la variante de lectura y escritura.",
+          "visual": {
+            "type": "list",
+            "title": "httpd_sys_rw_content_t en…",
+            "items": [
+              "`/var/www/vhosts/almendraslaavellana/wp-content`",
+              "`/var/www/vhosts/almondtheolive/administrator`"
+            ]
+          }
+        },
+        {
+          "say": "Y los booleanos: uno deja al servidor web conectar con bases de datos; otro, abrir conexiones de red en general.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "setsebool -P httpd_can_network_connect_db 1",
+                "root": true
+              },
+              {
+                "cmd": "setsebool -P httpd_can_network_connect 1",
+                "root": true
+              },
+              {
+                "cmd": "setsebool -P httpd_unified 1",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Resumiendo: una etiqueta para leer, otra para escribir solo donde haga falta, y un booleano para llegar a MariaDB.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Leer: `httpd_sys_content_t` en `/var/www/vhosts`",
+              "Escribir: `httpd_sys_rw_content_t` solo donde haga falta",
+              "MariaDB: `httpd_can_network_connect_db`",
+              "`semanage` guarda la regla; `restorecon` la aplica"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l09-q",
+        "q": "WordPress se ve bien, pero al subir una imagen falla la escritura en `wp-content`. POSIX es `apache:nginx` con 775 y `ls -Z` muestra `httpd_sys_content_t` en `wp-content`. ¿Qué falta?",
+        "options": [
+          "`setsebool -P httpd_can_network_connect_db 1`",
+          "Etiquetar `wp-content` como `public_content_rw_t`",
+          "Cambiar `AllowOverride All` por `AllowOverride None`",
+          "Etiquetar `wp-content` como `httpd_sys_rw_content_t` y `restorecon`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`httpd_sys_content_t` solo deja leer. Para que el CMS escriba, la carpeta necesita `httpd_sys_rw_content_t`, aplicada con `restorecon`.",
+        "whyNot": {
+          "0": "Ese booleano es para conectar con la base de datos; la web ya carga, así que esa parte funciona.",
+          "1": "`public_content_rw_t` es la etiqueta que la práctica usa para NFS, no para el servidor web.",
+          "2": "`AllowOverride` controla los `.htaccess`; no tiene nada que ver con SELinux."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l09"
+      }
+    },
+    {
+      "id": "p3a-l10",
+      "title": "MariaDB activo y nadie conecta: tres puertas",
+      "concept": "Sabrás que para conectar a MariaDB cuentan bind-address, el puerto 3306 en firewalld y el booleano de SELinux.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Systemctl dice que MariaDB está activo y funcionando, y aun así desde fuera nadie consigue conectarse.",
+          "visual": {
+            "type": "hook",
+            "text": "`active (running)`… y nadie consigue conectarse",
+            "sub": "Que el demonio viva no significa que escuche donde toca"
+          }
+        },
+        {
+          "say": "Primera puerta: en qué dirección escucha. Se fija en la sección mysqld del fichero del servidor. Con todo ceros, escucha en todas las interfaces.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/my.cnf.d/mariadb-server.cnf",
+            "lines": [
+              "[mysqld]",
+              "datadir=/var/lib/mysql",
+              "socket=/var/lib/mysql/mysql.sock",
+              "log-error=/var/log/mariadb/mariadb.log",
+              "general_log = 1",
+              "bind-address = 0.0.0.0"
+            ],
+            "highlight": [
+              0,
+              5
+            ],
+            "note": "Tras editarlo: `systemctl restart mariadb`"
+          }
+        },
+        {
+          "say": "Segunda puerta, el cortafuegos. MariaDB escucha en el 3306, y la práctica lo abre como puerto TCP.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "firewall-cmd --permanent --add-port=3306/tcp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --list-ports",
+                "root": true
+              },
+              {
+                "out": "3306/tcp"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Tercera puerta, SELinux. Sin este booleano, Apache y PHP FPM no pueden abrir conexión con la base de datos, aunque todo lo demás esté bien.",
+          "visual": {
+            "type": "anatomy",
+            "command": "setsebool -P httpd_can_network_connect_db 1",
+            "parts": [
+              {
+                "token": "-P",
+                "label": "persistente tras reiniciar"
+              },
+              {
+                "token": "httpd_can_network_connect_db",
+                "label": "web → base de datos"
+              },
+              {
+                "token": " 1",
+                "label": "activado"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Así que, si PHP no conecta y el servicio está vivo, repasa las tres puertas en orden.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Red: `bind-address = 0.0.0.0` en `[mysqld]`",
+              "Cortafuegos: `--add-port=3306/tcp`",
+              "SELinux: `httpd_can_network_connect_db`",
+              "Después de editar el `.cnf`: reiniciar mariadb"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l10-q",
+        "q": "Desde otro equipo de `192.168.26.0/24` no conectas a MariaDB en `192.168.26.10:3306`. La cuenta `'user_db'@'192.168.26.%'` existe y firewalld muestra `3306/tcp`. ¿Qué miras en `/etc/my.cnf.d/mariadb-server.cnf`?",
+        "options": [
+          "`bind-address = 0.0.0.0` en `[mysqld]`",
+          "`general_log = 1` en `[mysqld]`",
+          "`socket=/var/lib/mysql/mysql.sock`",
+          "`slow_query_log = 1` en `[mysqld]`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`bind-address` decide en qué dirección escucha MariaDB. Con `0.0.0.0` acepta conexiones por todas las interfaces, también la del laboratorio.",
+        "whyNot": {
+          "1": "Es el registro de todas las consultas: sirve para auditar, no para escuchar en red.",
+          "2": "El socket Unix solo sirve para conexiones locales; no afecta a la red.",
+          "3": "Registra consultas lentas; no cambia dónde escucha el servidor."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l10"
+      }
+    },
+    {
+      "id": "p3a-l11",
+      "title": "En MariaDB, un usuario es nombre y host",
+      "concept": "Sabrás que 'user_db'@'localhost', '@127.0.0.1' y '@192.168.26.%' son cuentas distintas, cada una con su GRANT.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tienes un solo usuario en MariaDB y, para la base de datos, son tres cuentas distintas.",
+          "visual": {
+            "type": "hook",
+            "text": "Un usuario, tres cuentas distintas",
+            "sub": "MariaDB mira también desde dónde te conectas"
+          }
+        },
+        {
+          "say": "MariaDB identifica a cada usuario por su nombre y por el sitio desde el que se conecta. El tanto por ciento hace de comodín.",
+          "visual": {
+            "type": "anatomy",
+            "command": "'user_db'@'192.168.26.%'",
+            "parts": [
+              {
+                "token": "'user_db'",
+                "label": "nombre del usuario"
+              },
+              {
+                "token": "@",
+                "label": "separa nombre y origen"
+              },
+              {
+                "token": "'192.168.26.%'",
+                "label": "cualquier equipo de la subred"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Por eso la práctica crea user db tres veces: para el propio servidor, para la IP local del script PHP y para la subred.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Cuenta",
+              "Para quién"
+            ],
+            "rows": [
+              [
+                "user_db@localhost",
+                "el propio servidor"
+              ],
+              [
+                "user_db@127.0.0.1",
+                "phpdb.php"
+              ],
+              [
+                "user_db@192.168.26.%",
+                "la subred del lab"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Los privilegios también van por cuenta: un GRANT por cada pareja de nombre y host, y al final se recargan los privilegios.",
+          "visual": {
+            "type": "file",
+            "path": "mysql -u root",
+            "lines": [
+              "GRANT ALL PRIVILEGES ON db_practica3.*",
+              "  TO 'user_db'@'127.0.0.1';",
+              "GRANT ALL PRIVILEGES ON db_practica3.*",
+              "  TO 'user_db'@'192.168.26.%';",
+              "FLUSH PRIVILEGES;"
+            ],
+            "highlight": [
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "say": "En el script PHP, el host es esa IP local, con el usuario y la base de datos de la práctica.",
+          "visual": {
+            "type": "file",
+            "path": "…/almendraslaavellana/phpdb.php",
+            "lines": [
+              "$host = \"127.0.0.1\";",
+              "$usuario = \"user_db\";",
+              "$base_datos = \"db_practica3\";",
+              "$conexion = new mysqli($host, $usuario,",
+              "    $password, $base_datos);"
+            ],
+            "highlight": [
+              0
+            ]
+          }
+        },
+        {
+          "say": "La trampa: los permisos de la cuenta de localhost no dejan entrar al Windows. Necesita la cuenta de la subred, con su GRANT.",
+          "visual": {
+            "type": "trap",
+            "text": "`'user_db'@'localhost'` no sirve para conectarse desde `192.168.26.1`",
+            "why": "Cada origen es otra cuenta: crea `'user_db'@'192.168.26.%'` y dale su `GRANT`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l11-q",
+        "q": "Desde el Host Windows (`192.168.26.1`) intentas conectar a `db_practica3` como `user_db` y MariaDB deniega el acceso. Solo existe `'user_db'@'localhost'`. Red, puerto y `bind-address` están bien. ¿Qué haces?",
+        "options": [
+          "Cambiar `bind-address` a `127.0.0.1` y reiniciar",
+          "Repetir el `GRANT` a `'user_db'@'localhost'` y `FLUSH PRIVILEGES`",
+          "Crear `'user_db'@'192.168.26.%'` y darle `GRANT` sobre `db_practica3.*`",
+          "Activar `general_log = 1` y reiniciar mariadb"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Para MariaDB, una conexión desde `192.168.26.1` no es la cuenta de localhost. Necesita una cuenta cuyo host encaje, como `'192.168.26.%'`, con sus privilegios.",
+        "whyNot": {
+          "0": "Así MariaDB solo escucharía en local: ni siquiera llegaría la conexión desde Windows.",
+          "1": "Los permisos de la cuenta de localhost no se aplican a conexiones de otro origen.",
+          "3": "El registro general solo anota consultas; no da acceso a nadie."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p3a-l11"
+      }
+    },
+    {
+      "id": "p3a-l12",
+      "title": "Squid transparente: el cliente ni se entera",
+      "concept": "Sabrás las tres piezas del modo transparente: Rocky como puerta de enlace, redirección del 80 al 3128 e intercept en Squid.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si pones el proxy en los ajustes del navegador, la actividad del proxy transparente no te vale.",
+          "visual": {
+            "type": "hook",
+            "text": "Configurar el proxy en el navegador **suspende** esta actividad",
+            "sub": "Transparente = el cliente no toca nada"
+          }
+        },
+        {
+          "say": "En modo transparente, el navegador no sabe que hay proxy. Lo que cambia es la red: el Windows usa a Rocky como puerta de enlace.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Explícito",
+              "points": [
+                "Proxy 192.168.26.10:3128 en el navegador",
+                "El usuario puede quitarlo"
+              ]
+            },
+            "right": {
+              "title": "Transparente",
+              "points": [
+                "Navegador **sin** proxy",
+                "Gateway del cliente: 192.168.26.10",
+                "Imposible de esquivar"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Para ser puerta de enlace, Rocky tiene que reenviar paquetes. Se activa el reenvío IP del kernel y se deja persistente.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "sysctl -w net.ipv4.ip_forward=1",
+                "root": true
+              },
+              {
+                "note": "persistente en /etc/sysctl.d/99-ipforward.conf"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Luego, el cortafuegos: una regla coge lo que va al puerto 80 y se lo entrega a Squid.",
+          "visual": {
+            "type": "anatomy",
+            "command": "port=80:proto=tcp:toport=3128",
+            "parts": [
+              {
+                "token": "port=80",
+                "label": "lo que llega al 80 (HTTP)"
+              },
+              {
+                "token": "proto=tcp",
+                "label": "por TCP"
+              },
+              {
+                "token": "toport=3128",
+                "label": "se entrega al puerto de Squid"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Esa regla va en el reenvío de puertos de firewalld, junto al enmascaramiento para salir a Internet.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "firewall-cmd --permanent --add-masquerade",
+                "root": true
+              },
+              {
+                "note": "--add-forward-port=port=80:proto=tcp:toport=3128"
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-port=3128/tcp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Última pieza, en squid conf: el puerto 3128 con la palabra intercept, que lo declara en modo transparente.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/squid/squid.conf",
+            "lines": [
+              "http_port 3128 intercept",
+              "http_port 3129"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "El 3129 queda como puerto tradicional de gestión"
+          }
+        },
+        {
+          "say": "La trampa: bloquear InfoJobs con el proxy puesto en el navegador demuestra un proxy explícito, no transparente.",
+          "visual": {
+            "type": "trap",
+            "text": "Proxy puesto en el navegador = modo **explícito**, aunque bloquee InfoJobs",
+            "why": "Transparente exige gateway 192.168.26.10, redirección 80→3128 y `http_port 3128 intercept`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l12-q",
+        "q": "El Windows tiene gateway `192.168.26.10`, el navegador sin proxy y Squid con `http_port 3128 intercept`. Navega, pero `access.log` sigue vacío: el tráfico sale sin pasar por Squid. ¿Qué falta en firewalld?",
+        "options": [
+          "`--add-port=3129/tcp`",
+          "`--add-forward-port=port=3128:proto=tcp:toport=80`",
+          "`--add-service=http`",
+          "`--add-forward-port=port=80:proto=tcp:toport=3128`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Sin la redirección del 80 al 3128, el tráfico web se reenvía y se enmascara tal cual, sin tocar Squid. Esa regla es la que lo intercepta.",
+        "whyNot": {
+          "0": "El 3129 es el puerto secundario de gestión; abrirlo no desvía el tráfico del cliente.",
+          "1": "Está al revés: llevaría lo que llega al 3128 hacia el 80.",
+          "2": "Abre el servidor web local; no redirige la navegación del cliente a Squid."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p3a-l12"
+      }
+    },
+    {
+      "id": "p3a-l13",
+      "title": "Squid: definir una ACL no bloquea nada",
+      "concept": "Sabrás que en Squid una acl solo define un grupo y que el bloqueo lo hace http_access deny, escrito antes del allow.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Escribes la ACL de InfoJobs en squid conf, reinicias, y InfoJobs sigue abriendo.",
+          "visual": {
+            "type": "hook",
+            "text": "Defines la ACL de InfoJobs… y InfoJobs sigue abriendo",
+            "sub": "Una `acl` solo pone nombre a un grupo"
+          }
+        },
+        {
+          "say": "Una acl es solo una etiqueta: le pone nombre a un conjunto. Por red de origen, por dominio de destino o por palabras en la dirección.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "ACL",
+              "Tipo",
+              "Lee de"
+            ],
+            "rows": [
+              [
+                "localnet",
+                "src",
+                "192.168.26.0/24"
+              ],
+              [
+                "dominios_bloqueados",
+                "dstdomain",
+                "blocked_domains.acl"
+              ],
+              [
+                "palabras_bloqueadas",
+                "url_regex -i",
+                "blocked_keywords.acl"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Los dominios van en su fichero, uno por línea; las palabras prohibidas, como casino, en otro.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/squid/blocked_domains.acl",
+            "lines": [
+              ".infojobs.net",
+              ".infojobs.com",
+              ".linkedin.com",
+              ".facebook.com",
+              ".youtube.com"
+            ]
+          }
+        },
+        {
+          "say": "Lo que bloquea es http access deny. Squid aplica la primera regla que encaja, así que los deny van antes del allow.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/squid/squid.conf",
+            "lines": [
+              "http_access deny !Safe_ports",
+              "http_access deny CONNECT !SSL_ports",
+              "http_access deny dominios_bloqueados",
+              "http_access deny palabras_bloqueadas",
+              "http_access allow localnet",
+              "http_access allow localhost",
+              "http_access deny all"
+            ],
+            "highlight": [
+              2,
+              3
+            ]
+          }
+        },
+        {
+          "say": "Antes de arrancar, squid con k parse revisa la sintaxis y con la zeta crea las carpetas de la caché.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "squid -k parse",
+                "root": true
+              },
+              {
+                "cmd": "squid -z",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now squid",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La prueba, en el registro de accesos: InfoJobs denegado con 403; Google, primero fallo de caché y luego acierto en memoria.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "tail -f /var/log/squid/access.log",
+                "root": true
+              },
+              {
+                "out": "TCP_DENIED/403 … GET http://www.infojobs.net/"
+              },
+              {
+                "out": "TCP_MISS/200 … GET http://www.google.com/"
+              },
+              {
+                "out": "TCP_MEM_HIT/200 … GET http://www.google.com/"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: un allow de la red local escrito antes de los deny deja pasar todo.",
+          "visual": {
+            "type": "trap",
+            "text": "Un `allow localnet` **antes** de los `deny` deja pasar InfoJobs",
+            "why": "Squid aplica la primera regla `http_access` que coincide; los bloqueos van arriba"
+          }
+        }
+      ],
+      "check": {
+        "id": "p3a-l13-q",
+        "q": "Un compañero tiene en `squid.conf`, en este orden: `http_access allow localnet`, `http_access deny dominios_bloqueados`, `http_access deny all`. Desde `192.168.26.1` InfoJobs abre. ¿Qué cambias?",
+        "options": [
+          "Cambiar `dstdomain` por `url_regex -i` en la ACL",
+          "Mover `deny dominios_bloqueados` por encima de `allow localnet`",
+          "Quitar `http_access deny all` del final",
+          "Ejecutar `squid -z` para regenerar la caché"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "La petición viene de `localnet` y encaja en la primera regla, que la permite; el `deny` posterior nunca se evalúa. Los bloqueos tienen que ir antes.",
+        "whyNot": {
+          "0": "El tipo de ACL no importa si la regla que la usa nunca llega a evaluarse.",
+          "2": "`deny all` es la red de seguridad final; quitarlo no hace que InfoJobs se bloquee.",
+          "3": "`squid -z` crea la estructura de la caché; no cambia el orden de las reglas."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p3a-l13"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "p3a-t01",
+      "q": "En la práctica, ¿por qué puerto viaja el canal de control de vsftpd, el que lleva `USER`, `PASS` y `CWD`?",
+      "options": [
+        "TCP 21",
+        "TCP 20",
+        "TCP 40000",
+        "TCP 22"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El canal de control usa el TCP 21 y permanece abierto toda la sesión: autenticación, comandos y códigos de respuesta.",
+      "whyNot": {
+        "1": "El 20 es el puerto de datos del modo activo.",
+        "2": "Es el inicio del rango pasivo, por donde viajan datos, no comandos.",
+        "3": "El 22 es SSH, no FTP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l01"
+    },
+    {
+      "id": "p3a-t02",
+      "q": "Quieres que vsftpd, al responder a `PASV`, indique al cliente la IP `192.168.26.10`. ¿Qué línea añades a `vsftpd.conf`?",
+      "options": [
+        "`listen_address=192.168.26.10`",
+        "`pasv_enable=192.168.26.10`",
+        "`pasv_address=192.168.26.10`",
+        "`pasv_max_port=192.168.26.10`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`pasv_address` es la dirección que vsftpd anuncia al cliente en modo pasivo; la práctica la fija a la IP de Rocky en la red Host-Only.",
+      "whyNot": {
+        "0": "La práctica no la usa: no es la IP que se anuncia en las respuestas a `PASV`.",
+        "1": "`pasv_enable` solo activa el modo pasivo y vale `YES`.",
+        "3": "`pasv_max_port` es el límite superior del rango (40100), no una IP."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l01"
+    },
+    {
+      "id": "p3a-t03",
+      "q": "En FileZilla el login de `usuario_jailed` da 230, pero el listado se queda colgado. firewalld solo tiene el servicio `ftp` y `vsftpd.conf` no define rango pasivo. ¿Qué dos cambios hacen falta? (elige dos)",
+      "options": [
+        "Definir `pasv_min_port=40000` y `pasv_max_port=40100` en `vsftpd.conf`",
+        "Abrir `40000-40100/tcp` en firewalld con `--add-port`",
+        "Añadir `usuario_jailed` a `/etc/vsftpd/chroot_list`",
+        "Abrir `20/tcp` y poner `connect_from_port_20=NO`"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "why": "El control (21) funciona; falla el canal de datos. En pasivo hay que acotar el rango en vsftpd y abrir ese mismo rango en el cortafuegos.",
+      "whyNot": {
+        "2": "Eso lo dejaría libre de la jaula; no arregla el canal de datos.",
+        "3": "El 20 es del modo activo, que falla tras NAT; la práctica usa pasivo."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l01"
+    },
+    {
+      "id": "p3a-t04",
+      "q": "Con `chroot_local_user=YES` y `chroot_list_enable=YES`, ¿qué significa que un usuario aparezca en `/etc/vsftpd/chroot_list`?",
+      "options": [
+        "Que queda enjaulado en su directorio personal",
+        "Que no puede iniciar sesión por FTP",
+        "Que solo puede usar el modo activo",
+        "Que queda libre, fuera de la jaula"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con el enjaulado global activo, `chroot_list` es la lista de excepciones: quien aparece en ella navega libre.",
+      "whyNot": {
+        "0": "Eso les pasa a los que NO están en la lista.",
+        "1": "Quién entra lo decide `user_list`, no `chroot_list`.",
+        "2": "El chroot no tiene nada que ver con el modo de conexión."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l02"
+    },
+    {
+      "id": "p3a-t05",
+      "q": "Conectado como `usuario_jailed`, ejecutas `cd /etc`. Si la jaula funciona, ¿qué responde vsftpd?",
+      "options": [
+        "`550 Failed to change directory.`",
+        "`250 Directory successfully changed.`",
+        "`257 \"/etc\" is current directory.`",
+        "`226 Directory send OK.`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El enjaulado no puede salir de su directorio: el servidor rechaza el cambio con 550.",
+      "whyNot": {
+        "1": "Es la respuesta que recibe `usuario_free`, que sí puede entrar en `/etc`.",
+        "2": "Indicaría que ya está en `/etc`, justo lo que la jaula impide.",
+        "3": "Es el fin de un listado correcto, no la respuesta a `cd`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l02"
+    },
+    {
+      "id": "p3a-t06",
+      "q": "En la defensa te piden que `usuario_free` pase a estar enjaulado sin recrear su cuenta, y que lo demuestres. ¿Qué haces?",
+      "options": [
+        "Lo añades a `/etc/vsftpd/chroot_list` y reinicias vsftpd",
+        "Lo quitas de `/etc/vsftpd/chroot_list` y reinicias vsftpd",
+        "Lo quitas de `/etc/vsftpd/user_list` y reinicias vsftpd",
+        "Pones `allow_writeable_chroot=NO` y reinicias vsftpd"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con `chroot_local_user=YES`, quien no está en `chroot_list` queda enjaulado. Al quitarlo y reiniciar, `cd /etc` devolverá 550.",
+      "whyNot": {
+        "0": "Ya está en la lista: por eso es libre.",
+        "2": "Sin estar en la lista blanca ni siquiera podría entrar, y no podrías demostrar la jaula.",
+        "3": "Solo controla si se puede escribir en la raíz de la jaula; no enjaula a nadie."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l02"
+    },
+    {
+      "id": "p3a-t07",
+      "q": "En la práctica, con `userlist_enable=YES`, la línea `userlist_deny=NO` convierte `/etc/vsftpd/user_list` en…",
+      "options": [
+        "una lista negra: los que aparecen no entran",
+        "la lista de usuarios libres del chroot",
+        "una lista blanca: solo entran los que aparecen",
+        "la lista de usuarios anónimos permitidos"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con `userlist_deny=NO`, la lista no deniega: autoriza. Solo pueden iniciar sesión los usuarios escritos en ella.",
+      "whyNot": {
+        "0": "Sería el caso contrario, con la lista en modo de denegación.",
+        "1": "Esa es `chroot_list`.",
+        "3": "La práctica tiene `anonymous_enable=NO`: no hay acceso anónimo."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l03"
+    },
+    {
+      "id": "p3a-t08",
+      "q": "`user_list` contiene a `usuario_jailed`. Por error ejecutas `echo \"usuario_free\" > /etc/vsftpd/user_list`. ¿Qué ocurre?",
+      "options": [
+        "Entran los dos: `>` añade al final del fichero",
+        "Solo `usuario_free` podrá entrar: `>` sobrescribió el fichero",
+        "No entra ninguno: el fichero queda vacío",
+        "Entran los dos, pero `usuario_free` queda enjaulado"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un solo `>` reemplaza el contenido. `usuario_jailed` desaparece de la lista blanca y ya no puede entrar. Para añadir se usa `>>`.",
+      "whyNot": {
+        "0": "Eso es lo que hace `>>`, no `>`.",
+        "2": "El fichero queda con una línea: `usuario_free`.",
+        "3": "`usuario_jailed` ya no está en la lista blanca; y la jaula la decide `chroot_list`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l03"
+    },
+    {
+      "id": "p3a-t09",
+      "q": "¿Qué hace `root_squash` en un recurso NFS?",
+      "options": [
+        "Da al root del cliente plenos derechos sobre el recurso",
+        "Obliga a escribir en disco antes de responder",
+        "Impide montar el recurso a cualquier usuario root",
+        "Mapea el root del cliente al usuario anónimo `nobody`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Es el comportamiento seguro por defecto: las peticiones del UID 0 del cliente se tratan como `nobody` (UID 65534) en el servidor.",
+      "whyNot": {
+        "0": "Eso es lo que hace `no_root_squash`.",
+        "1": "Eso es `sync`.",
+        "2": "Root puede montar; lo que cambia es con qué identidad escribe."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l04"
+    },
+    {
+      "id": "p3a-t10",
+      "q": "Acabas de editar `/etc/exports`. ¿Qué comando vuelve a exportar todos los recursos y muestra lo que hace?",
+      "options": [
+        "`exportfs -v`",
+        "`showmount -e 192.168.26.10`",
+        "`systemctl status nfs-server`",
+        "`exportfs -rav`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`exportfs -rav` reexporta todo lo que hay en `/etc/exports` en modo detallado; es el paso que aplica los cambios.",
+      "whyNot": {
+        "0": "Solo muestra lo que ya está exportado; no relee el fichero.",
+        "1": "Consulta las exportaciones desde un cliente; no aplica nada.",
+        "2": "Muestra el estado del servicio, sin reexportar."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l04"
+    },
+    {
+      "id": "p3a-t11",
+      "q": "Con SELinux en Enforcing, la práctica etiqueta `/srv/nfs_share` como `public_content_rw_t`. ¿Qué booleano activa además para exportar en escritura?",
+      "options": [
+        "`nfs_export_all_rw`",
+        "`samba_export_all_rw`",
+        "`ftpd_full_access`",
+        "`httpd_unified`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`setsebool -P nfs_export_all_rw 1` permite que NFS exporte en lectura y escritura con SELinux activo.",
+      "whyNot": {
+        "1": "Es el booleano equivalente para Samba.",
+        "2": "Es el de vsftpd.",
+        "3": "Es de los servidores web."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l04"
+    },
+    {
+      "id": "p3a-t12",
+      "q": "¿Qué comando registra a un usuario de Linux ya existente en la base de contraseñas de Samba?",
+      "options": [
+        "`smbpasswd -a user_samba`",
+        "`smbpasswd -e user_samba`",
+        "`passwd user_samba`",
+        "`useradd -m user_samba`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`smbpasswd -a` añade el usuario a la base `tdbsam` con su contraseña de Samba.",
+      "whyNot": {
+        "1": "Habilita un usuario que ya está registrado; no lo añade.",
+        "2": "Cambia la contraseña de Linux, que Samba no usa.",
+        "3": "Crea el usuario de sistema, pero no lo registra en Samba."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l05"
+    },
+    {
+      "id": "p3a-t13",
+      "q": "`user_samba` se creó con `useradd -m -s /sbin/nologin` y después con `smbpasswd -a`. ¿Puede conectarse al recurso desde Windows?",
+      "options": [
+        "No: Samba exige una shell válida como `/bin/bash`",
+        "Sí: Samba valida con su base, no con un login de shell",
+        "Solo si también está en `/etc/vsftpd/user_list`",
+        "Solo tras `setsebool -P samba_enable_home_dirs 1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La práctica crea al usuario sin shell a propósito, por seguridad. Samba lo autentica contra `tdbsam`.",
+      "whyNot": {
+        "0": "La práctica usa precisamente `/sbin/nologin` y funciona.",
+        "2": "`user_list` es de vsftpd; no afecta a Samba.",
+        "3": "Ese booleano es para directorios personales; el recurso está en `/srv/samba_share`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l05"
+    },
+    {
+      "id": "p3a-t14",
+      "q": "¿Qué comando valida la sintaxis de `/etc/samba/smb.conf` antes de arrancar?",
+      "options": [
+        "`squid -k parse`",
+        "`httpd -t`",
+        "`testparm -s`",
+        "`smbpasswd -e`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`testparm -s` revisa `smb.conf` y muestra la configuración efectiva sin pedir confirmación.",
+      "whyNot": {
+        "0": "Es la comprobación de Squid.",
+        "1": "Es la de Apache.",
+        "3": "Habilita un usuario de Samba; no valida nada."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l06"
+    },
+    {
+      "id": "p3a-t15",
+      "q": "¿Qué tipo de SELinux asigna la práctica a `/srv/samba_share`?",
+      "options": [
+        "`public_content_rw_t`",
+        "`squid_cache_t`",
+        "`httpd_sys_rw_content_t`",
+        "`samba_share_t`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La práctica usa `samba_share_t`, con `semanage fcontext` (o `chcon`) y `restorecon`.",
+      "whyNot": {
+        "0": "Es la etiqueta de la carpeta de NFS.",
+        "1": "Es la de la caché de Squid.",
+        "2": "Es para las carpetas web donde escribe el CMS."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l06"
+    },
+    {
+      "id": "p3a-t16",
+      "q": "Un usuario de Samba entra y lista el recurso, pero no puede crear ficheros. SELinux está bien. ¿Qué dos capas revisas? (elige dos)",
+      "options": [
+        "`writable = yes` y `read only = no` en el recurso de `smb.conf`",
+        "Propietario y permisos POSIX de `/srv/samba_share`",
+        "`no_root_squash` en `/etc/exports`",
+        "El rango `40000-40100/tcp` en firewalld"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "why": "Escribir exige que lo permita el recurso de Samba y que lo permita el sistema de ficheros; son capas independientes.",
+      "whyNot": {
+        "2": "Es una opción de NFS, no de Samba.",
+        "3": "Es el rango pasivo de FTP."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l06"
+    },
+    {
+      "id": "p3a-t17",
+      "q": "¿Qué fichero del Host Windows editas para que `www.almondtheolive.com` apunte a `192.168.26.10` sin montar un DNS?",
+      "options": [
+        "`/etc/hosts` de Rocky Linux",
+        "`C:\\Windows\\System32\\drivers\\etc\\hosts`",
+        "`/etc/httpd/conf.d/vhosts.conf`",
+        "`C:\\Windows\\System32\\drivers\\etc\\networks`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Windows consulta primero su fichero `hosts`, que tiene prioridad sobre el DNS de la red.",
+      "whyNot": {
+        "0": "Lo que resuelve es el navegador de Windows; el `hosts` de Rocky no le afecta.",
+        "2": "Define los vhosts en el servidor, no la resolución de nombres del cliente.",
+        "3": "Existe, pero no es el que se usa para mapear nombres a IP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l07"
+    },
+    {
+      "id": "p3a-t18",
+      "q": "Tienes dos bloques `<VirtualHost *:80>` en la misma IP. ¿Qué usa Apache para decidir cuál sirve?",
+      "options": [
+        "La IP de origen del cliente que hace la petición",
+        "Qué `DocumentRoot` existe en el disco",
+        "La cabecera `Host`, comparada con `ServerName` y `ServerAlias`",
+        "El orden de las líneas `CustomLog` de cada bloque"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con la misma IP y puerto, lo único que distingue los sitios es el dominio que el navegador envía en la cabecera `Host`.",
+      "whyNot": {
+        "0": "Todas las peticiones vienen del mismo Windows y van a dos sitios distintos.",
+        "1": "Los dos `DocumentRoot` existen; no es lo que decide.",
+        "3": "`CustomLog` solo define dónde se registran los accesos."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l07"
+    },
+    {
+      "id": "p3a-t19",
+      "q": "Tienes httpd activo y decides pasarte a Nginx. ¿Qué haces antes de arrancar Nginx?",
+      "options": [
+        "`systemctl disable --now httpd`",
+        "`systemctl restart nginx`",
+        "`firewall-cmd --permanent --add-service=https`",
+        "`setsebool -P httpd_unified 1`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los dos piden el mismo puerto 80. Primero apagas y deshabilitas httpd, y después validas con `nginx -t` y arrancas.",
+      "whyNot": {
+        "1": "Con httpd ocupando el 80, Nginx fallará con «Address already in use».",
+        "2": "El cortafuegos no es el problema: el conflicto es de socket.",
+        "3": "No libera el puerto que ocupa httpd."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l08"
+    },
+    {
+      "id": "p3a-t20",
+      "q": "Quieres que Apache sirva WordPress y Nginx sirva Joomla, ambos en `192.168.26.10:80`. ¿Qué ocurre?",
+      "options": [
+        "Funciona: cada demonio atiende su propio dominio",
+        "Funciona si Nginx usa `server_name` y Apache `ServerAlias`",
+        "El segundo en arrancar falla con «Address already in use»",
+        "Funciona si activas `httpd_can_network_connect`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Un socket IP:puerto solo lo puede abrir un demonio. La práctica exige elegir un único servidor web.",
+      "whyNot": {
+        "0": "El reparto por dominio lo hace un único servidor con varios vhosts, no dos demonios.",
+        "1": "Los nombres no importan si el segundo ni siquiera puede escuchar.",
+        "3": "Ese booleano es para conexiones salientes; no comparte el puerto."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l08"
+    },
+    {
+      "id": "p3a-t21",
+      "q": "En la práctica, ¿qué tipo de SELinux recibe `/var/www/vhosts/almendraslaavellana/wp-content` para que WordPress pueda escribir?",
+      "options": [
+        "`httpd_sys_content_t`",
+        "`public_content_rw_t`",
+        "`mysqld_db_t`",
+        "`httpd_sys_rw_content_t`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La variante `rw` permite al dominio `httpd_t` escribir; se aplica solo a las carpetas que lo necesitan.",
+      "whyNot": {
+        "0": "Solo permite leer: es la del resto de `/var/www/vhosts`.",
+        "1": "Es la que la práctica usa para NFS.",
+        "2": "Es la de los datos de MariaDB en `/var/lib/mysql`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l09"
+    },
+    {
+      "id": "p3a-t22",
+      "q": "Ejecutas `semanage fcontext -a -t httpd_sys_content_t \"/var/www/vhosts(/.*)?\"`, pero `ls -Z` sigue mostrando la etiqueta antigua. ¿Qué falta?",
+      "options": [
+        "`restorecon -R -v /var/www/vhosts`",
+        "`setsebool -P httpd_unified 1`",
+        "`chmod -R 775 /var/www/vhosts`",
+        "`systemctl restart httpd`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`semanage fcontext` guarda la regla; `restorecon` la aplica a los ficheros que ya existen.",
+      "whyNot": {
+        "1": "Un booleano no reetiqueta ficheros.",
+        "2": "Cambia permisos POSIX, no etiquetas de SELinux.",
+        "3": "Reiniciar Apache no cambia las etiquetas del disco."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l09"
+    },
+    {
+      "id": "p3a-t23",
+      "q": "¿Qué puerto abre la práctica en firewalld para MariaDB?",
+      "options": [
+        "`2049/tcp`",
+        "`3128/tcp`",
+        "`3306/tcp`",
+        "`9000/tcp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "MariaDB escucha en el TCP 3306, que se abre con `firewall-cmd --permanent --add-port=3306/tcp`.",
+      "whyNot": {
+        "0": "Es el puerto de NFSv4.",
+        "1": "Es el de Squid.",
+        "3": "Es el puerto FastCGI de PHP-FPM por TCP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l10"
+    },
+    {
+      "id": "p3a-t24",
+      "q": "¿En qué fichero y sección pone la práctica `bind-address = 0.0.0.0`?",
+      "options": [
+        "`/etc/php-fpm.d/www.conf`, sección `[www]`",
+        "`/etc/my.cnf.d/mariadb-server.cnf`, sección `[client]`",
+        "`/etc/httpd/conf.d/vhosts.conf`, dentro del vhost",
+        "`/etc/my.cnf.d/mariadb-server.cnf`, sección `[mysqld]`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los parámetros del servidor, incluidos los de red y los registros, van en la sección `[mysqld]` de `mariadb-server.cnf`.",
+      "whyNot": {
+        "0": "Es la configuración del grupo de procesos de PHP-FPM.",
+        "1": "Es el fichero correcto, pero `[client]` configura a los clientes, no al servidor.",
+        "2": "Es la configuración de Apache."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l10"
+    },
+    {
+      "id": "p3a-t25",
+      "q": "MariaDB está `active (running)`, `bind-address` y el puerto están bien, pero `phpdb.php` no conecta y SELinux deniega la conexión. ¿Qué ejecutas?",
+      "options": [
+        "`setsebool -P httpd_can_network_connect_db 1`",
+        "`setsebool -P httpd_unified 1`",
+        "`setsebool -P squid_connect_all 1`",
+        "`setsebool -P nfs_export_all_rw 1`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Ese booleano permite al dominio del servidor web (Apache y PHP-FPM) abrir conexiones con la base de datos.",
+      "whyNot": {
+        "1": "Afecta a cómo trata SELinux los ficheros web, no a la conexión con MariaDB.",
+        "2": "Es el booleano de Squid.",
+        "3": "Es el de NFS."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l10"
+    },
+    {
+      "id": "p3a-t26",
+      "q": "¿Qué significa el `%` en la cuenta `'user_db'@'192.168.26.%'`?",
+      "options": [
+        "Todos los privilegios sobre la base de datos",
+        "Cualquier base de datos del servidor",
+        "Solo el equipo `192.168.26.0`",
+        "Cualquier equipo de la subred `192.168.26.x`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El `%` es un comodín en la parte del host: esa cuenta encaja con conexiones desde cualquier equipo del laboratorio.",
+      "whyNot": {
+        "0": "Los privilegios se dan con `GRANT`, no en el nombre de la cuenta.",
+        "1": "La base se indica en el `GRANT` (`db_practica3.*`).",
+        "2": "El comodín abarca todo el último octeto."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l11"
+    },
+    {
+      "id": "p3a-t27",
+      "q": "`phpdb.php` conecta con `$host = \"127.0.0.1\"`. ¿Qué cuenta creó la práctica pensando en esa conexión?",
+      "options": [
+        "`'user_db'@'192.168.26.%'`",
+        "`'user_db'@'127.0.0.1'`",
+        "`'root'@'localhost'`",
+        "`'user_wp'@'localhost'`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Para MariaDB cada origen es una cuenta distinta; la práctica crea `user_db` también con host `127.0.0.1`, que es el que usa el script.",
+      "whyNot": {
+        "0": "Es para los equipos del laboratorio, no para la conexión local del script.",
+        "2": "El script no usa root, sino `user_db`.",
+        "3": "Es el usuario de WordPress, sobre `db_wordpress`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l11"
+    },
+    {
+      "id": "p3a-t28",
+      "q": "Solo has hecho `GRANT ALL PRIVILEGES ON db_practica3.* TO 'user_db'@'localhost';` y `FLUSH PRIVILEGES`. ¿Puede `user_db` entrar desde `192.168.26.1`?",
+      "options": [
+        "Sí: el `GRANT` vale para cualquier host del usuario",
+        "Sí, porque `FLUSH PRIVILEGES` lo extiende a la red",
+        "No: hace falta otra cuenta, como `'user_db'@'192.168.26.%'`, con su `GRANT`",
+        "Solo si `bind-address = 127.0.0.1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Usuario y host forman la cuenta. Una conexión desde el Windows no encaja con `localhost`, así que necesita su propia cuenta y privilegios.",
+      "whyNot": {
+        "0": "Los privilegios son de la pareja usuario-host, no del nombre.",
+        "1": "`FLUSH PRIVILEGES` recarga las tablas; no crea cuentas.",
+        "3": "Con esa dirección ni siquiera llegaría la conexión desde la red."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l11"
+    },
+    {
+      "id": "p3a-t29",
+      "q": "¿Qué línea de `squid.conf` pone el puerto 3128 en modo transparente?",
+      "options": [
+        "`http_port 3128 accel`",
+        "`http_port 3129`",
+        "`http_port 3128 intercept`",
+        "`cache_dir ufs /var/spool/squid 2000 16 256`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La palabra `intercept` declara que el puerto recibe tráfico redirigido por el cortafuegos, sin que el cliente sepa que hay proxy.",
+      "whyNot": {
+        "0": "`accel` no aparece en la práctica: no es el modo transparente.",
+        "1": "Es el puerto secundario tradicional de gestión.",
+        "3": "Define la caché en disco, no el modo de escucha."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p3a-l12"
+    },
+    {
+      "id": "p3a-t30",
+      "q": "¿Qué opción de firewalld redirige la navegación HTTP del cliente hacia Squid?",
+      "options": [
+        "`--add-forward-port=port=80:proto=tcp:toport=3128`",
+        "`--add-port=3128/tcp`",
+        "`--add-masquerade`",
+        "`--add-forward-port=port=3128:proto=tcp:toport=80`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Toma lo que llega al TCP 80 y lo entrega al 3128, donde escucha Squid con `intercept`.",
+      "whyNot": {
+        "1": "Abre el 3128, pero no desvía hacia él el tráfico del 80.",
+        "2": "Hace NAT para salir a Internet; no redirige a Squid.",
+        "3": "Está al revés: llevaría el 3128 hacia el 80."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l12"
+    },
+    {
+      "id": "p3a-t31",
+      "q": "Para la actividad 5 configuras `192.168.26.10:3128` como proxy en Edge y compruebas que InfoJobs se bloquea. ¿Por qué no vale?",
+      "options": [
+        "Porque el puerto que se pone en el navegador es el 3129",
+        "Porque es modo explícito: el cliente debe ir sin proxy y con gateway `192.168.26.10`",
+        "Porque InfoJobs debe bloquearse con `url_regex`, no por dominio",
+        "Porque faltó ejecutar `squid -z` antes de la prueba"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El enunciado pide un proxy transparente que sustituya al router como puerta de enlace. Con el proxy en el navegador demuestras el modo explícito.",
+      "whyNot": {
+        "0": "Ningún puerto en el navegador lo convierte en transparente.",
+        "2": "El filtro por dominio es correcto; el fallo es el modo de despliegue.",
+        "3": "`squid -z` crea la caché; no cambia el modo explícito por transparente."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l12"
+    },
+    {
+      "id": "p3a-t32",
+      "q": "¿Qué comando crea la estructura de directorios de la caché en `/var/spool/squid`?",
+      "options": [
+        "`squid -k parse`",
+        "`squid -z`",
+        "`restorecon -R -v /var/spool/squid`",
+        "`chown -R squid:squid /var/spool/squid`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`squid -z` genera las carpetas físicas de la caché definida en `cache_dir`; se ejecuta antes del primer arranque.",
+      "whyNot": {
+        "0": "Solo comprueba la sintaxis de `squid.conf`.",
+        "2": "Aplica las etiquetas de SELinux, no crea la caché.",
+        "3": "Ajusta el propietario, pero no crea la estructura."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l13"
+    },
+    {
+      "id": "p3a-t33",
+      "q": "En `access.log` aparece `TCP_MEM_HIT/200` en la segunda visita a Google. ¿Qué indica?",
+      "options": [
+        "Que Squid lo descargó de Internet por primera vez",
+        "Que la petición fue denegada por una ACL",
+        "Que se sirvió desde la caché en memoria",
+        "Que la atendió el puerto secundario 3129"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Es un acierto de caché en memoria: Squid entrega la copia guardada sin volver a Internet.",
+      "whyNot": {
+        "0": "Eso sería `TCP_MISS`.",
+        "1": "Eso sería `TCP_DENIED/403`.",
+        "3": "El código no indica el puerto, sino de dónde salió la respuesta."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p3a-l13"
+    },
+    {
+      "id": "p3a-t34",
+      "q": "`squid.conf` tiene, en este orden: `http_access allow localnet`, `http_access deny palabras_bloqueadas`, `http_access deny all`. Desde `192.168.26.1` pides `http://www.ejemplo.com/ofertas-trabajo/`. ¿Qué pasa?",
+      "options": [
+        "Se deniega: los `deny` siempre ganan a los `allow`",
+        "Se permite: la primera regla que encaja es `allow localnet`",
+        "Se deniega por `deny all`, la última regla",
+        "Se permite solo si ya estaba en caché"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Squid aplica la primera `http_access` que coincide. La petición viene de `localnet`, así que se permite y los `deny` de debajo no se evalúan.",
+      "whyNot": {
+        "0": "No hay prioridad de `deny`: manda el orden.",
+        "2": "Nunca se llega a esa regla.",
+        "3": "La decisión de acceso se toma antes de mirar la caché."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p3a-l13"
+    }
+  ]
+}

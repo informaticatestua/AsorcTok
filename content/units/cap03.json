@@ -1,0 +1,2135 @@
+{
+  "id": "cap03",
+  "order": 3,
+  "block": "bases",
+  "short": "Cap. 3",
+  "title": "Dominar el kernel",
+  "summary": "Módulos, udev, /proc y sysctl, y cómo se configura, compila, parchea y arranca un kernel nuevo con su initrd.",
+  "lessons": [
+    {
+      "id": "cap03-l01",
+      "title": "El kernel reparte la memoria",
+      "concept": "Sabrás qué parte de Linux gestiona la memoria y cómo se llama la zona del disco que hace de memoria.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Te sobra memoria y aun así el kernel manda trozos de ella al disco. No es un fallo.",
+          "visual": {
+            "type": "hook",
+            "text": "Te sobra RAM y aun así el kernel mueve memoria al disco",
+            "sub": "Y no es un fallo"
+          }
+        },
+        {
+          "say": "Linux son cuatro piezas, pero solo una toca el hardware y reparte la memoria entre los programas: el kernel.",
+          "visual": {
+            "type": "list",
+            "title": "Las cuatro piezas de Linux",
+            "items": [
+              "**Kernel**: memoria, procesos, hardware y ficheros",
+              "Utilidades GNU: manejan ficheros y datos",
+              "Escritorio gráfico: ventanas y menús",
+              "Aplicaciones: usan lo que el kernel les da"
+            ]
+          }
+        },
+        {
+          "say": "Cuando la RAM se queda corta, el kernel usa un trozo del disco como si fuera memoria. Ese trozo es el swap space.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Memoria física",
+              "points": [
+                "La **RAM** de verdad",
+                "Rápida, pero limitada"
+              ]
+            },
+            "right": {
+              "title": "Swap space",
+              "points": [
+                "Un trozo del **disco**",
+                "Hace de almacén de memoria"
+              ]
+            },
+            "verdict": "Memoria virtual = RAM + swap space"
+          }
+        },
+        {
+          "say": "Las páginas que llevan rato sin usarse se copian a la swap, aunque quede RAM libre. Si un programa las pide, vuelven, y eso le frena.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Páginas sin uso",
+                "sub": "llevan un rato sin tocarse"
+              },
+              {
+                "label": "Swap out",
+                "sub": "se copian al swap space"
+              },
+              {
+                "label": "Un programa las pide",
+                "sub": "hay que traerlas de vuelta"
+              },
+              {
+                "label": "Swap in",
+                "sub": "el proceso espera: más lento"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Lo compruebas en meminfo: arriba, la RAM total y la libre; abajo, el tamaño de la swap y lo que queda.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cat /proc/meminfo"
+              },
+              {
+                "out": "MemTotal:   1908188 kB"
+              },
+              {
+                "out": "MemFree:     408188 kB"
+              },
+              {
+                "out": "SwapTotal:  1165308 kB"
+              },
+              {
+                "out": "SwapFree:   1165308 kB"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: memoria virtual no es la zona del disco, es la suma de RAM y disco. La zona del disco es el swap space.",
+          "visual": {
+            "type": "trap",
+            "text": "La zona del disco que hace de memoria no es la «memoria virtual»",
+            "why": "Memoria virtual = RAM + disco. El trozo de disco se llama **swap space**."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l01-q",
+        "q": "En `/proc/meminfo` ves que `SwapFree` es menor que `SwapTotal`, aunque `MemFree` todavía no es cero. ¿Qué ha pasado?",
+        "options": [
+          "La RAM se ha agotado del todo y el sistema ha fallado",
+          "Las utilidades GNU han volcado ficheros a la swap",
+          "El kernel ha movido al swap space páginas sin uso",
+          "Un proceso ha invadido la memoria privada de otro"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El kernel copia al swap space las páginas que llevan un tiempo sin usarse, incluso aunque quede RAM libre. Por eso la swap puede estar en uso con memoria física disponible.",
+        "whyNot": {
+          "0": "Si quedan kB en `MemFree`, la RAM no se ha agotado; el swapping out ocurre aunque haya memoria libre.",
+          "1": "Quien gestiona la memoria y la swap es el kernel; las utilidades GNU manejan ficheros y datos.",
+          "3": "Cada proceso tiene sus páginas privadas y no puede leer las de otro; eso no tiene que ver con la swap."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l01"
+      }
+    },
+    {
+      "id": "cap03-l02",
+      "title": "Módulos: drivers que entran y salen",
+      "concept": "Sabrás qué es un módulo, dónde se guarda y con qué comandos lo ves, lo examinas y lo quitas.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Le añades un driver nuevo a tu kernel sin recompilarlo y sin reiniciar. Hace años, eso era imposible.",
+          "visual": {
+            "type": "hook",
+            "text": "Añades un driver al kernel sin recompilarlo ni reiniciar",
+            "sub": "Hace años, imposible"
+          }
+        },
+        {
+          "say": "Antes el driver iba compilado dentro del kernel: cada aparato nuevo, a recompilar. Un módulo es un driver aparte que se engancha y se quita en marcha.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Compilado dentro",
+              "points": [
+                "Parte del binario del kernel",
+                "Aparato nuevo: **recompilar**",
+                "No se puede quitar"
+              ]
+            },
+            "right": {
+              "title": "Módulo",
+              "points": [
+                "Fichero aparte",
+                "Se enlaza con el kernel en marcha",
+                "Se quita cuando no lo usas"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Cada módulo es un fichero ko, de kernel object. Se guardan en la carpeta de módulos, con una subcarpeta por cada kernel instalado.",
+          "visual": {
+            "type": "fact",
+            "big": ".ko",
+            "label": "Extensión de los módulos: **kernel object**",
+            "sub": "Viven en `/lib/modules/<versión>/`, una carpeta por kernel"
+          }
+        },
+        {
+          "say": "Para ver los que están cargados, lsmod. La última columna dice quién usa a quién: a bluetooth lo usan otros dos módulos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "lsmod"
+              },
+              {
+                "out": "Module            Size  Used by"
+              },
+              {
+                "out": "snd_ac97_codec  130285  1 snd_intel8x0"
+              },
+              {
+                "out": "bluetooth       391136  10 bnep,rfcomm"
+              },
+              {
+                "out": "video            19476  0"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Si quieres el detalle de uno solo, modinfo: qué fichero es, su licencia y los parámetros que admite.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "modinfo bluetooth"
+              },
+              {
+                "out": "filename: …/kernel/net/bluetooth/bluetooth.ko"
+              },
+              {
+                "out": "license:  GPL"
+              },
+              {
+                "out": "parm:     disable_esco:Disable eSCO connection…"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ojo: lsmod lista todos los cargados y modinfo informa de uno. Para quitar uno por su nombre, rmmod.",
+          "visual": {
+            "type": "trap",
+            "text": "`modinfo` no lista los módulos: informa de **uno**",
+            "why": "La lista completa la da `lsmod`. Para quitar un módulo por su nombre, `rmmod`."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l02-q",
+        "q": "Has dejado de usar un adaptador Bluetooth y quieres quitar su módulo, `btusb`, y confirmar después que ya no está cargado. ¿Qué haces?",
+        "options": [
+          "`modinfo btusb` y después `lsmod`",
+          "`rmmod btusb` y después `lsmod`",
+          "`insmod btusb` y después `modinfo btusb`",
+          "`lsmod` y después `modinfo btusb`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`rmmod` quita un módulo indicando su nombre, y `lsmod` lista los cargados: si `btusb` ya no aparece, se ha quitado.",
+        "whyNot": {
+          "0": "`modinfo` solo muestra información del módulo; no lo quita.",
+          "2": "`insmod` inserta módulos (y además pide la ruta completa del `.ko`); justo lo contrario de lo que buscas.",
+          "3": "Ninguno de los dos quita nada: uno lista y el otro informa."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l02"
+      }
+    },
+    {
+      "id": "cap03-l03",
+      "title": "insmod y modprobe no son lo mismo",
+      "concept": "Sabrás cuándo un módulo se carga con insmod y cuándo necesitas modprobe.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Cargas un módulo con insmod y te da error. No has hecho nada mal: le falta otro módulo.",
+          "visual": {
+            "type": "hook",
+            "text": "`insmod` te da error y no has hecho nada mal",
+            "sub": "Al módulo le falta otro módulo"
+          }
+        },
+        {
+          "say": "Insmod es literal: le das la ruta del fichero y carga solo ese. Modprobe es el listo: le das el nombre y carga antes todo lo que haga falta.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "insmod",
+              "points": [
+                "Pide la **ruta completa** del `.ko`",
+                "No resuelve dependencias"
+              ]
+            },
+            "right": {
+              "title": "modprobe",
+              "points": [
+                "Le basta el **nombre**",
+                "Carga antes las dependencias"
+              ]
+            }
+          }
+        },
+        {
+          "say": "¿Cómo lo sabe? Lo lee en un índice de dependencias que genera depmod. Sin ese índice al día, modprobe va a ciegas.",
+          "visual": {
+            "type": "file",
+            "path": "/lib/modules/<versión>/modules.dep",
+            "lines": [
+              "nfs.ko: lockd.ko sunrpc.ko",
+              "lockd.ko: sunrpc.ko",
+              "sunrpc.ko:"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Lo genera `depmod -a`"
+          }
+        },
+        {
+          "say": "Pides solo nfs, y al listar los módulos cargados aparecen también los dos de los que depende.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "modprobe nfs",
+                "root": true
+              },
+              {
+                "cmd": "lsmod | grep -E 'nfs|lockd|sunrpc'",
+                "root": true
+              },
+              {
+                "out": "nfs      450560  0"
+              },
+              {
+                "out": "lockd    110592  1 nfs"
+              },
+              {
+                "out": "sunrpc   577536  2 nfs,lockd"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para quitarlo, igual: con la opción erre descarga el módulo y las dependencias que ya nadie usa.",
+          "visual": {
+            "type": "anatomy",
+            "command": "modprobe -r nfs",
+            "parts": [
+              {
+                "token": "-r",
+                "label": "descarga el módulo y lo que quede sin uso"
+              },
+              {
+                "token": "nfs",
+                "label": "el nombre, sin ruta ni `.ko`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: insmod con solo el nombre no funciona. Quien busca por nombre y resuelve dependencias es siempre modprobe.",
+          "visual": {
+            "type": "trap",
+            "text": "`insmod nfs` falla: `insmod` necesita la ruta completa del `.ko`",
+            "why": "Solo `modprobe` busca por nombre y consulta `modules.dep`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l03-q",
+        "q": "Copias un driver recién compilado a `/lib/modules/$(uname -r)/extra/` y ejecutas `modprobe midriver`, pero responde «Module not found». ¿Qué falta?",
+        "options": [
+          "Usar `insmod midriver`, que sí busca por nombre",
+          "Ejecutar `depmod -a` para regenerar `modules.dep`",
+          "Reiniciar para que el kernel relea `/lib/modules`",
+          "Declarar el módulo en `/etc/modprobe.d/`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`modprobe` no recorre el disco: consulta `modules.dep`. Hasta que `depmod -a` lo regenera, el módulo nuevo no existe para él.",
+        "whyNot": {
+          "0": "`insmod` necesita la ruta completa del `.ko`; por nombre no encuentra nada.",
+          "2": "No hace falta reiniciar: basta con actualizar el índice de dependencias.",
+          "3": "Ahí se configuran opciones, alias y listas negras; no se registran módulos nuevos."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l03"
+      }
+    },
+    {
+      "id": "cap03-l04",
+      "title": "lsusb y lspci: ¿el sistema lo ve?",
+      "concept": "Sabrás qué comando lista cada tipo de hardware y qué opción de lsusb da el detalle completo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si enchufas un aparato USB y no funciona, lo primero es saber si el sistema siquiera lo ve.",
+          "visual": {
+            "type": "hook",
+            "text": "Enchufas un USB y no va: ¿el sistema lo ve siquiera?",
+            "sub": "Un comando te lo dice antes de tocar módulos"
+          }
+        },
+        {
+          "say": "Cada comando mira un sitio: lsusb los aparatos USB, lspci las tarjetas de la placa, lsmod los módulos y lsdev los recursos de todo el hardware.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Comando",
+              "Lista"
+            ],
+            "rows": [
+              [
+                "`lsusb`",
+                "Dispositivos USB"
+              ],
+              [
+                "`lspci`",
+                "Tarjetas PCI y PCIe"
+              ],
+              [
+                "`lsmod`",
+                "Módulos cargados"
+              ],
+              [
+                "`lsdev`",
+                "DMA, IRQ y puertos E/S"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Lsusb te da una línea por aparato: el bus, el número de dispositivo y su identificador.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "lsusb"
+              },
+              {
+                "out": "Bus 001 Device 004: ID 1908:1320 GEMBIRD PhotoFrame"
+              },
+              {
+                "out": "Bus 001 Device 002: ID 80ee:0021 VirtualBox USB Tablet"
+              },
+              {
+                "out": "Bus 001 Device 001: ID 1d6b:0001 Linux Foundation …"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para el detalle, la opción uve, de verbose. La de filtra por fabricante, la ese por bus y la te lo dibuja en árbol.",
+          "visual": {
+            "type": "list",
+            "title": "Opciones de lsusb",
+            "items": [
+              "`-v`: información **detallada** (verbose)",
+              "`-d`: solo un fabricante (vendor ID)",
+              "`-s`: solo un bus",
+              "`-t`: en forma de árbol"
+            ]
+          }
+        },
+        {
+          "say": "En las tarjetas, lspci con la opción ka te dice además qué módulo usa cada una. Así emparejas aparato y driver.",
+          "visual": {
+            "type": "anatomy",
+            "command": "lspci -k",
+            "parts": [
+              {
+                "token": "lspci",
+                "label": "lista las tarjetas PCI y PCIe"
+              },
+              {
+                "token": "-k",
+                "label": "añade el módulo del kernel de cada tarjeta"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: lsmod no sirve para ver los USB. Si su driver va compilado dentro del kernel, ni aparece.",
+          "visual": {
+            "type": "trap",
+            "text": "`lsmod` no lista tus USB: lista módulos",
+            "why": "Si el driver va compilado en el kernel, no sale. Para los USB, `lsusb`; el detalle, con `-v`."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l04-q",
+        "q": "Tienes varios aparatos USB conectados y quieres toda la información técnica, pero solo de los de un fabricante concreto. ¿Qué combinación usas?",
+        "options": [
+          "`lsusb` con `-t` y `-s`",
+          "`lsusb` con `-s` y `-v`",
+          "`lspci` con `-k` y `-v`",
+          "`lsusb` con `-d` y `-v`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`-d` limita la salida a un vendor ID (un fabricante) y `-v` da la información detallada. Juntas, dan el detalle de un dispositivo concreto.",
+        "whyNot": {
+          "0": "`-t` dibuja un árbol y `-s` filtra por bus: no hay ni detalle ni filtro por fabricante.",
+          "1": "`-v` sí da el detalle, pero `-s` filtra por bus, no por fabricante.",
+          "2": "`lspci` lista tarjetas PCI y PCIe, no dispositivos USB."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l04"
+      }
+    },
+    {
+      "id": "cap03-l05",
+      "title": "Hotplug: udevd carga el driver solo",
+      "concept": "Sabrás qué programa detecta el hardware que conectas en marcha y dónde están su configuración y sus reglas.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Enchufas un pendrive y su driver se carga solo. Nadie ha escrito modprobe. ¿Quién lo ha hecho?",
+          "visual": {
+            "type": "hook",
+            "text": "Nadie ha escrito `modprobe` y el driver se ha cargado solo",
+            "sub": "Alguien escucha al kernel"
+          }
+        },
+        {
+          "say": "La memoria o las tarjetas PCI solo se conectan con el equipo apagado: son coldplug. Lo que enchufas en marcha, como un USB, es hotplug.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Coldplug",
+              "points": [
+                "Con el equipo **apagado**",
+                "Memoria, tarjetas PCI, discos internos"
+              ]
+            },
+            "right": {
+              "title": "Hotplug",
+              "points": [
+                "Con el sistema **en marcha**",
+                "USB, monitores, conexiones de red"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Al enchufar, el kernel lanza un aviso. Udevd, que corre en segundo plano, lo oye, lo compara con sus reglas y carga el módulo que toca.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Enchufas un USB"
+              },
+              {
+                "label": "El kernel avisa",
+                "sub": "mensaje de evento"
+              },
+              {
+                "label": "udevd lo oye",
+                "sub": "corre en segundo plano"
+              },
+              {
+                "label": "Compara con sus reglas",
+                "sub": "qué módulo y qué nombre"
+              },
+              {
+                "label": "Carga el módulo",
+                "sub": "y asigna el nombre de dispositivo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cada regla dice dos cosas: qué módulo cargar y qué nombre darle al dispositivo.",
+          "visual": {
+            "type": "list",
+            "title": "Lo que define una regla",
+            "items": [
+              "Qué **módulo** cargar para el aparato",
+              "Qué **nombre** de dispositivo asignarle",
+              "Ej.: montar los pendrives bajo `/media`",
+              "Ej.: una tarjeta de red USB como `/dev/eth0`"
+            ]
+          }
+        },
+        {
+          "say": "Los ajustes generales de udevd van en un único fichero de configuración. Las reglas van aparte, en dos carpetas.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Qué",
+              "Dónde"
+            ],
+            "rows": [
+              [
+                "Configuración",
+                "`/etc/udev/udev.conf`"
+              ],
+              [
+                "Reglas",
+                "`/etc/udev/rules.d`"
+              ],
+              [
+                "Reglas",
+                "`/lib/udev/rules.d`"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el fichero conf es la configuración y la carpeta rules son las reglas. En el examen, una sale de cebo de la otra.",
+          "visual": {
+            "type": "trap",
+            "text": "`udev.conf` = configuración · `rules.d` = reglas",
+            "why": "Un fichero para los ajustes de `udevd` y una carpeta para sus reglas. Cada uno es el distractor del otro."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l05-q",
+        "q": "Quieres que una tarjeta de red USB aparezca siempre como `/dev/eth0` al enchufarla. ¿Dónde lo defines?",
+        "options": [
+          "En `/etc/udev/udev.conf`",
+          "En `/etc/modules`",
+          "En `/lib/modules/<versión>/modules.dep`",
+          "En una regla de `/etc/udev/rules.d`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Las reglas de `udevd` deciden qué módulo cargar y qué nombre de dispositivo asignar. Asignar una tarjeta de red USB a `/dev/eth0` es justo un ejemplo de regla.",
+        "whyNot": {
+          "0": "`udev.conf` controla el funcionamiento general de `udevd`, no el nombre de cada dispositivo.",
+          "1": "`/etc/modules` (Debian) lista los módulos que se cargan al arrancar; no da nombres a dispositivos.",
+          "2": "`modules.dep` recoge dependencias entre módulos; lo genera `depmod`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l05"
+      }
+    },
+    {
+      "id": "cap03-l06",
+      "title": "/proc y sysctl: el kernel en directo",
+      "concept": "Sabrás qué es /proc, qué hardware enseña y cómo se cambia un ajuste del kernel en marcha con sysctl.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este directorio no existe en el disco, y aun así puedes leerlo. Y si escribes en él, cambias el kernel en marcha.",
+          "visual": {
+            "type": "hook",
+            "text": "Este directorio no está en el disco y aun así puedes leerlo",
+            "sub": "Y si escribes en él, cambias el kernel"
+          }
+        },
+        {
+          "say": "Proc es un pseudodirectorio que el kernel crea él mismo. Son ventanas a lo que pasa dentro: interrupciones, puertos, canales de acceso directo a memoria.",
+          "visual": {
+            "type": "list",
+            "title": "Algunas ventanas de /proc",
+            "items": [
+              "`/proc/interrupts`: las IRQ asignadas",
+              "`/proc/ioports`: los puertos de E/S",
+              "`/proc/dma`: los canales DMA",
+              "`/proc/meminfo`: el estado de la memoria"
+            ]
+          }
+        },
+        {
+          "say": "Se leen con un simple cat. Aquí ves cada interrupción, cuántas veces ha saltado y qué aparato la usa: el reloj, el teclado, la red.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cat /proc/interrupts"
+              },
+              {
+                "out": "           CPU0"
+              },
+              {
+                "out": "  0:        129   XT-PIC-XT-PIC   timer"
+              },
+              {
+                "out": "  1:        986   XT-PIC-XT-PIC   i8042"
+              },
+              {
+                "out": " 10:       9827   XT-PIC-XT-PIC   eth0"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Una carpeta de proc guarda los ajustes del kernel. El fichero version, por ejemplo, da el número y la fecha de compilación.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cat /proc/sys/kernel/version"
+              },
+              {
+                "out": "#103-Ubuntu SMP Fri Aug 14 21:42:59 UTC 2015"
+              },
+              {
+                "note": "Lo mismo que muestra `uname -v`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para cambiar un ajuste sin reiniciar, escribes en esa carpeta o usas sysctl, con parámetro y valor o con un fichero que agrupa varios.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "/proc/sys/kernel",
+              "points": [
+                "Ficheros que se leen **y se escriben**",
+                "Cambias el ajuste al momento"
+              ]
+            },
+            "right": {
+              "title": "sysctl",
+              "points": [
+                "Parámetro y valor en la línea",
+                "O un grupo en `/etc/sysctl.conf`",
+                "Más ficheros en `/etc/sysctl.d/`"
+              ]
+            },
+            "verdict": "Las dos cambian el kernel en marcha, sin reiniciar"
+          }
+        },
+        {
+          "say": "La trampa: lsmod y lsdev solo enseñan. Para tocar un ajuste del kernel en marcha, sysctl.",
+          "visual": {
+            "type": "trap",
+            "text": "Para cambiar un ajuste en marcha: `sysctl`, no `lsmod` ni `lsdev`",
+            "why": "Esos dos solo muestran. `sysctl`, o escribir en `/proc/sys/kernel`, cambia el kernel sin reiniciar."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l06-q",
+        "q": "Quieres que `sysctl` aplique de una vez un grupo de parámetros del kernel, en vez de escribirlos uno a uno en la línea de comandos. ¿Dónde los pones?",
+        "options": [
+          "En `/proc/sys/kernel/version`",
+          "En `/usr/src/linux/.config`",
+          "En `/etc/sysctl.conf`",
+          "En `/etc/conf.modules`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`sysctl` acepta un parámetro y su valor en la línea de comandos, o lee un grupo de ellos del fichero `/etc/sysctl.conf` y los aplica.",
+        "whyNot": {
+          "0": "Ese fichero solo contiene la versión del kernel (número y fecha de compilación).",
+          "1": "`.config` decide qué funciones se compilan en el kernel; no se aplica en marcha.",
+          "3": "`/etc/conf.modules` guarda los parámetros de los módulos, no los del kernel."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l06"
+      }
+    },
+    {
+      "id": "cap03-l07",
+      "title": "vmlinuz y vmlinux: una letra",
+      "concept": "Sabrás qué fichero del kernel arranca el sistema, cómo se llama según vaya comprimido y dónde se guarda.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "¿Te has fijado en la última letra del kernel que hay en boot? Una zeta o una equis cambia el fichero.",
+          "visual": {
+            "type": "hook",
+            "text": "¿`vmlinuz` o `vmlinux`? Una letra cambia el fichero",
+            "sub": "Y solo uno se usa para arrancar"
+          }
+        },
+        {
+          "say": "El kernel trae seis piezas, pero para funcionar solo necesitas dos: el binario y los módulos. El resto, solo si vas a compilar.",
+          "visual": {
+            "type": "fact",
+            "big": "2",
+            "label": "Piezas mínimas: el **binario** y los **módulos**",
+            "sub": "Fuente, parches, cabeceras y documentación: solo para compilar"
+          }
+        },
+        {
+          "say": "El binario es lo que carga el bootloader, y suele ir comprimido. BzImage es el formato más usado; vmlinuz es el nombre genérico del comprimido.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Nombre",
+              "Qué es"
+            ],
+            "rows": [
+              [
+                "`bzImage`",
+                "Grande, comprimido"
+              ],
+              [
+                "`zImage`",
+                "Pequeño, comprimido"
+              ],
+              [
+                "`vmlinuz`",
+                "Comprimido (genérico)"
+              ],
+              [
+                "`vmlinux`",
+                "Sin comprimir"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Se guarda en boot con la versión pegada al nombre. Así puedes tener varios kernels y elegir con cuál arrancas.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cd /usr/src/linux",
+                "root": true
+              },
+              {
+                "cmd": "cp arch/x86/boot/bzImage /boot/vmlinuz-4.3.3",
+                "root": true
+              },
+              {
+                "cmd": "cp System.map /boot/System.map-4.3.3",
+                "root": true
+              },
+              {
+                "note": "`System.map` sirve para depurar; no es obligatorio"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: con equis es el kernel sin comprimir, que normalmente no se usa para arrancar. El de boot lleva zeta.",
+          "visual": {
+            "type": "trap",
+            "text": "`vmlinux` (x) = sin comprimir · `vmlinuz` (z) = comprimido",
+            "why": "El que arranca desde `/boot` suele ser `vmlinuz`: muchas distros copian el `bzImage` con ese nombre."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l07-q",
+        "q": "Acabas de compilar y tienes un `bzImage` nuevo de la versión 4.3.3. ¿Cómo lo instalas a mano, como recomienda el libro?",
+        "options": [
+          "Lo copias a `/lib/modules/4.3.3/` como `bzImage.ko`",
+          "Lo copias a `/boot` como `vmlinux-4.3.3`",
+          "Lo copias a `/boot` como `vmlinuz-4.3.3`",
+          "Lo dejas en `/usr/src/linux` y lo enlazas desde `/boot`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El bootloader busca el binario en `/boot`. Se renombra como `vmlinuz` (nombre de kernel comprimido) con la versión al final, para distinguirlo de otros kernels.",
+        "whyNot": {
+          "0": "En `/lib/modules` van los módulos `.ko`; el binario del kernel no es un módulo.",
+          "1": "`vmlinux` es el nombre de un kernel sin comprimir; el `bzImage` va comprimido.",
+          "3": "El libro indica copiarlo a `/boot`; `/usr/src/linux` es el sitio del código fuente."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l07"
+      }
+    },
+    {
+      "id": "cap03-l08",
+      "title": "Estable o de desarrollo: míralo en el número",
+      "concept": "Sabrás distinguir una versión de producción de una de desarrollo según la serie del kernel.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "La dos punto cuatro es estable y la dos punto cinco, de pruebas. En la serie cuatro, esa regla ya no vale.",
+          "visual": {
+            "type": "hook",
+            "text": "La 2.4 es estable y la 2.5, de pruebas. En la serie 4, ya no",
+            "sub": "Dos reglas para dos épocas"
+          }
+        },
+        {
+          "say": "En las series uno y dos manda el segundo número: impar, desarrollo; par, producción. Desde la dos punto seis, la pista es la etiqueta erre ce.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Serie",
+              "Desarrollo si…"
+            ],
+            "rows": [
+              [
+                "Series 1 y 2",
+                "2.º número impar"
+              ],
+              [
+                "2.6",
+                "lleva `-rc` al final"
+              ],
+              [
+                "3 y 4",
+                "lleva `-rc` al final"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Erre ce significa release candidate. Cuando una versión se da por estable, simplemente le quitan esa etiqueta.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Series 1 y 2",
+              "points": [
+                "`2.4.18`: par → estable",
+                "`2.5.7`: impar → desarrollo"
+              ]
+            },
+            "right": {
+              "title": "Desde la 2.6",
+              "points": [
+                "Con `-rc`: desarrollo",
+                "Sin `-rc`: producción"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En kernel punto org verás tres etiquetas: stable, la última de producción; longterm, anteriores aún mantenidas; y mainline, la de desarrollo.",
+          "visual": {
+            "type": "list",
+            "title": "Etiquetas en kernel.org",
+            "items": [
+              "**stable**: la de producción más reciente",
+              "**longterm**: anteriores que se siguen manteniendo",
+              "**mainline**: la de desarrollo más reciente"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: en la serie dos punto seis un número impar no significa nada. Allí la única pista es la etiqueta erre ce.",
+          "visual": {
+            "type": "trap",
+            "text": "En la 2.6, la 3 y la 4 el impar no cuenta: solo `-rc` marca desarrollo",
+            "why": "El par/impar es de las series 1 y 2. Desde la 2.6, todas son de producción salvo las `-rc`."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l08-q",
+        "q": "Un compañero dice: «La 2.6.33 es de desarrollo porque el 33 es impar». ¿Tiene razón?",
+        "options": [
+          "Sí: en todas las series un número impar indica desarrollo",
+          "No: en la serie 2.6 solo son de desarrollo las que llevan `-rc`",
+          "No: en la serie 2.6 los impares son estables y los pares, de pruebas",
+          "Sí, siempre que en kernel.org aparezca como longterm"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Desde la 2.6 todas las versiones son de producción; las de desarrollo llevan `-rc` al final. El criterio par/impar solo valía en las series 1 y 2.",
+        "whyNot": {
+          "0": "El par/impar solo se aplicaba en las series 1 y 2 (`1.x.y` y `2.x.y`).",
+          "2": "En la 2.6 la paridad no significa nada, ni en un sentido ni en el otro.",
+          "3": "longterm marca versiones anteriores que se siguen manteniendo; la de desarrollo es mainline."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l08"
+      }
+    },
+    {
+      "id": "cap03-l09",
+      "title": "Parchear sin bajar el kernel entero",
+      "concept": "Sabrás qué es un patch release y por qué hay que quitar el parche anterior antes de aplicar el siguiente.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Aplicas el parche de la cuatro tres dos encima de la cuatro tres uno, y falla. El parche no está mal.",
+          "visual": {
+            "type": "hook",
+            "text": "Aplicas el parche 4.3.2 sobre la 4.3.1 y falla",
+            "sub": "El parche está bien"
+          }
+        },
+        {
+          "say": "Para una versión incremental no hace falta bajar todo el código. Un patch release trae solo los cambios: lo aplicas con patch y recompilas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Código completo",
+              "points": [
+                "Todo el fuente otra vez",
+                "Para un cambio pequeño: desperdicio"
+              ]
+            },
+            "right": {
+              "title": "Patch release",
+              "points": [
+                "Solo los **cambios**",
+                "Se aplica con `patch` y se recompila"
+              ]
+            }
+          }
+        },
+        {
+          "say": "El detalle: cada parche se calcula sobre la versión original, no sobre el parche anterior.",
+          "visual": {
+            "type": "fact",
+            "big": "4.3.0",
+            "label": "La base de **todos** los parches de la serie",
+            "sub": "Cada parche parte de la original, no del parche anterior"
+          }
+        },
+        {
+          "say": "Así que primero quitas el parche viejo con patch y la opción erre mayúscula, de reverse. Vuelves a la original, aplicas el nuevo y recompilas.",
+          "visual": {
+            "type": "flow",
+            "title": "De 4.3.1 a 4.3.2",
+            "steps": [
+              {
+                "label": "Tienes la 4.3.1",
+                "sub": "4.3.0 + parche 4.3.1"
+              },
+              {
+                "label": "`patch -R`",
+                "sub": "quitas el 4.3.1: vuelves a 4.3.0"
+              },
+              {
+                "label": "Aplicas el 4.3.2",
+                "sub": "sobre la original"
+              },
+              {
+                "label": "Recompilas",
+                "sub": "y ya tienes la 4.3.2"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: una development release no sirve para actualizar lo que ya tienes. Es un paquete de código completo, no un parche.",
+          "visual": {
+            "type": "trap",
+            "text": "Para actualizar un kernel existente: **patch release**, no development release",
+            "why": "La development release es código completo; el patch release trae solo los cambios."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l09-q",
+        "q": "Tienes el fuente de la 4.3.0 con el parche 4.3.1 aplicado y te descargas el parche 4.3.3. ¿Qué haces antes de aplicarlo?",
+        "options": [
+          "Aplicar primero el parche 4.3.2 y luego el 4.3.3",
+          "Ejecutar `make oldconfig` para actualizar el fuente",
+          "Ejecutar `make mrproper` para volver a la 4.3.0",
+          "Quitar el parche 4.3.1 con `patch -R`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Cada parche se calcula sobre la versión original (4.3.0). Hay que desinstalar el parche 4.3.1 con `patch -R` y, sobre la 4.3.0, aplicar el 4.3.3.",
+        "whyNot": {
+          "0": "El parche 4.3.2 también espera la 4.3.0, no la 4.3.1: el error se repetiría.",
+          "1": "`oldconfig` actualiza el fichero de configuración, no el código fuente.",
+          "2": "`mrproper` borra la configuración y los ficheros objeto; no deshace parches."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap03-l09"
+      }
+    },
+    {
+      "id": "cap03-l10",
+      "title": "Configurar el kernel: el fichero .config",
+      "concept": "Sabrás qué target de make crea el .config con preguntas, con menú de texto o gráfico, y cuál lo borra todo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Antes de compilar hay un fichero oculto que decide qué lleva tu kernel. Tiene miles de líneas y nadie lo escribe a mano.",
+          "visual": {
+            "type": "hook",
+            "text": "Un fichero oculto decide qué lleva tu kernel",
+            "sub": "Y nadie lo escribe a mano"
+          }
+        },
+        {
+          "say": "Es el punto config: una línea por cada función del kernel, con su valor. Se genera con make y un target.",
+          "visual": {
+            "type": "file",
+            "path": "/usr/src/linux/.config",
+            "lines": [
+              "CONFIG_64BIT=y",
+              "CONFIG_X86_64=y",
+              "CONFIG_MMU=y"
+            ],
+            "note": "Una línea por función: `NOMBRE=valor`"
+          }
+        },
+        {
+          "say": "El básico, make config, te hace una pregunta de texto por cada función. La mayúscula es la respuesta por defecto.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "make config"
+              },
+              {
+                "out": "64-bit kernel (64BIT) [Y/n/?] y"
+              },
+              {
+                "out": "Kernel compression mode"
+              },
+              {
+                "out": "> 1. Gzip (KERNEL_GZIP)"
+              },
+              {
+                "out": "  2. Bzip2 (KERNEL_BZIP2)"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Como son demasiadas, hay atajos: menuconfig es un menú en la terminal, xconfig y gconfig son gráficos, y oldconfig actualiza el que ya tienes.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Target",
+              "Cómo"
+            ],
+            "rows": [
+              [
+                "`config`",
+                "Preguntas de texto"
+              ],
+              [
+                "`menuconfig`",
+                "Menú de texto"
+              ],
+              [
+                "`xconfig` · `gconfig`",
+                "Menú gráfico"
+              ],
+              [
+                "`oldconfig`",
+                "Actualiza el existente"
+              ],
+              [
+                "`defconfig`",
+                "Valores por defecto"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Para empezar de cero, mrproper: borra la configuración y todos los ficheros objeto. Antes, copia tu configuración por si acaso.",
+          "visual": {
+            "type": "fact",
+            "big": "mrproper",
+            "label": "Borra la configuración **y** los ficheros objeto",
+            "sub": "Copia antes el `.config` viejo, por si acaso"
+          }
+        },
+        {
+          "say": "Dos trampas: menuconfig es un menú, no preguntas. Y oldconfig suena a borrar lo viejo, pero lo reutiliza.",
+          "visual": {
+            "type": "trap",
+            "text": "`oldconfig` no borra nada: reutiliza la configuración vieja",
+            "why": "Quien borra objetos y configuración es `mrproper`. Las preguntas de texto son de `config`, no de `menuconfig`."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l10-q",
+        "q": "Vas a configurar el kernel por SSH en un servidor sin entorno gráfico y no quieres responder las preguntas una a una. ¿Qué target usas?",
+        "options": [
+          "`make menuconfig`",
+          "`make config`",
+          "`make xconfig`",
+          "`make gconfig`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`menuconfig` muestra un menú de texto dentro de la propia terminal: no necesita escritorio y agrupa las funciones por categorías.",
+        "whyNot": {
+          "1": "`config` también funciona en texto, pero es justo la lista de preguntas una detrás de otra.",
+          "2": "`xconfig` abre un menú gráfico (GNOME o KDE): sin entorno gráfico no te sirve.",
+          "3": "`gconfig` usa el menú gráfico de GTK: tampoco funciona sin escritorio."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l10"
+      }
+    },
+    {
+      "id": "cap03-l11",
+      "title": "Compilar: make, bzImage y módulos",
+      "concept": "Sabrás qué target de make da un kernel comprimido o sin comprimir y cómo se compilan e instalan sus módulos.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Esperas una hora a que acabe make, y lo que sale es un kernel sin comprimir. Te faltaba una palabra.",
+          "visual": {
+            "type": "hook",
+            "text": "Esperas una hora a `make` y te da un kernel sin comprimir",
+            "sub": "Te faltaba una palabra"
+          }
+        },
+        {
+          "say": "Compilar un kernel son cinco pasos: conseguir el fuente, configurarlo, compilarlo, compilar e instalar sus módulos y dejarlo listo para arrancar.",
+          "visual": {
+            "type": "flow",
+            "title": "Los cinco pasos",
+            "steps": [
+              {
+                "label": "Obtener el fuente",
+                "sub": "de kernel.org, bajo `/usr/src`"
+              },
+              {
+                "label": "Crear el `.config`",
+                "sub": "`make config`, `menuconfig`…"
+              },
+              {
+                "label": "Compilar",
+                "sub": "`make` o `make bzImage`"
+              },
+              {
+                "label": "Módulos",
+                "sub": "`make modules` y `modules_install`"
+              },
+              {
+                "label": "Instalar y arrancar",
+                "sub": "a `/boot` y al menú de GRUB"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Primero, make clean quita los objetos de intentos anteriores. Make a secas da un kernel sin comprimir; con bzImage, comprimido.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "make clean",
+                "root": true
+              },
+              {
+                "note": "borra los ficheros objeto de intentos anteriores"
+              },
+              {
+                "cmd": "make",
+                "root": true
+              },
+              {
+                "note": "kernel **sin** comprimir"
+              },
+              {
+                "cmd": "make bzImage",
+                "root": true
+              },
+              {
+                "note": "kernel comprimido: lo habitual"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Un kernel nuevo necesita sus propios módulos. Make modules los compila y modules install los copia a su carpeta y llama a depmod.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "make modules",
+                "root": true
+              },
+              {
+                "note": "compila los módulos"
+              },
+              {
+                "cmd": "make modules_install",
+                "root": true
+              },
+              {
+                "note": "los instala en `/lib/modules/<versión>/`"
+              },
+              {
+                "note": "y ejecuta `depmod` por ti"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: make kernel no existe, da error. Y make sin target no comprime: para eso, bzImage.",
+          "visual": {
+            "type": "trap",
+            "text": "`make kernel` no existe y `make` a secas no comprime",
+            "why": "El binario comprimido sale con `make bzImage` (o `zImage`) en `arch/x86/boot/bzImage`."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l11-q",
+        "q": "Has terminado `make bzImage` y `make modules`, pero en `/lib/modules` no aparece ninguna carpeta con la versión nueva. ¿Qué te falta?",
+        "options": [
+          "`make install`",
+          "`make mrproper`",
+          "`make modules_install`",
+          "`depmod`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`make modules` solo compila los módulos. Es `make modules_install` quien los instala en `/lib/modules/<versión>/` (y de paso llama a `depmod`).",
+        "whyNot": {
+          "0": "`make install` copia el binario y `System.map` a `/boot`; no toca los módulos.",
+          "1": "`mrproper` borraría la configuración y los objetos compilados: empezarías de cero.",
+          "3": "`depmod` calcula dependencias de módulos ya instalados; no los copia a `/lib/modules`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap03-l11"
+      }
+    },
+    {
+      "id": "cap03-l12",
+      "title": "initrd: la llave dentro del trastero",
+      "concept": "Sabrás para qué sirve el initrd y con qué herramienta se crea en Red Hat y en Debian.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu kernel necesita un módulo para leer el disco, y ese módulo está guardado en ese mismo disco.",
+          "visual": {
+            "type": "hook",
+            "text": "El módulo para leer el disco está guardado… en ese disco",
+            "sub": "¿Cómo arranca entonces?"
+          }
+        },
+        {
+          "say": "Pasa con un RAID o con un sistema de ficheros como ReiserFS. El kernel no puede leer el disco para cargar el módulo que le deja leerlo.",
+          "visual": {
+            "type": "list",
+            "title": "El huevo y la gallina",
+            "items": [
+              "Un **RAID**: su módulo hace falta para leer el disco",
+              "**ReiserFS**: su módulo hace falta para leer los ficheros",
+              "Y los dos están guardados en ese mismo disco"
+            ]
+          }
+        },
+        {
+          "say": "La solución es el initial RAM disk: un sistema de ficheros metido en un fichero, que el kernel carga en memoria al arrancar. Después lo libera.",
+          "visual": {
+            "type": "fact",
+            "big": "initrd",
+            "label": "Un sistema de ficheros en un fichero, cargado en memoria",
+            "sub": "Lleva los módulos para arrancar; luego se libera la memoria"
+          }
+        },
+        {
+          "say": "La herramienta depende de la familia: mkinitrd en Red Hat, Fedora y CentOS; mkinitramfs en Debian y Ubuntu.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Red Hat",
+              "points": [
+                "`mkinitrd`",
+                "RHEL, Fedora, CentOS"
+              ]
+            },
+            "right": {
+              "title": "Debian",
+              "points": [
+                "`mkinitramfs`",
+                "Debian, Ubuntu"
+              ]
+            },
+            "verdict": "Ninguno es un target de `make`: `make initrd` no existe"
+          }
+        },
+        {
+          "say": "En Debian le das el fichero de salida con la opción o, y la versión. Queda en boot junto al binario, y update grub lo añade al menú.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mkinitramfs -o /boot/initramfs-4.3.3.img 4.3.3",
+                "root": true
+              },
+              {
+                "note": "`-o`: fichero de salida · `4.3.3`: versión"
+              },
+              {
+                "cmd": "update-grub",
+                "root": true
+              },
+              {
+                "note": "GRUB2 añade el kernel y su initrd al menú"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: mkinitrd es de Red Hat, y make initrd no existe. En Debian o Ubuntu, siempre mkinitramfs.",
+          "visual": {
+            "type": "trap",
+            "text": "En Debian el initrd se crea con `mkinitramfs`, no con `mkinitrd`",
+            "why": "`mkinitrd` es de Red Hat y `make initrd` no existe: ningún target de `make` crea el initrd."
+          }
+        }
+      ],
+      "check": {
+        "id": "cap03-l12-q",
+        "q": "En un servidor CentOS has compilado el kernel 4.3.3 y la raíz está en un RAID. ¿Qué comando prepara lo que necesita para arrancar?",
+        "options": [
+          "`mkinitramfs -o /boot/initramfs-4.3.3.img 4.3.3`",
+          "`mkinitrd /boot/initrd.img-4.3.3 4.3.3`",
+          "`make initrd`",
+          "`make modules_install`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Con la raíz en un RAID hace falta un initrd con su módulo. CentOS es de la familia Red Hat, que lo crea con `mkinitrd fichero versión`.",
+        "whyNot": {
+          "0": "`mkinitramfs` es la herramienta de las distribuciones Debian, no de CentOS.",
+          "2": "No existe ningún target de `make` que cree el initrd.",
+          "3": "Instala los módulos en `/lib/modules`, pero el kernel no podría leerlos de un RAID sin initrd."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap03-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap03-t01",
+      "q": "Un programa pide más memoria para seguir trabajando. ¿Qué componente de un sistema Linux decide qué trozo le toca?",
+      "options": [
+        "El escritorio gráfico",
+        "Las utilidades GNU",
+        "El kernel",
+        "El propio programa"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El kernel gestiona la memoria del sistema (además de los procesos, el hardware y los sistemas de ficheros): reparte la RAM y usa la swap como memoria virtual.",
+      "whyNot": {
+        "0": "El escritorio gestiona ventanas y menús, no la memoria.",
+        "1": "Las utilidades GNU manejan ficheros y datos; no reparten memoria.",
+        "3": "Las aplicaciones usan la memoria que les da el kernel; no la gestionan."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l01"
+    },
+    {
+      "id": "cap03-t02",
+      "q": "Dentro del disco duro, ¿qué nombre recibe el área en la que el kernel guarda las páginas que saca de la RAM?",
+      "options": [
+        "Memoria física",
+        "Memoria virtual",
+        "Sistema de ficheros",
+        "Swap space"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El swap space es el trozo del disco que el kernel usa como almacén de memoria: allí copia las páginas que llevan tiempo sin usarse.",
+      "whyNot": {
+        "0": "La memoria física es la RAM, no una zona del disco.",
+        "1": "Es la trampa: según el capítulo, la memoria virtual es la suma de RAM y disco, no el área del disco.",
+        "2": "Un sistema de ficheros organiza datos en el disco; no guarda páginas de memoria."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap03-l01"
+    },
+    {
+      "id": "cap03-t03",
+      "q": "Instalas una tarjeta nueva y quieres que el kernel use su driver sin tener que recompilarlo. ¿Qué mecanismo de Linux lo permite?",
+      "options": [
+        "Una librería DLL",
+        "Un módulo del kernel",
+        "La memoria virtual",
+        "El bootloader"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Los módulos son drivers en ficheros aparte que se enlazan y desenlazan con el kernel mientras funciona, sin recompilarlo.",
+      "whyNot": {
+        "0": "Las DLL son el mecanismo de Windows, no de Linux.",
+        "2": "La memoria virtual amplía la memoria con la swap; no carga drivers.",
+        "3": "El bootloader carga el kernel en memoria al arrancar, no sus drivers."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l02"
+    },
+    {
+      "id": "cap03-t04",
+      "q": "Buscas en el disco el fichero del driver `btusb` para tu kernel en uso. ¿Qué nombre y qué ubicación esperas?",
+      "options": [
+        "`btusb.h`, bajo `/usr/src/linux`",
+        "`btusb.ko`, dentro de `/boot`",
+        "`btusb.conf`, en `/etc/modules-load.d`",
+        "`btusb.ko`, bajo `/lib/modules/<versión>/`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los módulos compilados son ficheros `.ko` (kernel object) y se guardan en `/lib/modules`, con una carpeta por cada versión del kernel.",
+      "whyNot": {
+        "0": "`.h` es la extensión de las cabeceras que usa el compilador, no de los módulos.",
+        "1": "En `/boot` está el binario del kernel (y el initrd), no los módulos.",
+        "2": "En `/etc/modules-load.d` (Red Hat) se lista qué módulos cargar al arrancar; ahí no están los ficheros del driver."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l02"
+    },
+    {
+      "id": "cap03-t05",
+      "q": "Necesitas ver qué módulos tiene cargados ahora mismo el kernel, todos a la vez. ¿Qué ejecutas?",
+      "options": [
+        "`lsmod`",
+        "`modinfo`",
+        "`insmod`",
+        "`depmod`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`lsmod` lista todos los módulos cargados y, en la columna Used by, qué otros módulos los usan.",
+      "whyNot": {
+        "1": "`modinfo` da el detalle de un solo módulo, no la lista completa.",
+        "2": "`insmod` inserta un módulo a partir de su fichero.",
+        "3": "`depmod` calcula las dependencias y genera `modules.dep`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l02"
+    },
+    {
+      "id": "cap03-t06",
+      "q": "¿Con qué comandos puedes quitar un módulo del kernel en ejecución? (Marca todas las correctas)",
+      "options": [
+        "`modinfo`",
+        "`rmmod`",
+        "`depmod`",
+        "`modprobe -r`"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "`rmmod` quita un módulo por su nombre. `modprobe -r` hace lo mismo: por debajo llama a `rmmod` por ti.",
+      "whyNot": {
+        "0": "`modinfo` solo muestra información de un módulo.",
+        "2": "`depmod` genera el fichero de dependencias `modules.dep`; no quita nada."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l02"
+    },
+    {
+      "id": "cap03-t07",
+      "q": "Sabes que el driver de tu tarjeta de red se llama `e1000`, pero no dónde está su fichero. ¿Con qué comando lo cargas?",
+      "options": [
+        "`insmod`",
+        "`lsmod`",
+        "`modprobe`",
+        "`rmmod`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`modprobe` entiende nombres de módulo: busca él mismo el `.ko` en la librería de módulos y resuelve las dependencias.",
+      "whyNot": {
+        "0": "`insmod` también carga módulos, pero exige el fichero exacto con su ruta.",
+        "1": "`lsmod` solo lista los módulos cargados.",
+        "3": "`rmmod` quita módulos, no los carga."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l03"
+    },
+    {
+      "id": "cap03-t08",
+      "q": "Después de `make modules_install` añades a mano un módulo más. ¿Qué tienes que ejecutar para que `modules.dep` lo tenga en cuenta?",
+      "options": [
+        "`lsmod`",
+        "`depmod`",
+        "`modprobe -n`",
+        "`dkms`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`depmod` calcula las dependencias entre módulos y regenera `modules.dep`. `modules_install` lo llama solo, pero si después añades módulos hay que lanzarlo a mano.",
+      "whyNot": {
+        "0": "`lsmod` solo lista los módulos cargados.",
+        "2": "`modprobe -n` hace un simulacro de carga; usa las dependencias, no las genera.",
+        "3": "`dkms` recompila módulos propios cuando cambia el kernel; no es quien genera `modules.dep`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l03"
+    },
+    {
+      "id": "cap03-t09",
+      "q": "Ejecutas `insmod` con la ruta completa de un `.ko` que existe y es de tu versión del kernel, y aun así falla. ¿Cuál es la causa más probable?",
+      "options": [
+        "`insmod` solo acepta nombres de módulo, no rutas",
+        "Falta ejecutar `update-grub` antes de cargarlo",
+        "El módulo depende de otros que no están cargados",
+        "El módulo tiene que figurar antes en `/etc/modules`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`insmod` no resuelve dependencias: si el módulo necesita otros que no están cargados, falla. `modprobe` los cargaría antes por ti.",
+      "whyNot": {
+        "0": "Es al revés: `insmod` necesita la ruta del fichero; quien entiende nombres es `modprobe`.",
+        "1": "`update-grub` actualiza el menú de arranque; no influye en cargar módulos.",
+        "3": "`/etc/modules` lista los módulos que se cargan al arrancar; no es requisito para cargarlos a mano."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap03-l03"
+    },
+    {
+      "id": "cap03-t10",
+      "q": "Has conectado una webcam USB y quieres comprobar si el sistema la detecta. ¿Qué comando lo muestra?",
+      "options": [
+        "`lspci`",
+        "`lsusb`",
+        "`lsdev`",
+        "`modinfo`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`lsusb` lista los dispositivos USB conectados: bus, número de dispositivo, ID y nombre.",
+      "whyNot": {
+        "0": "`lspci` lista tarjetas PCI y PCIe, no aparatos USB.",
+        "2": "`lsdev` resume DMA, IRQ y puertos de E/S de todo el hardware, no solo los USB.",
+        "3": "`modinfo` describe un módulo, no los aparatos conectados."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l04"
+    },
+    {
+      "id": "cap03-t11",
+      "q": "`lsusb` te muestra la webcam en una sola línea, pero quieres toda la información técnica que pueda dar. ¿Qué opción añades?",
+      "options": [
+        "`-t`",
+        "`-d`",
+        "`-v`",
+        "`-s`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`-v` es el modo verbose: muestra información detallada de los dispositivos.",
+      "whyNot": {
+        "0": "`-t` muestra los dispositivos en forma de árbol, sin detalle.",
+        "1": "`-d` filtra por fabricante (vendor ID); por sí sola no da más detalle.",
+        "3": "`-s` filtra los dispositivos de un bus concreto."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l04"
+    },
+    {
+      "id": "cap03-t12",
+      "q": "¿Cómo se clasifica el hardware que puedes conectar y desconectar con el sistema en marcha, como un pendrive?",
+      "options": [
+        "Coldplug",
+        "Dispositivo de bloque",
+        "Tarjeta PCIe",
+        "Hotplug"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Los dispositivos hotplug (USB, monitores, conexiones de red) se pueden añadir y quitar en cualquier momento.",
+      "whyNot": {
+        "0": "Coldplug es justo lo contrario: solo con el equipo apagado.",
+        "1": "«De bloque» es un tipo de device file (como un disco), no una categoría según cuándo se conecta.",
+        "2": "Las tarjetas PCI y PCIe se insertan con el equipo apagado: son coldplug."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l05"
+    },
+    {
+      "id": "cap03-t13",
+      "q": "Conectas un disco USB y su driver se carga sin que hagas nada. ¿Qué programa lo ha hecho?",
+      "options": [
+        "`udevd`",
+        "`modprobe`",
+        "`lsusb`",
+        "`insmod`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`udevd` corre en segundo plano, escucha los avisos de hardware del kernel y, según sus reglas, carga el módulo adecuado.",
+      "whyNot": {
+        "1": "`modprobe` carga módulos, pero cuando alguien lo ejecuta; no detecta nada por sí mismo.",
+        "2": "`lsusb` solo lista los dispositivos USB.",
+        "3": "`insmod` inserta módulos a mano, con la ruta del fichero."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l05"
+    },
+    {
+      "id": "cap03-t14",
+      "q": "Quieres cambiar los ajustes generales con los que funciona `udevd`, no una regla concreta. ¿Qué editas?",
+      "options": [
+        "`/etc/udev/rules.d`",
+        "`/etc/modules`",
+        "`/etc/udev/udev.conf`",
+        "`/lib/modules`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El funcionamiento general de `udevd` se controla con el fichero de configuración `/etc/udev/udev.conf`.",
+      "whyNot": {
+        "0": "Es la trampa: `rules.d` guarda las reglas, no la configuración general.",
+        "1": "`/etc/modules` (Debian) lista los módulos que se cargan al arrancar.",
+        "3": "`/lib/modules` guarda los ficheros `.ko` de los módulos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l05"
+    },
+    {
+      "id": "cap03-t15",
+      "q": "Vas a escribir una regla nueva para que `udevd` dé un nombre fijo a un aparato. ¿En qué carpeta la colocas?",
+      "options": [
+        "`/etc/udev/rules.d`",
+        "`/etc/sysctl.d`",
+        "`/etc/udev/udev.conf`",
+        "`/boot`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Las reglas de `udevd` (qué módulo cargar y qué nombre asignar) van en `/etc/udev/rules.d`; la distribución trae otras en `/lib/udev/rules.d`.",
+      "whyNot": {
+        "1": "`/etc/sysctl.d` contiene ajustes del kernel para `sysctl`.",
+        "2": "Es la trampa: `udev.conf` es un fichero con la configuración general, no la carpeta de reglas.",
+        "3": "`/boot` guarda el binario del kernel y el initrd."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l05"
+    },
+    {
+      "id": "cap03-t16",
+      "q": "¿Qué decide una regla de `udevd` cuando un aviso del kernel coincide con ella? (Marca todas las correctas)",
+      "options": [
+        "Qué módulo cargar para el dispositivo",
+        "Qué nombre de dispositivo asignarle",
+        "Cómo funciona `udevd` en general",
+        "Qué módulos dependen de otros"
+      ],
+      "answer": [
+        0,
+        1
+      ],
+      "why": "Las reglas definen qué módulo del kernel cargar para el dispositivo y qué nombre de dispositivo darle (por ejemplo, `/dev/eth0` para una tarjeta de red USB).",
+      "whyNot": {
+        "2": "El funcionamiento general se ajusta en `/etc/udev/udev.conf`, no en las reglas.",
+        "3": "Las dependencias entre módulos están en `modules.dep`, que genera `depmod`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l05"
+    },
+    {
+      "id": "cap03-t17",
+      "q": "¿Qué directorio genera el propio kernel, sin estar en el disco, para que consultes su configuración y su rendimiento?",
+      "options": [
+        "`/etc/kernel`",
+        "`/usr/src/linux`",
+        "`/boot/kernel`",
+        "`/proc`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/proc` es un pseudodirectorio dinámico que crea el kernel: muestra interrupciones, puertos, DMA, memoria y ajustes, y algunos ficheros se pueden escribir.",
+      "whyNot": {
+        "0": "Según el libro, `/etc/kernel` no es un directorio válido de Linux.",
+        "1": "`/usr/src/linux` guarda el código fuente del kernel.",
+        "2": "`/boot/kernel` tampoco es un directorio válido."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l06"
+    },
+    {
+      "id": "cap03-t18",
+      "q": "Tienes que cambiar un parámetro del kernel en un servidor en producción, sin reiniciarlo. ¿Qué comando usas?",
+      "options": [
+        "`sysctl`",
+        "`lsdev`",
+        "`modprobe`",
+        "`lsmod`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`sysctl` cambia ajustes del kernel en tiempo de ejecución, con el parámetro y su valor o leyendo `/etc/sysctl.conf`.",
+      "whyNot": {
+        "1": "`lsdev` solo muestra información del hardware.",
+        "2": "`modprobe` inserta y quita módulos, pero no cambia parámetros del kernel.",
+        "3": "`lsmod` solo lista los módulos cargados."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l06"
+    },
+    {
+      "id": "cap03-t19",
+      "q": "Un script necesita solo la release del kernel en ejecución, como `3.13.0-63-generic`. ¿Qué debe ejecutar?",
+      "options": [
+        "`uname -v`",
+        "`cat /proc/sys/kernel/version`",
+        "`uname -r`",
+        "`uname -s`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`uname -r` muestra la kernel release, que es el número que solemos llamar «versión del kernel».",
+      "whyNot": {
+        "0": "Es la trampa: `-v` muestra la kernel version, que es el número y la fecha de compilación (`#103-Ubuntu SMP…`).",
+        "1": "Ese fichero da lo mismo que `uname -v`: número y fecha de compilación.",
+        "3": "`-s` muestra solo el nombre del kernel: `Linux`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap03-l06"
+    },
+    {
+      "id": "cap03-t20",
+      "q": "Al encender el equipo, ¿qué componente del kernel carga GRUB en memoria para arrancar Linux?",
+      "options": [
+        "El código fuente",
+        "El binario del kernel",
+        "Los módulos",
+        "Los parches"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El binario (por ejemplo `vmlinuz`, a menudo un `bzImage`) es el kernel ya compilado: es lo que el bootloader carga en memoria.",
+      "whyNot": {
+        "0": "El código fuente no se puede cargar en memoria: antes hay que compilarlo.",
+        "2": "Los módulos se cargan después de arrancar el kernel, no sirven para arrancar.",
+        "3": "Un parche contiene cambios de código fuente; tampoco se carga en memoria."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l07"
+    },
+    {
+      "id": "cap03-t21",
+      "q": "En un sistema encuentras `vmlinux` y `vmlinuz`. ¿Cuál es el kernel comprimido?",
+      "options": [
+        "`vmlinux`, el de la x",
+        "Ninguno: solo `bzImage` va comprimido",
+        "Los dos: la letra indica la arquitectura",
+        "`vmlinuz`, el de la z"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`vmlinuz` es el nombre genérico de un kernel comprimido; `vmlinux` es el kernel sin comprimir, que normalmente no se usa para arrancar.",
+      "whyNot": {
+        "0": "`vmlinux` es justo el que va sin comprimir.",
+        "1": "`bzImage` y `zImage` también son comprimidos, y muchas distros guardan el `bzImage` como `vmlinuz`.",
+        "2": "La última letra no indica la arquitectura: distingue comprimido (z) de sin comprimir (x)."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l07"
+    },
+    {
+      "id": "cap03-t22",
+      "q": "Según el libro, ¿qué componentes del kernel tiene que tener instalados, como mínimo, cualquier sistema Linux? (Marca todas las correctas)",
+      "options": [
+        "Los kernel headers",
+        "El kernel binary",
+        "El kernel source",
+        "Los kernel modules"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "Lo imprescindible es el binario (lo que arranca) y los módulos (los drivers). El resto solo hace falta para compilar.",
+      "whyNot": {
+        "0": "Las cabeceras solo se necesitan para compilar el kernel o módulos.",
+        "2": "El código fuente solo hace falta si vas a compilar un kernel a medida."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l07"
+    },
+    {
+      "id": "cap03-t23",
+      "q": "Según la numeración que explica el libro, ¿cuál de estas versiones es de desarrollo?",
+      "options": [
+        "2.4.18",
+        "2.6.32",
+        "1.2.13",
+        "2.5.7"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "En las series 1 y 2, un segundo número impar indica desarrollo: el 5 de la 2.5 es impar.",
+      "whyNot": {
+        "0": "2.4: el 4 es par, versión de producción.",
+        "1": "En la serie 2.6 todas son de producción; las de desarrollo llevarían `-rc`.",
+        "2": "1.2: el 2 es par, versión de producción."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l08"
+    },
+    {
+      "id": "cap03-t24",
+      "q": "Tienes compilado el fuente de la 4.3.0 y quieres pasar a la 4.3.1 sin descargar de nuevo todo el código. ¿Qué te bajas?",
+      "options": [
+        "El patch release de la 4.3.1",
+        "Una development release",
+        "Los kernel headers de la 4.3.1",
+        "Un paquete de módulos `.ko`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Un patch release solo contiene los cambios respecto a la versión original. Lo aplicas con `patch` sobre tu código y recompilas.",
+      "whyNot": {
+        "1": "Una development release es un paquete de código completo; no sirve para actualizar el que ya tienes.",
+        "2": "Las cabeceras sirven para compilar módulos, no para actualizar el fuente.",
+        "3": "Los módulos son drivers compilados; no actualizan el kernel a otra versión."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l09"
+    },
+    {
+      "id": "cap03-t25",
+      "q": "Tu fuente es la 4.3.0 con el parche 4.3.1 aplicado. ¿Cómo pasas a la 4.3.2 usando parches?",
+      "options": [
+        "Aplicas el parche 4.3.2 directamente encima",
+        "Quitas el 4.3.1 con `patch -R` y aplicas el 4.3.2",
+        "Ejecutas `make oldconfig` para que actualice el fuente",
+        "No se puede: hay que bajar el fuente completo de la 4.3.2"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada parche se calcula sobre la versión original (4.3.0). Primero desinstalas el 4.3.1 con `patch -R` y después aplicas el 4.3.2.",
+      "whyNot": {
+        "0": "Es la trampa: el parche 4.3.2 espera encontrar la 4.3.0, no la 4.3.1.",
+        "2": "`oldconfig` actualiza el fichero de configuración, no el código fuente.",
+        "3": "Se puede bajar el fuente completo, pero no es obligatorio: para eso existen los parches."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap03-l09"
+    },
+    {
+      "id": "cap03-t26",
+      "q": "¿Qué target de `make` genera el `.config` preguntándote en la consola, función por función, qué quieres incluir?",
+      "options": [
+        "`menuconfig`",
+        "`config`",
+        "`xconfig`",
+        "`clean`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`make config` es el script básico: hace una pregunta de texto por cada función del kernel y con las respuestas crea el `.config`.",
+      "whyNot": {
+        "0": "`menuconfig` también es de texto, pero es un menú, no una serie de preguntas.",
+        "2": "`xconfig` abre un menú gráfico.",
+        "3": "`clean` borra los ficheros objeto de compilaciones anteriores; no configura."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l10"
+    },
+    {
+      "id": "cap03-t27",
+      "q": "Trabajas en un escritorio GNOME y quieres configurar el kernel con ventanas y ratón. ¿Qué target eliges?",
+      "options": [
+        "`config`",
+        "`menuconfig`",
+        "`oldconfig`",
+        "`gconfig`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`make gconfig` muestra un menú gráfico con la librería GTK de GNOME. `xconfig` también sería gráfico, pero no está entre las opciones.",
+      "whyNot": {
+        "0": "`config` hace preguntas de texto en la consola.",
+        "1": "`menuconfig` es un menú de texto dentro de la terminal.",
+        "2": "`oldconfig` actualiza una configuración existente con las funciones nuevas, sin menú."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l10"
+    },
+    {
+      "id": "cap03-t28",
+      "q": "Un intento anterior te ha dejado ficheros objeto y una configuración que no quieres conservar. ¿Qué target lo elimina todo para empezar de cero?",
+      "options": [
+        "`oldconfig`",
+        "`defconfig`",
+        "`mrproper`",
+        "`bzImage`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`make mrproper` borra toda la configuración anterior y todos los ficheros objeto ya compilados.",
+      "whyNot": {
+        "0": "Es la trampa: `oldconfig` reutiliza la configuración vieja; no borra nada.",
+        "1": "`defconfig` crea una configuración por defecto, pero no elimina los ficheros objeto.",
+        "3": "`bzImage` compila el kernel comprimido; no limpia."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap03-l10"
+    },
+    {
+      "id": "cap03-t29",
+      "q": "Quieres que la compilación produzca directamente el binario del kernel comprimido, que es lo habitual. ¿Qué target usas?",
+      "options": [
+        "`bzImage`",
+        "`kernel`",
+        "`modules`",
+        "`config`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`make bzImage` (o `make zImage`) genera el kernel comprimido. Con `make` a secas saldría sin comprimir.",
+      "whyNot": {
+        "1": "El target `kernel` no existe: daría error.",
+        "2": "`modules` compila los módulos, no el binario del kernel.",
+        "3": "`config` crea el `.config`; no compila nada."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap03-l11"
+    },
+    {
+      "id": "cap03-t30",
+      "q": "En Ubuntu necesitas generar el initial RAM disk para tu kernel recién compilado. ¿Qué herramienta usas?",
+      "options": [
+        "`mkinitrd`",
+        "`make initrd`",
+        "`mkinitramfs`",
+        "`update-grub`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las distribuciones Debian, como Ubuntu, crean el initrd con `mkinitramfs -o fichero versión`.",
+      "whyNot": {
+        "0": "`mkinitrd` es la herramienta de la familia Red Hat.",
+        "1": "No existe ningún target de `make` que cree el initrd.",
+        "3": "`update-grub` añade el kernel y su initrd al menú, pero no crea el initrd."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap03-l12"
+    },
+    {
+      "id": "cap03-t31",
+      "q": "¿Qué problema resuelve el initial RAM disk (initrd)?",
+      "options": [
+        "Que el binario del kernel ocupe demasiado en `/boot`",
+        "Que el módulo para leer un disco esté guardado en ese mismo disco",
+        "Que haya que recompilar los módulos propios al cambiar de kernel",
+        "Que la RAM se quede corta durante el arranque"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Si el módulo para leer el disco (un RAID) o el sistema de ficheros (ReiserFS) está en ese mismo disco, el kernel no puede cargarlo. El initrd lo lleva en memoria al arrancar.",
+      "whyNot": {
+        "0": "El tamaño del binario se reduce comprimiéndolo (`bzImage`), no con el initrd.",
+        "2": "Eso lo resuelve DKMS, que recompila los módulos propios cuando cambia el kernel.",
+        "3": "La falta de RAM se alivia con la swap; el initrd incluso ocupa memoria hasta que se libera."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap03-l12"
+    },
+    {
+      "id": "cap03-t32",
+      "q": "Ya tienes el kernel nuevo y su initrd en `/boot` y usas GRUB2. ¿Qué haces para que aparezcan en el menú de arranque?",
+      "options": [
+        "Ejecutar `update-grub`",
+        "Editar a mano `/boot/grub/menu.lst`",
+        "Ejecutar `make modules_install`",
+        "Ejecutar `mkinitramfs` otra vez"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`update-grub` escanea `/boot`, añade el kernel nuevo al menú y actualiza `grub.cfg` con su initrd.",
+      "whyNot": {
+        "1": "`menu.lst` (o `grub.conf`) se edita a mano en GRUB Legacy, no en GRUB2.",
+        "2": "Instala los módulos en `/lib/modules`; no toca el menú de arranque.",
+        "3": "`mkinitramfs` crea el initrd, pero no lo añade al menú."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap03-l12"
+    }
+  ]
+}

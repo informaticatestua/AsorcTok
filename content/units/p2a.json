@@ -1,0 +1,1824 @@
+{
+  "id": "p2a",
+  "order": 13,
+  "block": "practicas",
+  "short": "P2·A",
+  "title": "SSH, escritorio remoto, iSCSI, RAID y copias",
+  "summary": "Práctica 2, UD0–UD5: red e ip/ss, SSH con clave RSA, VNC y XRDP, iSCSI con iscsiadm, RAID 5 con mdadm y copias con tar y cron.",
+  "lessons": [
+    {
+      "id": "p2a-l01",
+      "title": "IP fija: nmcli en Rocky, rc.conf en FreeBSD",
+      "concept": "Sabrás dar la IP fija de la red Host-Only en Rocky con nmcli y en FreeBSD con rc.conf, dejando un único gateway.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "La misma IP fija se pone en dos sistemas, y no comparten ni un solo comando para hacerlo.",
+          "visual": { "type": "hook", "text": "Misma IP fija, dos sistemas, ni un comando en común", "sub": "Rocky Linux frente a FreeBSD" }
+        },
+        {
+          "say": "En la práctica dos, la red solo anfitrión pasa a la subred veintiséis, sin DHCP. Cada máquina lleva su dirección fija.",
+          "visual": {
+            "type": "table",
+            "title": "Host-Only 192.168.26.0/24",
+            "headers": ["Equipo", "Interfaz", "IP"],
+            "rows": [
+              ["Anfitrión", "vboxnet0", "192.168.26.1"],
+              ["Rocky Linux", "enp0s8", "192.168.26.10"],
+              ["FreeBSD", "em1", "192.168.26.11"],
+              ["Windows Server", "Ethernet", "192.168.26.12"]
+            ]
+          }
+        },
+        {
+          "say": "En Rocky todo pasa por NetworkManager: modificas la conexión con nmcli, la recargas y la levantas.",
+          "visual": {
+            "type": "terminal",
+            "title": "Rocky Linux",
+            "lines": [
+              { "cmd": "nmcli connection modify enp0s8 \\", "root": true },
+              { "out": "  ipv4.addresses 192.168.26.10/24 ipv4.method manual" },
+              { "cmd": "nmcli connection reload", "root": true },
+              { "cmd": "nmcli connection up enp0s8", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "En FreeBSD no hay nmcli. Lo persistente es una línea en rc.conf, y después reinicias netif para esa interfaz.",
+          "visual": {
+            "type": "terminal",
+            "title": "FreeBSD",
+            "lines": [
+              { "cmd": "ee /etc/rc.conf", "root": true },
+              { "out": "ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\"" },
+              { "cmd": "service netif restart em1", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Y una regla: solo la interfaz NAT lleva puerta de enlace. La red solo anfitrión va en enlace directo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ip r" },
+              { "out": "default via 10.0.2.1 dev enp0s3 proto dhcp" },
+              { "out": "192.168.26.0/24 dev enp0s8 proto kernel scope link" },
+              { "note": "una sola ruta default, y sale por enp0s3" }
+            ]
+          }
+        },
+        {
+          "say": "Rocky, nmcli. FreeBSD, rc.conf. Debian, su fichero interfaces de siempre. Y una única ruta por defecto, por la NAT.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Rocky: `nmcli connection modify` + `up`",
+              "FreeBSD: `ifconfig_em1=` en `/etc/rc.conf`",
+              "Debian: `/etc/network/interfaces`",
+              "Solo `enp0s3` lleva `default via`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l01-q",
+        "q": "Tras reiniciar la VM de FreeBSD, `em1` vuelve sin la 192.168.26.11. ¿Qué te falta para que sea persistente?",
+        "options": [
+          "`nmcli connection modify em1 ipv4.method manual` y `nmcli connection up em1`",
+          "`iface em1 inet static` con `address 192.168.26.11` en `/etc/network/interfaces`",
+          "`ifconfig_em1=\"inet 192.168.26.11 netmask 255.255.255.0\"` en `/etc/rc.conf`",
+          "`ip a add 192.168.26.11/24 dev em1` en la consola"
+        ],
+        "answer": [2],
+        "why": "En FreeBSD la configuración persistente de red vive en `/etc/rc.conf`, con la directiva `ifconfig_em1`; luego se aplica con `service netif restart em1`.",
+        "whyNot": {
+          "0": "`nmcli` es el cliente de NetworkManager, la herramienta de Rocky, no de FreeBSD.",
+          "1": "Ese es el formato de Debian, en su fichero `/etc/network/interfaces`.",
+          "3": "Aunque funcionara, un cambio hecho en consola no sobrevive al reinicio, y `ip` es de iproute2 en Linux."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l01"
+      }
+    },
+    {
+      "id": "p2a-l02",
+      "title": "¿Escucha? ss en Linux, sockstat en FreeBSD",
+      "concept": "Sabrás comprobar que un servicio abre su puerto con ss -tunlp en Rocky y con sockstat -4l en FreeBSD.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Systemctl dice que sshd está activo. Pero eso no demuestra que esté escuchando en el puerto veintidós.",
+          "visual": { "type": "hook", "text": "«active (running)» no demuestra que el puerto esté abierto", "sub": "Lo demuestra la tabla de sockets" }
+        },
+        {
+          "say": "Primero, olvida net tools: ifconfig, route, arp y netstat están obsoletos. Sus relevos son ip y ss.",
+          "visual": {
+            "type": "table",
+            "headers": ["Obsoleto", "iproute2"],
+            "rows": [
+              ["ifconfig", "ip a"],
+              ["route -n", "ip r"],
+              ["arp -n", "ip n"],
+              ["netstat -tunlp", "ss -tunlp"]
+            ]
+          }
+        },
+        {
+          "say": "Ss lee los contadores del kernel. Con esas cinco letras ves TCP y UDP, en número, solo lo que escucha y con el proceso dueño.",
+          "visual": {
+            "type": "anatomy",
+            "command": "ss -tunlp | grep :22",
+            "parts": [
+              { "token": "ss", "label": "Socket Statistics" },
+              { "token": "-tunlp", "label": "TCP, UDP, numérico, en escucha, proceso y PID" },
+              { "token": "grep :22", "label": "filtra el puerto de SSH" }
+            ]
+          }
+        },
+        {
+          "say": "Paras sshd y el filtro no devuelve nada. Lo arrancas y aparece el veintidós en escucha.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "systemctl stop sshd", "root": true },
+              { "cmd": "ss -tunlp | grep :22", "root": true },
+              { "note": "sin salida: no existe el puerto 22" },
+              { "cmd": "systemctl start sshd", "root": true },
+              { "cmd": "ss -tunlp | grep :22", "root": true },
+              { "out": "tcp  LISTEN  0  128  0.0.0.0:22  0.0.0.0:*" }
+            ]
+          }
+        },
+        {
+          "say": "En FreeBSD cambia todo: el servicio se maneja con service, se deja fijo con sysrc y los puertos se miran con sockstat.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Rocky Linux", "points": ["`systemctl start sshd`", "`systemctl enable sshd`", "`ss -tunlp`"] },
+            "right": { "title": "FreeBSD", "points": ["`service sshd start`", "`sysrc sshd_enable=\"YES\"`", "`sockstat -4l`"] },
+            "verdict": "Mismo trabajo, herramientas distintas en cada sistema"
+          }
+        },
+        {
+          "say": "La trampa: ss es de Linux. En FreeBSD, para ver los puertos IPv4 en escucha, la herramienta nativa es sockstat.",
+          "visual": {
+            "type": "trap",
+            "text": "En FreeBSD los puertos IPv4 en escucha se ven con `sockstat -4l`, no con `ss`",
+            "why": "`ss` es de iproute2 (Linux). FreeBSD usa su herramienta nativa, y `sysrc` para el arranque en `rc.conf`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l02-q",
+        "q": "En FreeBSD arrancas el demonio con `service sshd start` y quieres confirmar que escucha en el 22 por IPv4. ¿Qué ejecutas?",
+        "options": [
+          "`ss -tunlp | grep :22`",
+          "`sockstat -4l`",
+          "`systemctl status sshd`",
+          "`ip n`"
+        ],
+        "answer": [1],
+        "why": "`sockstat -4l` es la herramienta nativa de FreeBSD para listar los sockets IPv4 en escucha, con usuario, proceso, PID y puerto.",
+        "whyNot": {
+          "0": "`ss` es de iproute2, la suite de Linux; en Rocky sí sería la respuesta.",
+          "2": "`systemctl` es de systemd (Linux); en FreeBSD el estado se mira con `service sshd status`, y aun así no enseña el socket.",
+          "3": "`ip n` muestra la caché ARP (vecinos), no los puertos en escucha."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l02"
+      }
+    },
+    {
+      "id": "p2a-l03",
+      "title": "Clave RSA: la privada nunca sale de casa",
+      "concept": "Sabrás generar el par RSA, instalar la pública en authorized_keys con los permisos 700 y 600 y luego cerrar la contraseña.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Entras en el servidor sin escribir tu contraseña, y tu secreto no ha viajado por la red en ningún momento.",
+          "visual": { "type": "hook", "text": "Entras sin contraseña y tu secreto no viaja por la red", "sub": "Autenticación por clave pública RSA" }
+        },
+        {
+          "say": "En el cliente generas el par: algoritmo RSA, cuatro mil noventa y seis bits. La frase de paso protege la privada en tu disco.",
+          "visual": {
+            "type": "anatomy",
+            "command": "ssh-keygen -t rsa -b 4096",
+            "parts": [
+              { "token": "ssh-keygen", "label": "genera el par de claves" },
+              { "token": "-t rsa", "label": "algoritmo RSA" },
+              { "token": "-b 4096", "label": "longitud de 4096 bits" }
+            ]
+          }
+        },
+        {
+          "say": "Salen dos ficheros: id rsa, la privada, e id rsa punto pub, la pública. Solo la pública se copia al servidor.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "`ssh-keygen` en el cliente", "sub": "crea `id_rsa` e `id_rsa.pub`" },
+              { "label": "`ssh-copy-id`", "sub": "pide la contraseña por última vez" },
+              { "label": "`authorized_keys`", "sub": "en el servidor, con la clave pública" },
+              { "label": "`ssh -i ~/.ssh/id_rsa`", "sub": "entra firmando el reto" }
+            ]
+          }
+        },
+        {
+          "say": "Y aquí falla casi todo el mundo. Si el grupo u otros pueden acceder al directorio o al fichero, OpenSSH rechaza la clave.",
+          "visual": {
+            "type": "terminal",
+            "title": "En el servidor",
+            "lines": [
+              { "cmd": "chmod 700 /home/adminprofesor/.ssh", "root": true },
+              { "cmd": "chmod 600 /home/adminprofesor/.ssh/authorized_keys", "root": true },
+              { "note": "700 = rwx------   600 = rw-------" }
+            ]
+          }
+        },
+        {
+          "say": "Cuando ya entras con la clave, cierras la puerta de la contraseña en sshd config.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ssh/sshd_config",
+            "lines": ["PubkeyAuthentication yes", "PasswordAuthentication no"],
+            "highlight": [1],
+            "note": "Solo después de comprobar que la clave funciona"
+          }
+        },
+        {
+          "say": "La trampa: al servidor va la pública. La privada se queda en tu máquina y solo sirve para firmar el reto.",
+          "visual": {
+            "type": "trap",
+            "text": "Al servidor se copia `id_rsa.pub`; `id_rsa` no sale nunca del cliente",
+            "why": "`authorized_keys` guarda claves públicas. La privada firma el reto en local y lleva permisos 600"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l03-q",
+        "q": "Has pegado tu `id_rsa.pub` en `/home/alumno1/.ssh/authorized_keys`, pero el servidor sigue pidiendo contraseña. `ls -ld` muestra `.ssh` como `drwxrwxr-x`. ¿Qué haces?",
+        "options": [
+          "Copiar también `id_rsa` al servidor, junto a la pública",
+          "Poner ya `PasswordAuthentication no` en `sshd_config`",
+          "`chmod 700 .ssh` y `chmod 600 authorized_keys`",
+          "Volver a generar el par en el servidor con `-b 4096`"
+        ],
+        "answer": [2],
+        "why": "OpenSSH comprueba los permisos: si `.ssh` o `authorized_keys` son accesibles por el grupo u otros, rechaza la clave. `.ssh` debe ser 700 y `authorized_keys` 600 (y del propio usuario).",
+        "whyNot": {
+          "0": "La privada no se copia nunca a otra máquina; el servidor solo necesita la pública.",
+          "1": "Desactivar la contraseña antes de que la clave funcione no arregla nada: te deja sin forma de entrar.",
+          "3": "El par se genera en el cliente; el problema no es la clave sino los permisos del directorio."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l03"
+      }
+    },
+    {
+      "id": "p2a-l04",
+      "title": "AllowUsers: la lista blanca de sshd",
+      "concept": "Sabrás restringir quién entra por SSH con AllowUsers, junto a las demás directivas de la práctica, y validar con sshd -t.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Invitado escribe su contraseña perfectamente y el servidor le dice que no. Y no es ningún error.",
+          "visual": { "type": "hook", "text": "Contraseña correcta… y `Permission denied`", "sub": "Lo ha decidido una sola línea de `sshd_config`" }
+        },
+        {
+          "say": "En sshd config fijas el puerto, el registro en modo depuración para la memoria, root prohibido y tres intentos como máximo.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ssh/sshd_config",
+            "lines": [
+              "Port 22",
+              "SyslogFacility AUTH",
+              "LogLevel DEBUG",
+              "PermitRootLogin no",
+              "MaxAuthTries 3",
+              "AllowUsers adminprofesor alumno1"
+            ],
+            "highlight": [5]
+          }
+        },
+        {
+          "say": "AllowUsers es una lista blanca. Sin ella, cualquier usuario local puede intentarlo. Con ella, solo entran los que nombras.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Sin AllowUsers", "points": ["Cualquier usuario local puede intentarlo", "Decide solo la credencial"] },
+            "right": { "title": "Con AllowUsers", "points": ["Solo `adminprofesor` y `alumno1`", "Admite filtro: `alumno1@192.168.26.*`"] },
+            "verdict": "El resto recibe `Permission denied (publickey,password)`"
+          }
+        },
+        {
+          "say": "Antes de arrancar, compruebas la sintaxis con sshd y la te. Si no dice nada, está bien. Luego abres el servicio en firewalld.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "sshd -t", "root": true },
+              { "note": "sin salida = sintaxis correcta" },
+              { "cmd": "systemctl enable --now sshd", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-service=ssh", "root": true },
+              { "cmd": "firewall-cmd --reload", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: si alguien no está en la lista, da igual que su contraseña sea buena. Lo rechaza igual.",
+          "visual": {
+            "type": "trap",
+            "text": "Un usuario fuera de `AllowUsers` es rechazado aunque su contraseña sea correcta",
+            "why": "La lista blanca manda: si no lo nombras en `AllowUsers`, no entra con ningún método"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l04-q",
+        "q": "Tienes `AllowUsers adminprofesor alumno1`. Quieres que también entre `invitado`, pero solo desde la red 192.168.26.0/24, sin dejar fuera a nadie. ¿Cómo lo haces?",
+        "options": [
+          "Sustituir la línea por `AllowUsers invitado@192.168.26.*`",
+          "Dejar `AllowUsers adminprofesor alumno1 invitado@192.168.26.*`",
+          "Añadir `invitado@192.168.26.*` al `~/.ssh/known_hosts` del servidor",
+          "Poner `PermitRootLogin no` y `MaxAuthTries 3`"
+        ],
+        "answer": [1],
+        "why": "`AllowUsers` es una lista blanca: los que ya estaban deben seguir en ella, y admite el filtro `usuario@IP` con comodín para limitar el origen.",
+        "whyNot": {
+          "0": "Así solo podría entrar `invitado`: `adminprofesor` y `alumno1` quedarían fuera.",
+          "2": "`known_hosts` está en el cliente y guarda claves de servidores; no controla quién entra.",
+          "3": "Esas directivas ya estaban y no dan acceso a nadie: una prohíbe root y la otra limita intentos."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l04"
+      }
+    },
+    {
+      "id": "p2a-l05",
+      "title": "known_hosts no es authorized_keys",
+      "concept": "Sabrás qué fichero autentica al servidor y cuál al usuario, y cómo resolver el aviso de identificación cambiada.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Te conectas a tu servidor de siempre y SSH te avisa de que alguien podría estar espiándote.",
+          "visual": { "type": "hook", "text": "Tu servidor de siempre… y SSH avisa de un man-in-the-middle", "sub": "Lo que guarda `known_hosts`" }
+        },
+        {
+          "say": "Hay dos ficheros que se confunden. Authorized keys está en el servidor y valida al usuario. Known hosts está en el cliente y valida al servidor.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "authorized_keys", "points": ["Está en el **servidor**", "Claves públicas de **usuarios**", "Permisos 600"] },
+            "right": { "title": "known_hosts", "points": ["Está en el **cliente**", "Claves públicas de **servidores**", "Permisos 644"] },
+            "verdict": "Uno valida quién entra; el otro, a quién te conectas"
+          }
+        },
+        {
+          "say": "La primera vez, el cliente no conoce al servidor y te enseña su huella. Si dices que sí, la guarda. Después compara en silencio.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Primera conexión", "sub": "«authenticity … can't be established»" },
+              { "label": "Compruebas la huella", "sub": "`ssh-keygen -l -f` en el servidor" },
+              { "label": "Respondes `yes`", "sub": "se añade a `~/.ssh/known_hosts`" },
+              { "label": "Conexiones siguientes", "sub": "verificación transparente" }
+            ]
+          }
+        },
+        {
+          "say": "Si reinstalas Rocky, se regeneran sus claves de host y la huella ya no coincide. El cliente corta. Se arregla borrando la entrada vieja.",
+          "visual": {
+            "type": "terminal",
+            "title": "En el cliente",
+            "lines": [
+              { "out": "WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!" },
+              { "out": "Host key verification failed." },
+              { "cmd": "ssh-keygen -R 192.168.26.10" },
+              { "note": "borra la clave guardada para esa IP" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ese aviso no tiene que ver con tu clave de usuario. Se limpia en el cliente, con ssh keygen y la erre.",
+          "visual": {
+            "type": "trap",
+            "text": "El aviso de identificación cambiada se arregla en el **cliente**, no en `authorized_keys`",
+            "why": "Cambió la clave de host del servidor (`/etc/ssh/ssh_host_*`), y quien la guarda es el `known_hosts` del cliente"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l05-q",
+        "q": "Has reinstalado desde cero la VM de Rocky en 192.168.26.10 y al conectarte desde el anfitrión sale «REMOTE HOST IDENTIFICATION HAS CHANGED!». ¿Qué haces?",
+        "options": [
+          "Repetir `ssh-copy-id` desde el anfitrión para reinstalar tu clave",
+          "Borrar `~/.ssh/authorized_keys` en el servidor",
+          "Ejecutar `ssh-keygen -t rsa -b 4096` en el servidor",
+          "Ejecutar `ssh-keygen -R 192.168.26.10` en el anfitrión"
+        ],
+        "answer": [3],
+        "why": "Al reinstalar se regeneraron las claves de host del servidor; el anfitrión guarda la antigua en su `known_hosts`. `ssh-keygen -R` borra esa entrada y en la siguiente conexión se acepta la nueva.",
+        "whyNot": {
+          "0": "`ssh-copy-id` instala tu clave de usuario; el bloqueo es por la clave de host, antes de autenticarte.",
+          "1": "`authorized_keys` sirve para autenticar al usuario; no interviene en la verificación del servidor.",
+          "2": "Ese comando crea un par de usuario; las claves de host ya se regeneraron solas al reinstalar."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p2a-l05"
+      }
+    },
+    {
+      "id": "p2a-l06",
+      "title": "Wayland deja VNC en negro",
+      "concept": "Sabrás por qué VNC y XRDP fallan bajo Wayland y cómo forzar X11 con WaylandEnable=false o instalar XFCE.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tu servidor VNC arranca sin errores, te conectas y solo ves una pantalla negra.",
+          "visual": { "type": "hook", "text": "VNC arranca bien… y solo ves negro", "sub": "El culpable es el servidor gráfico" }
+        },
+        {
+          "say": "En X11, un demonio con permisos podía leer la pantalla entera. Wayland aísla cada ventana, y los servidores clásicos de VNC y XRDP dependen de X11.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "X11 (Xorg)", "points": ["Un demonio con permisos lee la pantalla", "`tigervnc-server` y `xorgxrdp` van bien"] },
+            "right": { "title": "Wayland", "points": ["El compositor aísla cada ventana", "Por defecto en el GNOME de Rocky"] },
+            "verdict": "Bajo Wayland: pantalla negra, fallos al iniciar o sin teclado ni ratón"
+          }
+        },
+        {
+          "say": "Solución uno: desactivas Wayland en GDM. En custom conf, sección daemon, pones Wayland Enable a falso y reinicias gdm.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/gdm/custom.conf",
+            "lines": ["[daemon]", "# Forzar X11 / Xorg", "WaylandEnable=false", "", "[security]"],
+            "highlight": [2],
+            "note": "Después: `systemctl restart gdm`"
+          }
+        },
+        {
+          "say": "Solución dos: instalas XFCE, un escritorio ligero que funciona sobre X11. Viene del repositorio EPEL.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "dnf install -y epel-release", "root": true },
+              { "cmd": "dnf groupinstall -y \"Xfce\" \"base-x\"", "root": true },
+              { "cmd": "echo \"exec startxfce4\" > ~/.Xclients" },
+              { "cmd": "chmod +x ~/.Xclients" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no busques esa opción en la configuración de VNC ni de XRDP. Es GDM quien decide si la sesión va con Wayland.",
+          "visual": {
+            "type": "trap",
+            "text": "`WaylandEnable=false` va en `/etc/gdm/custom.conf`, sección `[daemon]`",
+            "why": "No es un fichero de VNC ni de XRDP: GDM decide si las sesiones arrancan en Wayland o en X11"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l06-q",
+        "q": "Conectas por VNC a un Rocky con GNOME y ves negro. Quieres forzar X11 en todas las sesiones sin instalar otro escritorio. ¿Qué haces?",
+        "options": [
+          "Poner `WaylandEnable=false` en `~/.vnc/config` y reiniciar el servicio VNC",
+          "Ejecutar `dnf groupinstall -y \"Xfce\" \"base-x\"`",
+          "Poner `security_layer=negotiate` en `/etc/xrdp/xrdp.ini`",
+          "`WaylandEnable=false` en `/etc/gdm/custom.conf` y reiniciar gdm"
+        ],
+        "answer": [3],
+        "why": "Es GDM quien arranca las sesiones: con `WaylandEnable=false` en la sección `[daemon]` de `/etc/gdm/custom.conf` y `systemctl restart gdm`, todas van sobre X11.",
+        "whyNot": {
+          "0": "`~/.vnc/config` define sesión, resolución y `localhost`; no controla Wayland.",
+          "1": "Eso instala XFCE, que es justo la otra solución: la que pide otro escritorio.",
+          "2": "Es una opción de seguridad de XRDP; no cambia el servidor gráfico de GNOME."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l06"
+      }
+    },
+    {
+      "id": "p2a-l07",
+      "title": "VNC en el 5901, RDP en el 3389",
+      "concept": "Sabrás qué puerto usa cada servidor de escritorio remoto, cómo se asigna un display VNC a un usuario y qué abrir en firewalld.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu VNC de la pantalla uno no escucha en el puerto cinco mil novecientos. Escucha en el siguiente.",
+          "visual": { "type": "hook", "text": "Tu VNC no escucha en el 5900", "sub": "Escucha en 5900 + número de pantalla" }
+        },
+        {
+          "say": "VNC suma el número de display a cinco mil novecientos. RDP va siempre por el tres mil trescientos ochenta y nueve.",
+          "visual": {
+            "type": "table",
+            "headers": ["Servicio", "Display", "Puerto TCP"],
+            "rows": [
+              ["VNC (TigerVNC)", ":1", "5901"],
+              ["VNC (TigerVNC)", ":2", "5902"],
+              ["RDP (XRDP)", "—", "3389"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "En vncserver users asignas la pantalla al usuario. Y cada usuario crea su contraseña VNC con vncpasswd, distinta de la del sistema.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/tigervnc/vncserver.users",
+            "lines": ["# :número_display=nombre_usuario", ":1=adminprofesor"],
+            "highlight": [1],
+            "note": "Antes, `vncpasswd` con ese usuario (no es su clave del sistema)"
+          }
+        },
+        {
+          "say": "Arrancas la plantilla de systemd con el display en el nombre, y XRDP como un servicio normal. En firewalld abres los dos puertos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "systemctl enable --now vncserver@:1.service", "root": true },
+              { "cmd": "systemctl enable --now xrdp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-port=5901/tcp", "root": true },
+              { "cmd": "firewall-cmd --permanent --add-port=3389/tcp", "root": true },
+              { "cmd": "firewall-cmd --reload", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Y no transmiten igual. VNC manda rectángulos de píxeles. RDP manda órdenes de dibujo, y Windows ya trae su cliente.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "VNC (RFB)", "points": ["Rectángulos de **píxeles**", "Ancho de banda alto", "Cliente aparte (RealVNC…)"] },
+            "right": { "title": "RDP (XRDP)", "points": ["**Primitivas** de dibujo", "Ancho de banda bajo o moderado", "Nativo en Windows: `mstsc.exe`"] }
+          }
+        },
+        {
+          "say": "La trampa: dos puntos uno no es el puerto uno. Es la pantalla uno, que en la red es el cinco mil novecientos uno.",
+          "visual": {
+            "type": "trap",
+            "text": "En el cliente, `192.168.26.10:1` y `192.168.26.10:5901` son lo mismo",
+            "why": "El `:1` es el número de display y VNC le suma 5900. En firewalld abres el 5901"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l07-q",
+        "q": "Añades `:2=alumno1` a `/etc/tigervnc/vncserver.users` y arrancas `vncserver@:2.service`. Desde el anfitrión no conecta. ¿Qué puerto abres en firewalld?",
+        "options": [
+          "`5900/tcp`",
+          "`3389/tcp`",
+          "`5902/tcp`",
+          "`5901/tcp`"
+        ],
+        "answer": [2],
+        "why": "VNC escucha en 5900 + número de display: el display `:2` usa el TCP 5902.",
+        "whyNot": {
+          "0": "Sería el display 0; la práctica usa displays a partir del 1.",
+          "1": "El 3389 es el puerto de RDP (XRDP), no de VNC.",
+          "3": "El 5901 corresponde al display `:1`, el de `adminprofesor`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l07"
+      }
+    },
+    {
+      "id": "p2a-l08",
+      "title": "iSCSI: un disco que está en otra máquina",
+      "concept": "Sabrás qué es iSCSI frente a NFS o Samba, quién es target e initiator, qué es un IQN y dónde se fija el del cliente.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este disco aparece en lsblk como si estuviera enchufado a la placa, y en realidad está en otra máquina.",
+          "visual": { "type": "hook", "text": "Este disco sale en `lsblk`… y está en otra máquina", "sub": "iSCSI: almacenamiento por bloques" }
+        },
+        {
+          "say": "NFS o Samba comparten carpetas ya formateadas. iSCSI mete comandos SCSI en TCP y entrega un disco crudo: el cliente elige el sistema de archivos.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "NAS (NFS, Samba)", "points": ["Comparte **archivos**", "El servidor gestiona el formato"] },
+            "right": { "title": "SAN (iSCSI)", "points": ["Comparte **bloques**: disco crudo", "El cliente formatea, particiona…"] },
+            "verdict": "iSCSI viaja por TCP, puerto **3260**"
+          }
+        },
+        {
+          "say": "El que ofrece el disco es el target, aquí FreeNAS. El que lo usa es el initiator, Rocky. Cada disco del target es una LUN.",
+          "visual": {
+            "type": "table",
+            "headers": ["Papel", "Quién", "Hace"],
+            "rows": [
+              ["Target", "FreeNAS / TrueNAS", "Publica las LUN"],
+              ["Initiator", "Rocky Linux", "Inicia la E/S SCSI"],
+              ["LUN 0", "Disco virtual", "Va dentro del target"]
+            ]
+          }
+        },
+        {
+          "say": "Ambos se identifican con un IQN: año y mes, dominio al revés y un nombre. El del cliente va en initiatorname iscsi.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "dnf install -y iscsi-initiator-utils", "root": true },
+              { "cmd": "cat /etc/iscsi/initiatorname.iscsi" },
+              { "out": "InitiatorName=iqn.2026-10.org.rocky:client-linux1" },
+              { "note": "formato: iqn.AAAA-MM.dominio_inverso:id" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el nombre engaña. Target es el servidor que ofrece el disco; initiator, el cliente que inicia las peticiones.",
+          "visual": {
+            "type": "trap",
+            "text": "En iSCSI el **target** es el servidor y el **initiator** el cliente",
+            "why": "FreeNAS publica el disco (target); Rocky lo pide (initiator) y su IQN va en `initiatorname.iscsi`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l08-q",
+        "q": "En el Initiator Group de FreeNAS solo está autorizado `iqn.2026-10.org.rocky:client-linux1`. ¿En qué fichero de Rocky tiene que figurar ese nombre?",
+        "options": [
+          "`/etc/iscsi/initiatorname.iscsi`",
+          "`/etc/iscsi/iscsid.conf`",
+          "`/var/lib/iscsi/nodes/` (base de nodos)",
+          "`/etc/fstab`"
+        ],
+        "answer": [0],
+        "why": "El IQN local del initiator se define en `/etc/iscsi/initiatorname.iscsi` con `InitiatorName=`. Es el nombre que FreeNAS compara con su Initiator Group.",
+        "whyNot": {
+          "1": "`iscsid.conf` guarda tiempos de espera y credenciales CHAP, no el nombre del cliente.",
+          "2": "Ahí Open-iSCSI guarda los targets descubiertos, no el IQN propio.",
+          "3": "`fstab` se usa para montar el disco una vez conectado; no identifica al cliente."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l08"
+      }
+    },
+    {
+      "id": "p2a-l09",
+      "title": "iscsiadm: descubrir no es conectar",
+      "concept": "Sabrás encadenar discovery, login y node.startup automatic con iscsiadm para que el disco iSCSI aparezca y vuelva tras reiniciar.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu disco iSCSI conecta perfecto, reinicias el cliente y ha desaparecido.",
+          "visual": { "type": "hook", "text": "El disco iSCSI estaba… hasta que reiniciaste", "sub": "Descubrir no es conectar, y conectar no es quedarse" }
+        },
+        {
+          "say": "Primero preguntas al servidor qué targets te deja ver: modo discovery, tipo sendtargets y la IP de FreeNAS.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iscsiadm -m discovery -t sendtargets -p 192.168.26.20", "root": true },
+              { "out": "192.168.26.20:3260,1 iqn.2005-10.org.freenas:ctl.target1" },
+              { "note": "si sale el target, red y permisos están bien" }
+            ]
+          }
+        },
+        {
+          "say": "Descubrir solo lo apunta en la base de nodos. Para que el kernel vea el disco, haces login contra ese target.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iscsiadm -m node", "root": true },
+              { "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 --login", "root": true },
+              { "out": "Login to [iface: default, target: …] successful." },
+              { "cmd": "lsblk", "root": true },
+              { "out": "sdb      8:16   0   10G  0 disk" }
+            ]
+          }
+        },
+        {
+          "say": "Para que vuelva solo tras reiniciar, pones el arranque del nodo en automático y habilitas iscsid e iscsi.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iscsiadm -m node -T <IQN> -p 192.168.26.20 \\", "root": true },
+              { "out": "  -o update -n node.startup -v automatic" },
+              { "cmd": "systemctl enable --now iscsid iscsi", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: si el discovery devuelve el target pero lsblk no enseña el disco, no has terminado. Te falta el login.",
+          "visual": {
+            "type": "trap",
+            "text": "`-m discovery` solo encuentra el target; el disco aparece tras `--login`",
+            "why": "Y sin `node.startup` en `automatic` y sin `iscsid` e `iscsi` habilitados, al reiniciar no reconecta"
+          }
+        },
+        {
+          "say": "Descubres, entras y lo dejas en automático. Y si FreeNAS pide CHAP, las credenciales van en iscsid conf.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "`-m discovery -t sendtargets -p IP`",
+              "`-m node -T IQN -p IP --login`",
+              "`node.startup` → `automatic`",
+              "CHAP en `/etc/iscsi/iscsid.conf`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l09-q",
+        "q": "`iscsiadm -m discovery -t sendtargets -p 192.168.26.20` devuelve el target de FreeNAS, pero `lsblk` no muestra ningún disco nuevo. ¿Qué falta?",
+        "options": [
+          "Formatear con `mkfs.xfs /dev/sdb` para que el kernel muestre el disco",
+          "Repetir el discovery indicando el puerto: `-p 192.168.26.20:3260`",
+          "`firewall-cmd --permanent --add-port=3389/tcp` y `--reload`",
+          "Hacer login: `iscsiadm -m node -T <IQN> -p 192.168.26.20 --login`"
+        ],
+        "answer": [3],
+        "why": "El discovery solo registra el target en la base de nodos. Hasta que no haces `--login` contra él, el kernel no crea el dispositivo de bloques.",
+        "whyNot": {
+          "0": "No se puede formatear un disco que aún no existe para el kernel; el formateo viene después del login.",
+          "1": "3260 es el puerto por defecto; si el discovery ya respondió, la red funciona.",
+          "2": "El 3389 es RDP; además, si el discovery responde, el tráfico al 3260 ya pasa."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p2a-l09"
+      }
+    },
+    {
+      "id": "p2a-l10",
+      "title": "_netdev: el disco que espera a la red",
+      "concept": "Sabrás montar el disco iSCSI en fstab por UUID y con _netdev para que el arranque no se cuelgue.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Si montas tu disco iSCSI en fstab como un disco normal, tu servidor puede quedarse sin arrancar.",
+          "visual": { "type": "hook", "text": "Una línea en `fstab` y tu servidor acaba en modo rescate", "sub": "El disco iSCSI depende de la red" }
+        },
+        {
+          "say": "Al arrancar, el sistema monta lo que hay en fstab. Si lo intenta antes de que haya red, el disco iSCSI aún no existe y se cuelga.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Arranque", "sub": "lee `/etc/fstab`" },
+              { "label": "Monta el disco iSCSI", "sub": "…antes de levantar la red" },
+              { "label": "`/dev/sdb` aún no existe", "sub": "el montaje falla" },
+              { "label": "Modo de rescate", "sub": "el servidor no termina de arrancar" }
+            ]
+          }
+        },
+        {
+          "say": "Así que formateas, sacas el UUID con blkid y pruebas a mano. La letra sdb puede cambiar al reiniciar; el UUID no.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mkfs.xfs /dev/sdb", "root": true },
+              { "cmd": "blkid /dev/sdb", "root": true },
+              { "out": "/dev/sdb: UUID=\"e4b2d18a-…\" TYPE=\"xfs\"" },
+              { "cmd": "mount /dev/sdb /mnt/freenas_iscsi", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "Y en fstab, junto a defaults, la opción netdev: le dice a systemd que espere a la red y a iscsid antes de montar.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/fstab",
+            "lines": ["UUID=e4b2d18a-3f91-4c20-a889-123456789abc", "  /mnt/freenas_iscsi xfs defaults,_netdev 0 0"],
+            "highlight": [1],
+            "note": "En el fichero real va todo en una sola línea"
+          }
+        },
+        {
+          "say": "La trampa: para un disco que llega por la red, nada de la letra del disco y nunca sin netdev.",
+          "visual": {
+            "type": "trap",
+            "text": "Disco iSCSI en `fstab`: UUID en vez de `/dev/sdb`, y `_netdev` en las opciones",
+            "why": "La letra puede cambiar tras reiniciar, y sin `_netdev` se intenta montar antes de que exista la red"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l10-q",
+        "q": "Para el disco de FreeNAS añades a `/etc/fstab` la línea `/dev/sdb /mnt/freenas_iscsi xfs defaults 0 0`. ¿Qué le pasa?",
+        "options": [
+          "Le falta `noauto` y el tipo debería ser `iscsi`, no `xfs`",
+          "Debería ir en `/etc/iscsi/iscsid.conf`, no en `fstab`",
+          "Usa la letra en vez del UUID y le falta `_netdev`",
+          "El último campo debe valer 1 para que se compruebe"
+        ],
+        "answer": [2],
+        "why": "La letra `/dev/sdb` puede cambiar tras reiniciar, por eso se usa el UUID de `blkid`; y sin `_netdev` el sistema intenta montarlo antes de tener red e `iscsid`, y el arranque se cuelga.",
+        "whyNot": {
+          "0": "El tipo es el sistema de archivos que diste con `mkfs.xfs`; la práctica no usa `noauto`, sino `_netdev`.",
+          "1": "`iscsid.conf` configura la sesión iSCSI (tiempos, CHAP), no el montaje del sistema de archivos.",
+          "3": "La práctica deja `0 0`; el problema real es que intente montarse sin red."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l10"
+      }
+    },
+    {
+      "id": "p2a-l11",
+      "title": "RAID 5: cuatro discos, tres de espacio",
+      "concept": "Sabrás cómo reparte la paridad RAID 5, cuánto espacio deja, cómo se crea con mdadm y por qué se guarda en mdadm.conf.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Metes cuatro discos de cinco gigas en un RAID 5 y solo puedes usar quince.",
+          "visual": { "type": "hook", "text": "4 discos de 5 GB… y solo puedes usar 15", "sub": "RAID 5 reserva un disco de espacio para la paridad" }
+        },
+        {
+          "say": "RAID 5 reparte datos y paridad entre todos los discos. La paridad es un XOR: si cae un disco, se recalcula con los demás.",
+          "visual": {
+            "type": "table",
+            "title": "Paridad distribuida",
+            "headers": ["sdb", "sdc", "sdd", "sde"],
+            "rows": [
+              ["A1", "A2", "A3", "Ap"],
+              ["B1", "B2", "Bp", "B3"],
+              ["C1", "Cp", "C2", "C3"],
+              ["Dp", "D1", "D2", "D3"]
+            ]
+          }
+        },
+        {
+          "say": "Por eso el espacio útil es ene menos uno por el tamaño de cada disco. Aguanta un fallo; si cae otro antes de reconstruir, se pierde todo.",
+          "visual": { "type": "fact", "big": "(N−1)×C", "label": "Capacidad útil de RAID 5", "sub": "(4 − 1) × 5 GB = 15 GB · tolera un único disco caído" }
+        },
+        {
+          "say": "Lo creas con mdadm: nivel cinco y cuatro dispositivos activos. La sincronización inicial la sigues en mdstat.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mdadm --create --verbose /dev/md0 --level=5 \\", "root": true },
+              { "out": "  --raid-devices=4 /dev/sdb /dev/sdc /dev/sdd /dev/sde" },
+              { "cmd": "cat /proc/mdstat" },
+              { "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0]" },
+              { "out": "      … [4/4] [UUUU]" }
+            ]
+          }
+        },
+        {
+          "say": "Tras formatear, guardas la firma del array en mdadm conf. Si no, al arrancar puede salir como md ciento veintisiete o no ensamblarse.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/mdadm.conf",
+            "lines": ["ARRAY /dev/md0 metadata=1.2 name=rocky10:0", "  UUID=f83a1234:56789abc:def01234:56789abc"],
+            "note": "Se genera con `mdadm --detail --scan >> /etc/mdadm.conf`"
+          }
+        },
+        {
+          "say": "Paridad repartida, capacidad de ene menos uno, un solo fallo tolerado y la firma guardada en mdadm conf.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Paridad XOR repartida entre todos los discos",
+              "Útil: (N−1)×C → 4 de 5 GB dan 15 GB",
+              "Tolera **un** disco caído",
+              "`mdadm --detail --scan >> /etc/mdadm.conf`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l11-q",
+        "q": "Montas un RAID 5 con 5 discos de 10 GB cada uno. ¿Cuánto espacio útil tienes y cuántos discos pueden fallar a la vez sin perder datos?",
+        "options": [
+          "50 GB y 1 disco",
+          "40 GB y 2 discos",
+          "40 GB y 1 disco",
+          "30 GB y 2 discos"
+        ],
+        "answer": [2],
+        "why": "Capacidad útil = (N − 1) × C = (5 − 1) × 10 GB = 40 GB. RAID 5 solo tolera un disco caído: si falla un segundo antes de reconstruir, la matriz colapsa.",
+        "whyNot": {
+          "0": "50 GB sería la suma bruta; RAID 5 dedica el equivalente a un disco a la paridad.",
+          "1": "El espacio es correcto, pero RAID 5 no aguanta dos fallos simultáneos.",
+          "3": "Restar dos discos y tolerar dos fallos describe otro nivel, no RAID 5."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l11"
+      }
+    },
+    {
+      "id": "p2a-l12",
+      "title": "Romper el RAID a propósito: fail, remove, add",
+      "concept": "Sabrás simular el fallo de un disco del RAID 5, retirarlo, añadir el de reemplazo y leer cada estado en /proc/mdstat.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Delante del profesor rompes un disco de tu RAID, y tus ficheros siguen ahí como si nada.",
+          "visual": { "type": "hook", "text": "Rompes un disco delante del profesor… y no pierdes nada", "sub": "Fallo y reconstrucción en caliente" }
+        },
+        {
+          "say": "Marcas sdb como defectuoso con la opción fail. En mdstat sale con una efe, y el contador pasa a tres de cuatro.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "mdadm --manage /dev/md0 --fail /dev/sdb", "root": true },
+              { "out": "mdadm: set /dev/sdb faulty in /dev/md0" },
+              { "cmd": "cat /proc/mdstat" },
+              { "out": "md0 : active raid5 sde[3] sdd[2] sdc[1] sdb[0](F)" },
+              { "out": "      … [4/3] [_UUU]" }
+            ]
+          }
+        },
+        {
+          "say": "Degradado no es roto: los datos siguen accesibles porque la paridad recalcula al vuelo lo que había en el disco caído.",
+          "visual": {
+            "type": "table",
+            "headers": ["Momento", "Contador", "Mapa"],
+            "rows": [
+              ["Sano", "[4/4]", "[UUUU]"],
+              ["Degradado", "[4/3]", "[_UUU]"],
+              ["Reconstruyendo", "[4/3]", "[_UUU] + recovery"],
+              ["Terminado", "[4/4]", "[UUUU]"]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "El orden importa: primero lo sacas con remove, luego añades el nuevo con add, y el kernel reconstruye solo sobre sdf.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "`--fail /dev/sdb`", "sub": "lo marca como defectuoso (F)" },
+              { "label": "`--remove /dev/sdb`", "sub": "«hot removed» del array" },
+              { "label": "`--add /dev/sdf`", "sub": "empieza la recuperación" },
+              { "label": "`mdadm --detail /dev/md0`", "sub": "vuelve a [4/4] [UUUU]" }
+            ]
+          }
+        },
+        {
+          "say": "Al final, md5sum con la opción ce compara la suma que guardaste antes del fallo y demuestra que no has perdido nada.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "md5sum -c /mnt/raid5/checksum.md5" },
+              { "note": "compara con la suma guardada antes del fallo" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: mientras reconstruye, mdstat sigue diciendo tres de cuatro. No está fallando: espera a que la recuperación llegue al cien por cien.",
+          "visual": {
+            "type": "trap",
+            "text": "Durante la reconstrucción `mdstat` aún marca `[4/3] [_UUU]`",
+            "why": "Hay que esperar a que `recovery` llegue al 100 %; entonces vuelve a `[4/4] [UUUU]`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l12-q",
+        "q": "Tras `mdadm --manage /dev/md0 --fail /dev/sdb`, `mdstat` muestra `sdb[0](F)` y `[4/3] [_UUU]`. Tienes `/dev/sdf` limpio. ¿Qué haces ahora?",
+        "options": [
+          "`mdadm --create /dev/md0 --level=5 --raid-devices=4` incluyendo `sdf`",
+          "`--remove /dev/sdb` y luego `--add /dev/sdf` con `mdadm --manage`",
+          "`mdadm --detail --scan >> /etc/mdadm.conf` y reiniciar el servidor",
+          "`mkfs.xfs /dev/md0` para limpiar el estado degradado de la matriz"
+        ],
+        "answer": [1],
+        "why": "El disco marcado como (F) se retira con `--remove` y el reemplazo se añade con `--add`; al añadirlo, el kernel empieza a reconstruir sobre `sdf` sin perder datos.",
+        "whyNot": {
+          "0": "`--create` construiría una matriz nueva desde cero: perderías los datos.",
+          "2": "Eso guarda la firma del array para el arranque; no sustituye ningún disco.",
+          "3": "Formatear `md0` borraría todo el contenido; el estado degradado se arregla reconstruyendo."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l12"
+      }
+    },
+    {
+      "id": "p2a-l13",
+      "title": "Diferencial no es incremental",
+      "concept": "Sabrás distinguir copia completa, incremental y diferencial, y cómo la política de la práctica hace la diferencial con tar -N.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Es viernes, se rompe el servidor, y con solo dos ficheros recuperas toda la semana.",
+          "visual": { "type": "hook", "text": "Viernes, desastre… y te bastan dos ficheros", "sub": "La copia diferencial" }
+        },
+        {
+          "say": "La completa lo copia todo. La incremental, lo cambiado desde la última copia de cualquier tipo. La diferencial, desde la última completa.",
+          "visual": {
+            "type": "table",
+            "headers": ["Tipo", "Cambiado desde", "Para restaurar"],
+            "rows": [
+              ["Completa", "— (copia todo)", "Solo esa copia"],
+              ["Incremental", "la última copia", "Completa + todas"],
+              ["Diferencial", "la última completa", "Completa + la última"]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "En la práctica: completa los sábados a la una, diferencial de domingo a viernes, y se borra la copia de hace catorce días.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Sábado 01:00", "sub": "copia absoluta `_Abs`" },
+              { "label": "Domingo a viernes 01:00", "sub": "diferencial `_Diff` desde el sábado" },
+              { "label": "Retención 14 días", "sub": "borra la copia de hace 14 días" }
+            ]
+          }
+        },
+        {
+          "say": "El truco es tar con la opción ene: solo mete lo modificado después de una fecha. El script le pasa el último sábado.",
+          "visual": {
+            "type": "file",
+            "path": "/root/backup.sh (modo -d)",
+            "lines": [
+              "DATE=`date -d \"last sat\" +%Y%m%d`",
+              "ADD_TO_TAR=\"-N '$DATE'\"",
+              "TYPE=$BACKUP_FILE_NAME_DIFF"
+            ],
+            "highlight": [1],
+            "note": "Luego `tar cvzf $DIR/$FILE /var/www/… $ADD_TO_TAR`"
+          }
+        },
+        {
+          "say": "Para comprobarlo, listas el contenido con tar: la absoluta trae todo y la diferencial solo lo que cambiaste.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "/root/backup.sh -d", "root": true },
+              { "cmd": "tar -ztvf /r1data/backup*Abs.tgz", "root": true },
+              { "note": "todos los archivos" },
+              { "cmd": "tar -ztvf /r1data/backup*Diff.tgz", "root": true },
+              { "note": "solo lo modificado desde el sábado" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la diferencial siempre mira a la última completa. La incremental, a la última copia, fuera del tipo que fuera.",
+          "visual": {
+            "type": "trap",
+            "text": "La diferencial compara siempre con la última **completa**",
+            "why": "Restaurar pide la absoluta y la última diferencial; con incrementales necesitas todas, en orden"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l13-q",
+        "q": "Con la política de la práctica, el disco muere el jueves a mediodía. ¿Qué copias necesitas para recuperar los datos del jueves a la 01:00?",
+        "options": [
+          "Solo el `_Diff` del jueves",
+          "Solo el `_Abs` del sábado",
+          "El `_Abs` del sábado y el `_Diff` del jueves",
+          "El `_Abs` del sábado y todos los `_Diff` de domingo a jueves"
+        ],
+        "answer": [2],
+        "why": "Cada diferencial contiene todo lo cambiado desde el último sábado. Con la absoluta del sábado más la diferencial del jueves tienes el estado del jueves a la 01:00.",
+        "whyNot": {
+          "0": "La diferencial solo trae lo cambiado; sin la absoluta faltan los ficheros que no se tocaron.",
+          "1": "La absoluta te deja en el sábado y pierdes los cambios de la semana.",
+          "3": "Aplicar todas en orden es lo que exigen las incrementales; con diferenciales basta la última."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2a-l13"
+      }
+    },
+    {
+      "id": "p2a-l14",
+      "title": "crontab: 0 1 * * 6 es el sábado a la una",
+      "concept": "Sabrás leer y escribir las líneas de crontab de la política de copias y dejar crond en marcha.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu copia semanal está programada para el sábado, y en la línea no aparece la palabra sábado por ningún lado.",
+          "visual": { "type": "hook", "text": "Tu copia es los sábados… y «sábado» no aparece en ningún sitio", "sub": "Los cinco campos de crontab" }
+        },
+        {
+          "say": "Cinco campos: minuto, hora, día del mes, mes y día de la semana. Cero uno es la una en punto, y el seis es el sábado.",
+          "visual": {
+            "type": "anatomy",
+            "command": "0 1 * * 6 /bin/sh /root/backup.sh -a",
+            "parts": [
+              { "token": "0 1", "label": "minuto 0, hora 1: a la 01:00" },
+              { "token": "* *", "label": "cualquier día del mes, cualquier mes" },
+              { "token": "6", "label": "día de la semana: sábado" },
+              { "token": "-a", "label": "argumento del script: copia absoluta" }
+            ]
+          }
+        },
+        {
+          "say": "En el día de la semana, el domingo vale cero o siete, el lunes uno, y así hasta el sábado, que es el seis.",
+          "visual": {
+            "type": "table",
+            "headers": ["Día", "Valor"],
+            "rows": [
+              ["Domingo", "0 o 7"],
+              ["Lunes", "1"],
+              ["Viernes", "5"],
+              ["Sábado", "6"]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "Lo editas con crontab, opción e, como root. Una línea para la absoluta y otra para la diferencial de domingo a viernes.",
+          "visual": {
+            "type": "file",
+            "path": "crontab -e (root)",
+            "lines": [
+              "SHELL=/bin/bash",
+              "MAILTO=root",
+              "HOME=/root",
+              "0 1 * * 6 /bin/sh /root/backup.sh -a",
+              "0 1 * * 0,1,2,3,4,5 /bin/sh /root/backup.sh -d"
+            ],
+            "highlight": [3, 4],
+            "note": "Cada orden acaba en `>/dev/null`; se lista con `crontab -l`"
+          }
+        },
+        {
+          "say": "Sin el demonio crond no se ejecuta nada. Lo habilitas y, antes de fiarte, lanzas el script a mano.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "chmod +x /root/backup.sh", "root": true },
+              { "cmd": "systemctl enable --now crond", "root": true },
+              { "cmd": "/root/backup.sh -a", "root": true },
+              { "cmd": "ls -lh /r1data", "root": true },
+              { "note": "aparece backupAAAAMMDD_Abs.tgz" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el cero uno del principio no es el día uno del mes. Es minuto cero, hora una.",
+          "visual": {
+            "type": "trap",
+            "text": "En `0 1 * * 6`, el `1` es la **hora**, no el día del mes",
+            "why": "Orden: minuto, hora, día del mes, mes, día de la semana. El sábado es `6`; el domingo, `0` o `7`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2a-l14-q",
+        "q": "Quieres que la copia diferencial se lance de lunes a viernes a las 01:30. ¿Qué línea pones en `crontab -e`?",
+        "options": [
+          "`1 30 * * 1,2,3,4,5 /bin/sh /root/backup.sh -d`",
+          "`30 1 1,2,3,4,5 * * /bin/sh /root/backup.sh -d`",
+          "`30 1 * * 0,1,2,3,4 /bin/sh /root/backup.sh -d`",
+          "`30 1 * * 1,2,3,4,5 /bin/sh /root/backup.sh -d`"
+        ],
+        "answer": [3],
+        "why": "Minuto 30, hora 1, cualquier día del mes y mes, y en el quinto campo los días 1 a 5 (lunes a viernes).",
+        "whyNot": {
+          "0": "Tiene minuto y hora al revés: el primer campo es el minuto.",
+          "1": "Pone los días en el tercer campo, que es el día del mes: se ejecutaría los días 1 a 5 de cada mes.",
+          "2": "0 es domingo: iría de domingo a jueves y se saltaría el viernes."
+        },
+        "src": "practica",
+        "level": 3,
+        "lesson": "p2a-l14"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "p2a-t01",
+      "q": "En la Práctica 2, ¿qué IP estática lleva el servidor Rocky Linux en su interfaz Host-Only `enp0s8`?",
+      "options": ["192.168.56.10", "192.168.26.11", "192.168.26.10", "192.168.26.1"],
+      "answer": [2],
+      "why": "La red Host-Only pasa a 192.168.26.0/24 sin DHCP: Rocky es la .10, FreeBSD la .11, Windows la .12 y el anfitrión la .1.",
+      "whyNot": {
+        "0": "192.168.56.0/24 era la subred Host-Only de la Práctica 1.",
+        "1": "La .11 es la de FreeBSD, en su interfaz `em1`.",
+        "3": "La .1 es el adaptador `vboxnet0` del anfitrión."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l01"
+    },
+    {
+      "id": "p2a-t02",
+      "q": "En Rocky Linux 10.2 quieres dejar `enp0s8` con la 192.168.26.10/24 fija. ¿Qué haces?",
+      "options": [
+        "Añadir `ifconfig_enp0s8=\"inet 192.168.26.10 netmask 255.255.255.0\"` a `/etc/rc.conf`",
+        "`nmcli connection modify enp0s8` con la IP y `ipv4.method manual`, y `up`",
+        "`service netif restart enp0s8` tras editar `/etc/network/interfaces`",
+        "`sysrc ifconfig_enp0s8=\"192.168.26.10/24\"` y reiniciar"
+      ],
+      "answer": [1],
+      "why": "En Rocky la red se gestiona de forma nativa con NetworkManager: se modifica la conexión con `nmcli`, se recarga y se levanta.",
+      "whyNot": {
+        "0": "`/etc/rc.conf` con `ifconfig_<interfaz>` es el método de FreeBSD.",
+        "2": "`service netif` es de FreeBSD y `/etc/network/interfaces` es el fichero de Debian.",
+        "3": "`sysrc` edita `/etc/rc.conf`, que es de FreeBSD."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l01"
+    },
+    {
+      "id": "p2a-t03",
+      "q": "En Rocky, `ip r` muestra dos líneas `default via`: una por `enp0s3` y otra por `enp0s8`. Según la práctica, ¿qué está mal?",
+      "options": [
+        "Nada: con dos tarjetas lo normal son dos puertas de enlace",
+        "Falta la ruta 192.168.26.0/24, que debe ir por `enp0s3`",
+        "La ruta por defecto debería salir por `enp0s8`, la Host-Only",
+        "`enp0s8` no debe tener puerta de enlace; solo la lleva `enp0s3`"
+      ],
+      "answer": [3],
+      "why": "Para evitar tráfico asimétrico, solo la interfaz NAT (`enp0s3`) lleva gateway, hacia 10.0.2.1. La Host-Only va en enlace directo, sin puerta de enlace.",
+      "whyNot": {
+        "0": "La práctica exige un gateway único para evitar asimetría de tráfico.",
+        "1": "La subred 192.168.26.0/24 se gestiona en enlace directo por `enp0s8`, no por la NAT.",
+        "2": "La salida a Internet es por la NAT; la Host-Only solo comunica anfitrión y VMs."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l01"
+    },
+    {
+      "id": "p2a-t04",
+      "q": "La práctica sustituye `netstat -tunlp` por su equivalente de iproute2. ¿Cuál es?",
+      "options": ["`ip n`", "`ss -tunlp`", "`sockstat -4l`", "`ip r`"],
+      "answer": [1],
+      "why": "`ss` (Socket Statistics) es el relevo de `netstat` en iproute2 y admite las mismas letras `-tunlp`.",
+      "whyNot": {
+        "0": "`ip n` sustituye a `arp -n`: muestra la caché de vecinos.",
+        "2": "`sockstat -4l` es la herramienta nativa de FreeBSD, no de iproute2.",
+        "3": "`ip r` sustituye a `route -n`: muestra la tabla de rutas."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l02"
+    },
+    {
+      "id": "p2a-t05",
+      "q": "En FreeBSD, `service sshd start` funciona, pero tras reiniciar sshd no arranca. ¿Qué te falta?",
+      "options": [
+        "`systemctl enable sshd`",
+        "`service sshd restart`",
+        "`sysrc sshd_enable=\"YES\"`",
+        "`sockstat -4l` tras el arranque"
+      ],
+      "answer": [2],
+      "why": "En FreeBSD el arranque automático se habilita en `/etc/rc.conf`, y `sysrc` escribe ahí la variable `sshd_enable=\"YES\"`.",
+      "whyNot": {
+        "0": "`systemctl` es de systemd, en Linux; FreeBSD no lo usa.",
+        "1": "Reinicia el servicio ahora, pero no lo deja habilitado para el siguiente arranque.",
+        "3": "Solo lista los puertos IPv4 en escucha; no habilita nada."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l02"
+    },
+    {
+      "id": "p2a-t06",
+      "q": "Señala las DOS herramientas que la práctica usa para listar los puertos en escucha: una en Rocky y otra en FreeBSD.",
+      "options": ["`ss -tunlp`", "`ip n`", "`sockstat -4l`", "`systemctl status`"],
+      "answer": [0, 2],
+      "why": "En Rocky se usa `ss -tunlp` (iproute2) y en FreeBSD `sockstat -4l`; ambas muestran proceso, PID y puerto en escucha.",
+      "whyNot": {
+        "1": "`ip n` muestra la caché ARP, no los sockets.",
+        "3": "Dice si el servicio está activo, pero no enseña la tabla de sockets."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l02"
+    },
+    {
+      "id": "p2a-t07",
+      "q": "¿En qué fichero del servidor guarda OpenSSH las claves públicas de los usuarios autorizados a entrar?",
+      "options": [
+        "`~/.ssh/known_hosts`",
+        "`~/.ssh/id_rsa.pub`",
+        "`/etc/ssh/sshd_config`",
+        "`~/.ssh/authorized_keys`"
+      ],
+      "answer": [3],
+      "why": "`~/.ssh/authorized_keys`, en el home del usuario del servidor, contiene las claves públicas con las que ese usuario puede entrar.",
+      "whyNot": {
+        "0": "`known_hosts` está en el cliente y guarda claves de servidores.",
+        "1": "Es tu clave pública en el cliente; su contenido es lo que se copia a `authorized_keys`.",
+        "2": "Es la configuración global del demonio, no la lista de claves."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l03"
+    },
+    {
+      "id": "p2a-t08",
+      "q": "La práctica pide un par de claves RSA de 4096 bits. ¿Qué ejecutas en el cliente?",
+      "options": [
+        "`ssh-keygen -t rsa -b 4096`",
+        "`ssh-copy-id -t rsa -b 4096`",
+        "`ssh-keygen -l -f 4096`",
+        "`ssh-keygen -R rsa -b 4096`"
+      ],
+      "answer": [0],
+      "why": "`ssh-keygen` genera el par: `-t rsa` fija el algoritmo y `-b 4096` la longitud en bits.",
+      "whyNot": {
+        "1": "`ssh-copy-id` instala una clave existente en el servidor; no genera claves.",
+        "2": "`-l -f` muestra la huella de una clave existente.",
+        "3": "`-R` borra la entrada de un servidor en `known_hosts`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l03"
+    },
+    {
+      "id": "p2a-t09",
+      "q": "¿Qué permisos exige la práctica en el servidor para el directorio `~/.ssh` y para el fichero `authorized_keys`?",
+      "options": [
+        "755 para `.ssh` y 644 para `authorized_keys`",
+        "700 para `.ssh` y 600 para `authorized_keys`",
+        "600 para `.ssh` y 700 para `authorized_keys`",
+        "700 para `.ssh` y 644 para `authorized_keys`"
+      ],
+      "answer": [1],
+      "why": "`.ssh` con 700 (rwx------) y `authorized_keys` con 600 (rw-------): solo el propietario. Si el grupo u otros tienen acceso, OpenSSH rechaza la clave.",
+      "whyNot": {
+        "0": "Con 755 y 644 el grupo y otros pueden leer: OpenSSH rechaza la autenticación por clave.",
+        "2": "Están intercambiados: un directorio sin permiso de ejecución no se puede atravesar.",
+        "3": "644 es el permiso de `id_rsa.pub` y `known_hosts`, no de `authorized_keys`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l03"
+    },
+    {
+      "id": "p2a-t10",
+      "q": "Quieres dejar el SSH de Rocky solo con claves sin quedarte fuera. ¿Qué orden sigue la práctica?",
+      "options": [
+        "Poner `PasswordAuthentication no`, reiniciar `sshd` y después ejecutar `ssh-copy-id`",
+        "Copiar `id_rsa` al servidor y luego poner `PubkeyAuthentication no`",
+        "Instalar la pública, probar con `ssh -i` y luego `PasswordAuthentication no`",
+        "Poner `PermitRootLogin no` y borrar `known_hosts` para forzar las claves"
+      ],
+      "answer": [2],
+      "why": "La práctica empieza con `PasswordAuthentication yes`, despliega la clave, comprueba que entra con `ssh -i ~/.ssh/id_rsa` y solo después cambia a `no`.",
+      "whyNot": {
+        "0": "`ssh-copy-id` pide la contraseña del usuario para instalar la clave; si ya la has desactivado, te quedas sin forma de copiarla.",
+        "1": "La privada nunca se copia, y desactivar `PubkeyAuthentication` impediría justo el acceso por clave.",
+        "3": "`PermitRootLogin` solo afecta a root, y `known_hosts` sirve para validar servidores."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l03"
+    },
+    {
+      "id": "p2a-t11",
+      "q": "¿Qué directiva de `sshd_config` hace que solo puedan entrar `adminprofesor` y `alumno1`?",
+      "options": [
+        "`PermitRootLogin adminprofesor alumno1`",
+        "`AllowUsers adminprofesor alumno1`",
+        "`MaxAuthTries adminprofesor alumno1`",
+        "`PubkeyAuthentication adminprofesor alumno1`"
+      ],
+      "answer": [1],
+      "why": "`AllowUsers` es una lista blanca: solo los usuarios nombrados pueden iniciar sesión, aunque otros pongan bien su contraseña.",
+      "whyNot": {
+        "0": "`PermitRootLogin` solo decide si root puede entrar directamente (en la práctica, `no`).",
+        "2": "`MaxAuthTries` fija el número de intentos fallidos por conexión (3).",
+        "3": "`PubkeyAuthentication` activa o desactiva la clave pública (`yes`/`no`)."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l04"
+    },
+    {
+      "id": "p2a-t12",
+      "q": "Has editado `/etc/ssh/sshd_config` y no quieres dejar el servidor inoperativo al reiniciar. ¿Qué compruebas antes?",
+      "options": [
+        "`systemctl status sshd`",
+        "`ssh -t 192.168.26.10`",
+        "`sshd -t`",
+        "`firewall-cmd --list-services`"
+      ],
+      "answer": [2],
+      "why": "`sshd -t` valida la sintaxis del fichero de configuración; si no muestra nada, es correcta.",
+      "whyNot": {
+        "0": "Enseña el estado del servicio actual, pero no valida el fichero que acabas de editar.",
+        "1": "Es una conexión con el cliente `ssh`; no revisa la configuración del servidor.",
+        "3": "Lista los servicios abiertos en el cortafuegos, no la sintaxis de `sshd`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l04"
+    },
+    {
+      "id": "p2a-t13",
+      "q": "Para las evidencias de la memoria, `linux.log` debe recoger información detallada de `sshd`. ¿Qué directiva lo consigue?",
+      "options": [
+        "`SyslogFacility AUTH`",
+        "`LogLevel DEBUG`",
+        "`MaxAuthTries 3`",
+        "`PermitRootLogin no`"
+      ],
+      "answer": [1],
+      "why": "`LogLevel DEBUG` sube el nivel de detalle de los registros de `sshd`, que luego se extraen a `linux.log`.",
+      "whyNot": {
+        "0": "Indica la categoría de syslog a la que se envían los mensajes, no su nivel de detalle.",
+        "2": "Limita los intentos fallidos de autenticación por conexión.",
+        "3": "Prohíbe el inicio de sesión directo como root."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l04"
+    },
+    {
+      "id": "p2a-t14",
+      "q": "¿Dónde está el fichero `known_hosts` y para qué sirve?",
+      "options": [
+        "En el servidor; autentica a los usuarios que entran",
+        "En el cliente; guarda claves de host de servidores",
+        "En el servidor; guarda las claves de host propias en `/etc/ssh`",
+        "En el cliente; guarda la clave privada del usuario"
+      ],
+      "answer": [1],
+      "why": "`~/.ssh/known_hosts` está en el cliente: guarda la clave pública de host de cada servidor para comprobar en cada conexión que es el mismo.",
+      "whyNot": {
+        "0": "Eso describe `authorized_keys`.",
+        "2": "Las claves de host del servidor son `/etc/ssh/ssh_host_rsa_key(.pub)`, no `known_hosts`.",
+        "3": "La clave privada del usuario es `~/.ssh/id_rsa`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l05"
+    },
+    {
+      "id": "p2a-t15",
+      "q": "Al conectar sale «Offending RSA key in /home/usuario/.ssh/known_hosts:4». ¿Qué te está diciendo exactamente?",
+      "options": [
+        "Que la línea 4 del `authorized_keys` del servidor tiene un formato incorrecto",
+        "Que la clave de host de la línea 4 de tu `known_hosts` no coincide",
+        "Que tu clave privada tiene permisos 4 y debe tener 600",
+        "Que has superado los intentos de `MaxAuthTries`"
+      ],
+      "answer": [1],
+      "why": "El cliente compara la clave de host recibida con la guardada; la entrada problemática es la línea 4 de su `known_hosts`. Se limpia con `ssh-keygen -R`.",
+      "whyNot": {
+        "0": "El aviso habla del `known_hosts` del cliente, no de `authorized_keys`, y ocurre antes de autenticar al usuario.",
+        "2": "El `:4` es el número de línea del fichero, no un permiso.",
+        "3": "Superar `MaxAuthTries` da un error de autenticación, no un aviso de clave de host."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l05"
+    },
+    {
+      "id": "p2a-t16",
+      "q": "¿En qué fichero y con qué directiva se desactiva Wayland para que VNC y XRDP trabajen sobre X11?",
+      "options": [
+        "`/etc/xrdp/xrdp.ini`, con `WaylandEnable=false` en `[Globals]`",
+        "`~/.vnc/config`, con `session=x11` y `localhost=0`",
+        "`/etc/gdm/custom.conf`, con `WaylandEnable=false`",
+        "`/etc/tigervnc/vncserver.users`, con `:1=x11`"
+      ],
+      "answer": [2],
+      "why": "Es GDM quien decide el servidor gráfico: `WaylandEnable=false` en la sección `[daemon]` de `/etc/gdm/custom.conf`, y después `systemctl restart gdm`.",
+      "whyNot": {
+        "0": "`xrdp.ini` configura puerto, cifrado y sesiones de XRDP, no el gestor de pantalla.",
+        "1": "`~/.vnc/config` define la sesión (`xfce` o `gnome`), la resolución y `localhost`.",
+        "3": "`vncserver.users` asigna displays a usuarios."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l06"
+    },
+    {
+      "id": "p2a-t17",
+      "q": "¿Por qué `tigervnc-server` puede dar pantalla negra si GNOME arranca con Wayland?",
+      "options": [
+        "Porque Wayland bloquea el puerto 5901 en firewalld",
+        "Porque Wayland aísla cada ventana y TigerVNC depende de X11",
+        "Porque Wayland solo admite conexiones de escritorio remoto por RDP",
+        "Porque `vncpasswd` no funciona bajo Wayland"
+      ],
+      "answer": [1],
+      "why": "En X11 un demonio con permisos podía leer el búfer de pantalla global; Wayland lo aísla y solo se accede por portales (D-Bus / PipeWire). Los servidores clásicos dependen de X11.",
+      "whyNot": {
+        "0": "Wayland no toca el cortafuegos; es un protocolo de pantalla.",
+        "2": "Wayland no tiene nada que ver con puertos de red, y XRDP también depende de X11.",
+        "3": "`vncpasswd` solo crea la contraseña de VNC; el fallo está en la captura de pantalla."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l06"
+    },
+    {
+      "id": "p2a-t18",
+      "q": "¿Qué puerto TCP abres en firewalld para el servidor RDP (XRDP) de la práctica?",
+      "options": ["5901", "3260", "22", "3389"],
+      "answer": [3],
+      "why": "XRDP escucha en el TCP 3389, el puerto que fija `port=3389` en `/etc/xrdp/xrdp.ini`.",
+      "whyNot": {
+        "0": "5901 es VNC en el display `:1`.",
+        "1": "3260 es iSCSI.",
+        "2": "22 es SSH."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t19",
+      "q": "En Rocky quieres que la pantalla `:1` de VNC sea de `adminprofesor`. ¿Qué fichero editas?",
+      "options": [
+        "`~/.vnc/config` de adminprofesor",
+        "`/etc/tigervnc/vncserver.users`",
+        "`/etc/xrdp/xrdp.ini`",
+        "`/etc/gdm/custom.conf`"
+      ],
+      "answer": [1],
+      "why": "En TigerVNC el mapeo display–usuario se hace en `/etc/tigervnc/vncserver.users`, con líneas como `:1=adminprofesor`.",
+      "whyNot": {
+        "0": "`~/.vnc/config` define sesión, resolución y `localhost`, no qué usuario tiene cada display.",
+        "2": "Es la configuración de XRDP, no de VNC.",
+        "3": "Es la configuración de GDM (por ejemplo, `WaylandEnable`)."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t20",
+      "q": "Un compañero dice que RDP y VNC transmiten lo mismo. ¿Qué diferencia recoge la práctica?",
+      "options": [
+        "VNC manda primitivas de dibujo y RDP rectángulos de píxeles",
+        "RDP manda primitivas de dibujo; VNC, rectángulos de píxeles",
+        "Los dos mandan píxeles, pero RDP siempre cifra con SSH",
+        "VNC trae cliente nativo en Windows y RDP necesita instalar RealVNC"
+      ],
+      "answer": [1],
+      "why": "RDP envía primitivas de dibujo que el cliente pinta (menos ancho de banda) y Windows trae `mstsc.exe`. VNC (RFB) envía rectángulos de píxeles y necesita un visor aparte.",
+      "whyNot": {
+        "0": "Está al revés: los píxeles son de VNC y las primitivas de RDP.",
+        "2": "RDP cifra con TLS / RDP Security Layer; el túnel SSH se aconseja para VNC.",
+        "3": "Está al revés: el nativo en Windows es el cliente RDP."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l07"
+    },
+    {
+      "id": "p2a-t21",
+      "q": "¿Por qué puerto TCP viaja iSCSI entre Rocky y FreeNAS?",
+      "options": ["3389", "3260", "5901", "22"],
+      "answer": [1],
+      "why": "iSCSI usa el TCP 3260: es el puerto del Portal en FreeNAS y el que aparece en la salida del discovery (`192.168.26.20:3260,1`).",
+      "whyNot": {
+        "0": "3389 es RDP (XRDP).",
+        "2": "5901 es VNC en el display `:1`.",
+        "3": "22 es SSH."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l08"
+    },
+    {
+      "id": "p2a-t22",
+      "q": "En el montaje iSCSI de la práctica, ¿qué papel tiene cada máquina?",
+      "options": [
+        "Rocky es el target y FreeNAS el initiator",
+        "Rocky es el initiator y FreeNAS el target",
+        "Las dos son targets y se reparten las LUN",
+        "FreeNAS es el initiator porque inicia la conexión TCP"
+      ],
+      "answer": [1],
+      "why": "FreeNAS/TrueNAS publica el almacenamiento en LUN (target); Rocky inicia las peticiones de E/S SCSI hacia él (initiator).",
+      "whyNot": {
+        "0": "Está al revés: quien ofrece el disco es el target.",
+        "2": "Rocky no publica almacenamiento; lo consume.",
+        "3": "La conexión la inicia el cliente Rocky, que por eso se llama initiator."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l08"
+    },
+    {
+      "id": "p2a-t23",
+      "q": "FreeNAS exige autenticación CHAP. ¿Dónde pones `node.session.auth.authmethod = CHAP` con el usuario y la contraseña?",
+      "options": [
+        "`/etc/iscsi/initiatorname.iscsi`",
+        "`/etc/iscsi/iscsid.conf`",
+        "`/etc/fstab`",
+        "`/etc/ssh/sshd_config`"
+      ],
+      "answer": [1],
+      "why": "`/etc/iscsi/iscsid.conf` guarda los parámetros de sesión, los tiempos de espera y las credenciales CHAP (también se pueden asignar al nodo con `iscsiadm`).",
+      "whyNot": {
+        "0": "Solo contiene el IQN local (`InitiatorName=`).",
+        "2": "`fstab` monta el sistema de archivos; no autentica la sesión iSCSI.",
+        "3": "Es la configuración del servidor SSH."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l08"
+    },
+    {
+      "id": "p2a-t24",
+      "q": "¿Qué comando pregunta a FreeNAS (192.168.26.20) qué targets tiene autorizados para tu cliente?",
+      "options": [
+        "`iscsiadm -m node -T iqn.2005-10.org.freenas:ctl.target1 --login`",
+        "`iscsiadm -m session -P 1`",
+        "`iscsiadm -m discovery -t sendtargets -p 192.168.26.20`",
+        "`iscsiadm -m node -o update -n node.startup -v automatic`"
+      ],
+      "answer": [2],
+      "why": "El modo `discovery` con tipo `sendtargets` y `-p` con la IP del servidor devuelve los targets autorizados para tu IP o IQN.",
+      "whyNot": {
+        "0": "Eso hace login en un target ya descubierto.",
+        "1": "Lista las sesiones activas, que solo existen tras el login.",
+        "3": "Configura el auto-login del nodo; no descubre nada."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l09"
+    },
+    {
+      "id": "p2a-t25",
+      "q": "El disco iSCSI funciona, pero tras reiniciar Rocky no vuelve a conectarse. ¿Qué configura la práctica para evitarlo?",
+      "options": [
+        "Volver a ejecutar el discovery desde `/etc/rc.conf` en cada arranque",
+        "`node.startup` en `automatic` y habilitar `iscsid` e `iscsi`",
+        "Añadir `--login` a la línea de `/etc/fstab`",
+        "Abrir el 3260 con `firewall-cmd` sin `--permanent`"
+      ],
+      "answer": [1],
+      "why": "Con `iscsiadm -m node -T … -p … -o update -n node.startup -v automatic` el nodo hace login solo, y `systemctl enable --now iscsid iscsi` deja los servicios en el arranque.",
+      "whyNot": {
+        "0": "`/etc/rc.conf` es de FreeBSD, y el discovery no conecta el disco.",
+        "2": "`--login` es una opción de `iscsiadm`, no de `fstab`; en `fstab` va `_netdev`.",
+        "3": "Sin `--permanent` la regla se pierde al reiniciar, y no reconecta la sesión."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l09"
+    },
+    {
+      "id": "p2a-t26",
+      "q": "¿Qué hace la opción `_netdev` en la línea de `/etc/fstab` del disco iSCSI?",
+      "options": [
+        "Formatea el disco en XFS si no tiene sistema de archivos",
+        "Que no se monte hasta que la red e `iscsid` estén operativos",
+        "Hace login en el target iSCSI justo antes de montar el disco",
+        "Monta el disco en solo lectura para proteger los datos"
+      ],
+      "answer": [1],
+      "why": "`_netdev` avisa a systemd de que el sistema de archivos depende de la red; sin ella intentaría montarlo antes de tener red y el arranque se colgaría en modo rescate.",
+      "whyNot": {
+        "0": "El formateo se hace aparte con `mkfs.xfs`; `fstab` no formatea.",
+        "2": "El login lo hace `iscsiadm` (o el auto-login del nodo), no `fstab`.",
+        "3": "No cambia el modo de acceso; la práctica usa `defaults,_netdev`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l10"
+    },
+    {
+      "id": "p2a-t27",
+      "q": "¿Qué orden crea el RAID 5 de la práctica con los cuatro discos `sdb` a `sde`?",
+      "options": [
+        "`mdadm --create --verbose /dev/md0 --level=5 --raid-devices=4 /dev/sdb /dev/sdc /dev/sdd /dev/sde`",
+        "`mdadm --manage /dev/md0 --add /dev/sdb /dev/sdc /dev/sdd /dev/sde`",
+        "`mdadm --create /dev/md0 --level=4 --raid-devices=5 /dev/sdb /dev/sdc /dev/sdd /dev/sde`",
+        "`mdadm --detail --scan --level=5 /dev/sdb /dev/sdc /dev/sdd /dev/sde`"
+      ],
+      "answer": [0],
+      "why": "`--create` crea el dispositivo `/dev/md0`, `--level=5` fija el nivel y `--raid-devices=4` el número de discos activos, seguido de la lista de miembros.",
+      "whyNot": {
+        "1": "`--manage … --add` añade discos a una matriz que ya existe.",
+        "2": "Nivel 4 concentra la paridad en un disco, y declara 5 dispositivos para cuatro discos.",
+        "3": "`--detail --scan` genera la línea `ARRAY` de una matriz existente; no crea nada."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l11"
+    },
+    {
+      "id": "p2a-t28",
+      "q": "Tras reiniciar, tu RAID aparece como `/dev/md127` en lugar de `/dev/md0`. ¿Qué paso te saltaste?",
+      "options": [
+        "`mkfs.xfs /dev/md0`",
+        "`systemctl enable --now mdmonitor` en el arranque",
+        "`mdadm --detail --scan >> /etc/mdadm.conf`",
+        "Poner `_netdev` en la línea de `/etc/fstab`"
+      ],
+      "answer": [2],
+      "why": "El arranque necesita la firma (UUID) de la matriz en `/etc/mdadm.conf` para ensamblarla con su nombre; sin ella puede renombrarla a `/dev/md127` o no ensamblarla.",
+      "whyNot": {
+        "0": "El formato afecta al sistema de archivos, no al nombre con que se ensambla la matriz.",
+        "1": "`mdmonitor` vigila los discos y avisa por correo; no ensambla la matriz.",
+        "3": "`_netdev` es para discos que dependen de la red, como iSCSI; el RAID local no lo usa."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l11"
+    },
+    {
+      "id": "p2a-t29",
+      "q": "`cat /proc/mdstat` muestra `[4/3] [_UUU]` y `sdb[0](F)`. ¿En qué estado está la matriz?",
+      "options": [
+        "Perdida: hay que restaurar desde la copia de seguridad",
+        "Degradada: un disco falló, pero los datos siguen accesibles",
+        "Sana: el guion bajo `_` indica un disco de reserva en espera",
+        "Sincronizando por primera vez tras `--create`"
+      ],
+      "answer": [1],
+      "why": "`[4/3]` significa 3 discos activos de 4 y `_` marca el hueco del disco con `(F)`. RAID 5 sigue sirviendo los datos recalculando la paridad al vuelo.",
+      "whyNot": {
+        "0": "RAID 5 tolera un disco caído; solo se pierde si falla un segundo antes de reconstruir.",
+        "2": "Sana sería `[4/4] [UUUU]`; el `(F)` marca un disco defectuoso.",
+        "3": "La sincronización inicial no marca ningún disco con `(F)`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l12"
+    },
+    {
+      "id": "p2a-t30",
+      "q": "`sdb` está marcado como `(F)` en `/dev/md0`. Señala las DOS órdenes que lo sustituyen por `/dev/sdf`.",
+      "options": [
+        "`mdadm --manage /dev/md0 --remove /dev/sdb`",
+        "`mdadm --create /dev/md0 --level=5 /dev/sdf`",
+        "`mdadm --manage /dev/md0 --add /dev/sdf`",
+        "`mdadm --detail --scan >> /etc/mdadm.conf`"
+      ],
+      "answer": [0, 2],
+      "why": "Primero se retira el disco defectuoso con `--remove` y después se añade el reemplazo con `--add`; el kernel reconstruye la paridad sobre `sdf`.",
+      "whyNot": {
+        "1": "`--create` crearía una matriz nueva y destruiría los datos.",
+        "3": "Guarda la firma del array para el arranque; no cambia ningún disco."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l12"
+    },
+    {
+      "id": "p2a-t31",
+      "q": "¿Qué guarda una copia diferencial?",
+      "options": [
+        "Todo, cada vez",
+        "Lo cambiado desde la última copia de cualquier tipo",
+        "Lo cambiado desde la última copia completa",
+        "Solo los ficheros borrados desde la última completa"
+      ],
+      "answer": [2],
+      "why": "La diferencial toma siempre como referencia la última copia completa; para restaurar bastan esa completa y la última diferencial.",
+      "whyNot": {
+        "0": "Esa es la copia completa o absoluta.",
+        "1": "Esa es la incremental, que obliga a aplicar todas en orden al restaurar.",
+        "3": "Copia lo creado o modificado, no un registro de borrados."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l13"
+    },
+    {
+      "id": "p2a-t32",
+      "q": "En `/root/backup.sh`, ¿qué opción de `tar` hace que la copia diferencial solo incluya lo modificado después del último sábado?",
+      "options": ["`-z`", "`-t`", "`-N`", "`-v`"],
+      "answer": [2],
+      "why": "`-N` (`--newer`) con la fecha de `date -d \"last sat\" +%Y%m%d` hace que `tar` solo meta lo cambiado después de esa fecha.",
+      "whyNot": {
+        "0": "`-z` comprime con gzip para generar el `.tgz`.",
+        "1": "`-t` lista el contenido de un archivo, como en `tar -ztvf`.",
+        "3": "`-v` solo muestra los ficheros que va procesando."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2a-l13"
+    },
+    {
+      "id": "p2a-t33",
+      "q": "En la línea `0 1 * * 6 /bin/sh /root/backup.sh -a`, ¿cuándo se ejecuta la copia?",
+      "options": [
+        "El día 1 de cada mes a las 06:00",
+        "Los sábados a la 01:00",
+        "Los domingos a la 01:00",
+        "Cada día a las 01:06"
+      ],
+      "answer": [1],
+      "why": "Minuto 0, hora 1, cualquier día del mes y mes, y día de la semana 6: los sábados a la 01:00.",
+      "whyNot": {
+        "0": "El segundo campo es la hora y el tercero el día del mes (aquí `*`).",
+        "2": "El domingo es 0 o 7, no 6.",
+        "3": "El 6 está en el campo de día de la semana, no en el de minutos."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2a-l14"
+    },
+    {
+      "id": "p2a-t34",
+      "q": "Señala los DOS valores que representan el domingo en el campo de día de la semana de crontab.",
+      "options": ["`0`", "`1`", "`6`", "`7`"],
+      "answer": [0, 3],
+      "why": "En crontab el día de la semana admite 0 o 7 para el domingo; 1 es lunes y 6 sábado.",
+      "whyNot": {
+        "1": "1 es el lunes.",
+        "2": "6 es el sábado, el día de la copia absoluta."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2a-l14"
+    }
+  ]
+}

@@ -1,0 +1,2203 @@
+{
+  "id": "cap02",
+  "order": 2,
+  "block": "bases",
+  "short": "Cap. 2",
+  "title": "Mantenimiento del sistema",
+  "summary": "Avisar a los usuarios, copias de seguridad con tar, rsync y dd, compilar desde fuentes y medir memoria y CPU con free, vmstat y sar.",
+  "lessons": [
+    {
+      "id": "cap02-l01",
+      "title": "write y wall: solo si la terminal acepta",
+      "concept": "Sabrás qué comandos escriben en terminales ajenas y por qué a veces el mensaje no llega.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Mandas un wall a todo el servidor y a tu compañera no le llega. No está desconectada: tiene la puerta cerrada.",
+          "visual": {
+            "type": "hook",
+            "text": "Envías un `wall` a todos y a ella no le llega",
+            "sub": "Y sigue conectada"
+          }
+        },
+        {
+          "say": "Hay dos comandos que escriben en terminales ajenas. Write le pasa una nota a una persona; wall, de write all, se la grita a todas.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "write",
+              "points": [
+                "Mensaje a **un** usuario",
+                "Usuario y terminal: `write chris tty2`"
+              ]
+            },
+            "right": {
+              "title": "wall",
+              "points": [
+                "Mensaje a **todas** las terminales",
+                "Viene de «write all»"
+              ]
+            },
+            "verdict": "Los dos terminan el texto con `Ctrl+D`"
+          }
+        },
+        {
+          "say": "La puerta es mesg. Sin nada te dice cómo está; con la i griega aceptas mensajes y con la ene los rechazas.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mesg"
+              },
+              {
+                "out": "is n"
+              },
+              {
+                "cmd": "mesg y"
+              },
+              {
+                "note": "Ahora tu terminal acepta `write` y `wall`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para verlos a todos, who con te mayúscula: un más acepta, un menos rechaza y una interrogación está en el escritorio gráfico.",
+          "visual": {
+            "type": "table",
+            "title": "Salida de `who -T`",
+            "headers": [
+              "Signo",
+              "Significa"
+            ],
+            "rows": [
+              [
+                "+",
+                "acepta mensajes"
+              ],
+              [
+                "-",
+                "no los acepta"
+              ],
+              [
+                "?",
+                "escritorio gráfico"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Solo llega si estás en una terminal, real o emulada, y con los mensajes en sí. Para el escritorio gráfico está notify send.",
+          "visual": {
+            "type": "list",
+            "title": "Para que llegue un `wall`",
+            "items": [
+              "Estar en una terminal: **tty** o **pts**",
+              "Tenerla abierta a mensajes: `mesg y`",
+              "Solo en el escritorio gráfico → `notify-send`"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: mesg no envía nada. Solo consulta o cambia la puerta. Los que envían son write y wall.",
+          "visual": {
+            "type": "trap",
+            "text": "`mesg` no envía mensajes: solo abre o cierra tu terminal",
+            "why": "Los que escriben en terminales ajenas son `write` (a una) y `wall` (a todas)"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l01-q",
+        "q": "Un usuario trabaja en `pts/1` y en `who -T` aparece con `-`. Le envías un `wall`. ¿Qué ocurre?",
+        "options": [
+          "Le llega igual: `wall` no mira el ajuste de `mesg`",
+          "No le llega: su terminal no acepta mensajes",
+          "Le llega como globo de notificación del escritorio",
+          "No le llega: `wall` solo alcanza las tty, no las pts"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El `-` de `who -T` significa que esa terminal tiene `mesg n`. Un `wall` solo llega a terminales con los mensajes permitidos.",
+        "whyNot": {
+          "0": "Quien se salta `mesg` es el aviso de `shutdown`, no `wall`.",
+          "2": "Los globos de notificación son cosa de `notify-send`; `wall` escribe en terminales.",
+          "3": "`wall` llega tanto a tty como a pts (terminales emuladas); el problema aquí es el `-`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l01"
+      }
+    },
+    {
+      "id": "cap02-l02",
+      "title": "shutdown: apagar avisando (o no)",
+      "concept": "Sabrás qué opción de shutdown cancela, cuál solo avisa sin apagar y cuál apaga sin avisar.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este comando avisa a todos de que el sistema se apaga, y luego no apaga nada.",
+          "visual": {
+            "type": "hook",
+            "text": "`shutdown` avisa de que se apaga… y no apaga nada",
+            "sub": "Depende de una sola letra"
+          }
+        },
+        {
+          "say": "Shutdown apaga y avisa a la vez. Le dices qué hacer, cuándo y el mensaje. Aquí, con la pe mayúscula, apaga dentro de cinco minutos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "shutdown -P +5 \"Por favor, cerrad sesión.\"",
+            "parts": [
+              {
+                "token": "-P",
+                "label": "power off: apagar (`-r` reinicia)"
+              },
+              {
+                "token": "+5",
+                "label": "dentro de 5 minutos (`now` = ya)"
+              },
+              {
+                "token": "\"Por favor, cerrad sesión.\"",
+                "label": "el aviso que reciben las terminales"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ahora las tres que caen. La ka avisa y bloquea los logins nuevos, pero no apaga. No wall apaga sin avisar. Y la ce cancela.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Opción",
+              "Avisa",
+              "Apaga"
+            ],
+            "rows": [
+              [
+                "-k",
+                "sí, y cierra logins",
+                "no"
+              ],
+              [
+                "--no-wall",
+                "no",
+                "sí"
+              ],
+              [
+                "-c",
+                "sí, de la cancelación",
+                "cancela el apagado"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Fíjate: con la ka el mensaje es idéntico al de un apagado de verdad. Pero no echa a nadie y el sistema sigue encendido.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "shutdown -k +20 \"Please log out...\"",
+                "root": true
+              },
+              {
+                "out": "The system is going down for maintenance in 20 minutes!"
+              },
+              {
+                "note": "…y el sistema sigue encendido"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Detalle de examen: el aviso de shutdown se salta mesg. Llega aunque la terminal tenga los mensajes cerrados, pero solo a terminales.",
+          "visual": {
+            "type": "fact",
+            "big": "mesg n",
+            "label": "no frena el aviso de `shutdown`",
+            "sub": "`wall` sí lo respeta; ninguno llega al escritorio gráfico"
+          }
+        },
+        {
+          "say": "Y la trampa: si apagaste sin avisar y cancelas con la ce a secas, la cancelación sí avisa. Añade también no wall.",
+          "visual": {
+            "type": "trap",
+            "text": "Programaste con `--no-wall`: `shutdown -c` a secas sí avisa de la cancelación",
+            "why": "Para cancelar en silencio: `shutdown -c --no-wall`. Cancelar con `Ctrl+C` tampoco avisa"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l02-q",
+        "q": "Un compañero ejecuta `sudo shutdown -k +20 \"Mantenimiento\"`. ¿Qué consigue?",
+        "options": [
+          "Que el sistema se apague en 20 minutos sin avisar",
+          "Cancelar un apagado que ya estaba programado",
+          "Echar a los usuarios conectados a los 20 minutos",
+          "Que los usuarios reciban el aviso, pero sin apagar"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`-k` envía el mensaje de apagado y bloquea los logins nuevos, pero no apaga el sistema ni obliga a nadie a salir.",
+        "whyNot": {
+          "0": "Apagar sin avisar es `--no-wall`; `-k` hace justo lo contrario: avisa y no apaga.",
+          "1": "Cancelar un apagado programado es `-c`.",
+          "2": "`-k` no fuerza a nadie a cerrar sesión."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l02"
+      }
+    },
+    {
+      "id": "cap02-l03",
+      "title": "issue antes de entrar, motd después",
+      "concept": "Sabrás en qué fichero va un aviso según deba verse antes o después de iniciar sesión.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Pones el aviso legal de uso no autorizado y todos lo leen cuando ya han entrado. Lo has metido en el fichero equivocado.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu aviso legal llega cuando el usuario ya ha entrado",
+            "sub": "Está en el fichero equivocado"
+          }
+        },
+        {
+          "say": "El orden al entrar por consola: primero sale issue, luego usuario y contraseña, después motd y por fin el prompt.",
+          "visual": {
+            "type": "flow",
+            "title": "Login en una consola",
+            "steps": [
+              {
+                "label": "/etc/issue",
+                "sub": "antes de identificarse"
+              },
+              {
+                "label": "login y contraseña"
+              },
+              {
+                "label": "/etc/motd",
+                "sub": "ya dentro, antes del prompt"
+              },
+              {
+                "label": "prompt"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Por eso issue es el sitio del aviso legal y la política de acceso. Motd, el mensaje del día, se queda para avisos de eventos del sistema.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "/etc/issue",
+              "points": [
+                "Pantalla de login de las tty",
+                "Sitio del **aviso legal**",
+                "No admite comentarios: sale todo"
+              ]
+            },
+            "right": {
+              "title": "/etc/motd",
+              "points": [
+                "**Message Of The Day**",
+                "Tras iniciar sesión",
+                "Avisos de eventos del sistema"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Para accesos remotos está issue punto net. Por defecto solo lo usa Telnet; para SSH hay que activarlo en su configuración y reiniciar.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ssh/sshd_config",
+            "lines": [
+              "#Banner /etc/issue.net"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Quita la `#` y reinicia el servidor SSH"
+          }
+        },
+        {
+          "say": "Y ninguno de estos ficheros llega al escritorio gráfico: ahí el aviso se configura en el gestor de pantalla.",
+          "visual": {
+            "type": "fact",
+            "big": "GDM",
+            "label": "En el login gráfico, el aviso lo pone el gestor de pantalla",
+            "sub": "`issue`, `issue.net` y `motd` son del login en terminal"
+          }
+        },
+        {
+          "say": "En el examen: aviso legal al iniciar sesión es issue, porque se ve antes de entrar. Motd sale cuando ya estás dentro.",
+          "visual": {
+            "type": "trap",
+            "text": "Aviso legal «al iniciar sesión» → `/etc/issue`, no `/etc/motd`",
+            "why": "`issue` sale en la pantalla de login; `motd`, cuando el usuario ya ha entrado"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l03-q",
+        "q": "Quieres que quien entre por SSH vea un aviso legal antes de autenticarse. Ya lo tienes escrito en `/etc/issue.net`. ¿Qué te falta?",
+        "options": [
+          "Copiar el aviso también a `/etc/motd`",
+          "Nada: OpenSSH lee `/etc/issue.net` por defecto",
+          "Activar `Banner` en `sshd_config` y reiniciar SSH",
+          "Mandarlo con `wall` cada vez que alguien entre"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Por defecto `/etc/issue.net` solo se usa con Telnet. Para SSH hay que descomentar `Banner /etc/issue.net` en `/etc/ssh/sshd_config` y reiniciar el servidor.",
+        "whyNot": {
+          "0": "`motd` se muestra después de iniciar sesión, no antes.",
+          "1": "Por defecto solo lo usa Telnet; en SSH hay que activarlo.",
+          "3": "`wall` es un mensaje en vivo a terminales abiertas, no un aviso de login."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l03"
+      }
+    },
+    {
+      "id": "cap02-l04",
+      "title": "Medios de backup: del SSD a la cinta",
+      "concept": "Sabrás qué medio de backup elegir según dinero y velocidad, y cómo se maneja una cinta.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "El medio de backup más barato tiene que rebobinar para llegar a tu fichero. Y el más rápido es justo el más caro.",
+          "visual": {
+            "type": "hook",
+            "text": "El medio más barato tiene que rebobinar para leer",
+            "sub": "Y el más rápido es el que más cuesta"
+          }
+        },
+        {
+          "say": "Cada medio tiene su papel. La cinta es barata y fiable, pero secuencial. El óptico es portable y cabe poco. El disco duro local cae con el servidor.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Medio",
+              "Lo bueno",
+              "Lo malo"
+            ],
+            "rows": [
+              [
+                "Cinta",
+                "muy barata, fiable",
+                "acceso secuencial"
+              ],
+              [
+                "Óptico",
+                "barato, portable",
+                "poca capacidad"
+              ],
+              [
+                "HDD",
+                "barato por GB",
+                "local: cae con todo"
+              ],
+              [
+                "SSD",
+                "el más rápido",
+                "el más caro"
+              ]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "Así que, si sobra el dinero y quieres velocidad, SSD. La cinta, para archivar a largo plazo.",
+          "visual": {
+            "type": "fact",
+            "big": "SSD",
+            "label": "Si el dinero no importa y quieres el medio más rápido",
+            "sub": "NAS no es un medio: es una forma de conectar el almacenamiento"
+          }
+        },
+        {
+          "say": "En Linux la cinta es un fichero de dispositivo con dos nombres: uno rebobina solo al acabar, y el que empieza por ene, no.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "/dev/st0",
+              "points": [
+                "Rebobina **sola** al terminar",
+                "Cinta SCSI"
+              ]
+            },
+            "right": {
+              "title": "/dev/nst0",
+              "points": [
+                "**No** rebobina",
+                "La `n` viene de no rewind"
+              ]
+            },
+            "verdict": "Si empieza por `n` (`nst0`, `nht0`), no rebobina"
+          }
+        },
+        {
+          "say": "Tar escribe en la cinta como si fuera un fichero. Pero quien la controla, para rebobinar, avanzar o expulsar, es mt.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mt -f /dev/st0 status",
+                "root": true
+              },
+              {
+                "out": "BOT ONLINE"
+              },
+              {
+                "cmd": "tar -Jcvf /dev/st0 /home/chris",
+                "root": true
+              },
+              {
+                "note": "`tar` escribe en la cinta; `mt` la controla"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ni tar, ni dd, ni rsync manejan la cinta. El que la controla es mt, de magnetic tape.",
+          "visual": {
+            "type": "trap",
+            "text": "Para **controlar** la cinta no sirve `tar`: se usa `mt`",
+            "why": "`tar` lee y escribe el contenido; `mt` rebobina, avanza, borra y expulsa"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l04-q",
+        "q": "Vas a grabar tres backups seguidos en la misma cinta SCSI y no quieres que rebobine entre uno y otro. ¿Qué dispositivo usas?",
+        "options": [
+          "`/dev/nst0`",
+          "`/dev/st0`",
+          "`/dev/st1`",
+          "`/dev/sda`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "La `n` de `nst0` significa que no rebobina al terminar: el siguiente backup se graba a continuación.",
+        "whyNot": {
+          "1": "`st0` rebobina sola al acabar cada operación: el siguiente backup empezaría desde el principio.",
+          "2": "`st1` es otra unidad SCSI con auto-rebobinado; le pasa lo mismo que a `st0`.",
+          "3": "`sda` es el primer disco, no una unidad de cinta."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l04"
+      }
+    },
+    {
+      "id": "cap02-l05",
+      "title": "Full, incremental, diferencial y snapshot",
+      "concept": "Sabrás qué copia cada tipo de backup y qué necesitas para restaurar con cada uno.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Te dan una copia con lo cambiado desde el último completo. Puede ser de dos tipos, y los dos son correctos.",
+          "visual": {
+            "type": "hook",
+            "text": "«Desde el último completo» y puede ser de dos tipos",
+            "sub": "Y los dos son correctos"
+          }
+        },
+        {
+          "say": "El completo copia todo y restaura él solo, el más rápido. El incremental copia lo cambiado desde el último backup, de cualquier tipo. El diferencial, desde el último completo.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Tipo",
+              "Copia…",
+              "Para restaurar"
+            ],
+            "rows": [
+              [
+                "Full",
+                "todo, cambie o no",
+                "solo él"
+              ],
+              [
+                "Incremental",
+                "desde el último backup",
+                "full + todos"
+              ],
+              [
+                "Diferencial",
+                "desde el último full",
+                "full + el último"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Con incrementales, cada día guarda solo lo suyo. Crear es rapidísimo, pero restaurar exige el completo y todos los incrementales en orden.",
+          "visual": {
+            "type": "flow",
+            "title": "Incrementales, full el domingo",
+            "steps": [
+              {
+                "label": "Domingo: full"
+              },
+              {
+                "label": "Lunes",
+                "sub": "solo lo del lunes"
+              },
+              {
+                "label": "Martes",
+                "sub": "solo lo del martes"
+              },
+              {
+                "label": "Restaurar el martes",
+                "sub": "full + lunes + martes"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con diferenciales, cada día crece: el miércoles lleva lunes, martes y miércoles. Restauras con el completo y el último diferencial.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Incremental",
+              "points": [
+                "El más rápido de crear",
+                "Restaura: full + **todos**"
+              ]
+            },
+            "right": {
+              "title": "Diferencial",
+              "points": [
+                "Crece cada día",
+                "Restaura: full + **el último**"
+              ]
+            }
+          }
+        },
+        {
+          "say": "El snapshot hace un completo y luego copia solo los cambios, más una tabla de punteros. Es el método que usa rsync.",
+          "visual": {
+            "type": "fact",
+            "big": "Snapshot",
+            "label": "Un full, punteros (hard links) y después solo cambios",
+            "sub": "Permite volver a cualquier momento; lo usa `rsync`"
+          }
+        },
+        {
+          "say": "Vuelve al gancho: si el último backup fue el completo, las dos definiciones coinciden. Puede ser incremental o diferencial.",
+          "visual": {
+            "type": "trap",
+            "text": "«Lo cambiado desde el último full» puede ser incremental **y** diferencial",
+            "why": "Si el último backup fue el full, «desde el último backup» y «desde el último full» coinciden"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l05-q",
+        "q": "Haces un full el domingo e incrementales de lunes a jueves. El viernes falla el disco. ¿Qué necesitas para restaurar?",
+        "options": [
+          "El full y el incremental del jueves",
+          "El full y los cuatro incrementales, en orden",
+          "Solo el incremental del jueves",
+          "Solo el full del domingo"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Cada incremental guarda solo lo cambiado desde el backup anterior, así que hacen falta el full y todos los incrementales, en orden.",
+        "whyNot": {
+          "0": "Eso valdría con diferenciales; el incremental del jueves solo trae lo cambiado el jueves.",
+          "2": "Sin el full no tienes la base sobre la que aplicar los cambios.",
+          "3": "Perderías todo lo cambiado de lunes a jueves."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l05"
+      }
+    },
+    {
+      "id": "cap02-l06",
+      "title": "Qué directorios entran en el backup",
+      "concept": "Sabrás qué directorios se copian siempre, cuáles solo para una restauración completa y cuáles nunca.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si metes proc en tu backup, estás copiando algo que ni siquiera está en el disco. Lo genera el kernel en memoria.",
+          "visual": {
+            "type": "hook",
+            "text": "Copias `/proc` y guardas algo que no está en el disco",
+            "sub": "Hay directorios que nunca van al backup"
+          }
+        },
+        {
+          "say": "Lo que se copia siempre: la configuración, los datos de los usuarios, los programas añadidos y lo que guardan los servicios, con logs y correo.",
+          "visual": {
+            "type": "table",
+            "title": "Siempre",
+            "headers": [
+              "Directorio",
+              "Qué guarda"
+            ],
+            "rows": [
+              [
+                "/etc",
+                "configuración"
+              ],
+              [
+                "/home  /root",
+                "datos de usuarios"
+              ],
+              [
+                "/opt  /usr",
+                "programas"
+              ],
+              [
+                "/srv  /var",
+                "servicios y logs"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Los programas del propio sistema solo hacen falta si vas a restaurarlo todo desde un Linux live. Si reinstalas, ya vienen de serie.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Restauración total",
+              "points": [
+                "Además `/bin` `/sbin` `/lib`",
+                "Arrancas un live y restauras todo"
+              ]
+            },
+            "right": {
+              "title": "Config y datos",
+              "points": [
+                "Reinstalas Linux",
+                "Los programas del sistema ya vienen"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Y nunca: lo virtual, que el kernel genera en memoria, lo temporal y los puntos de montaje.",
+          "visual": {
+            "type": "list",
+            "title": "Nunca",
+            "items": [
+              "`/proc` `/sys`: virtuales, en memoria",
+              "`/run` `/tmp`: temporales",
+              "`/media` `/mnt`: puntos de montaje",
+              "`/lost+found`"
+            ]
+          }
+        },
+        {
+          "say": "En el examen: para una restauración completa van bin y home. Run y tmp no, aunque suenen a sistema: son temporales.",
+          "visual": {
+            "type": "trap",
+            "text": "Restauración completa: `/bin` y `/home` sí; `/run` y `/tmp` no",
+            "why": "`/run` y `/tmp` son temporales; `/bin` solo hace falta si no vas a reinstalar Linux"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l06-q",
+        "q": "Tu plan es reinstalar Linux y restaurar solo la configuración y los datos. ¿Qué directorio puedes dejar fuera del backup?",
+        "options": [
+          "`/etc`",
+          "`/srv`",
+          "`/home`",
+          "`/sbin`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`/sbin` (como `/bin` y `/lib`) son programas del propio sistema: al reinstalar Linux ya vuelven. Solo hacen falta para una restauración completa.",
+        "whyNot": {
+          "0": "`/etc` es la configuración: justo lo que quieres restaurar.",
+          "1": "`/srv` guarda datos de los servicios; se copia siempre.",
+          "2": "`/home` son los datos de los usuarios; se copia siempre."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l06"
+      }
+    },
+    {
+      "id": "cap02-l07",
+      "title": "tar: z, j y J para comprimir",
+      "concept": "Sabrás qué opción de tar usa cada compresor y escribirla en sus tres estilos.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tar junta muchos ficheros en uno, pero por sí solo no comprime nada: el archivo ocupa lo mismo. Comprimir es una letra aparte.",
+          "visual": {
+            "type": "hook",
+            "text": "`tar` junta ficheros… y no comprime ni un byte",
+            "sub": "La compresión es una letra aparte"
+          }
+        },
+        {
+          "say": "Lee las letras por orden: jota mayúscula comprime con xz, ce crea, uve enseña los ficheros y efe dice cómo se llama el archivo.",
+          "visual": {
+            "type": "anatomy",
+            "command": "tar -Jcvf Project42.tar.xz *.dat",
+            "parts": [
+              {
+                "token": "-Jcvf",
+                "label": "xz · crear · ver · fichero"
+              },
+              {
+                "token": "Project42.tar.xz",
+                "label": "el archivo: va justo tras la `f`"
+              },
+              {
+                "token": "*.dat",
+                "label": "qué ficheros meter"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Tres compresores, tres letras. Zeta para gzip, jota minúscula para bzip2 y jota mayúscula para xz. Comprimido, el archivo pasa a llamarse tarball.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Compresor",
+              "Corta",
+              "Larga",
+              "Extensión"
+            ],
+            "rows": [
+              [
+                "gzip",
+                "-z",
+                "--gzip",
+                ".tar.gz  .tgz"
+              ],
+              [
+                "bzip2",
+                "-j",
+                "--bzip2",
+                ".tar.bz2"
+              ],
+              [
+                "xz",
+                "-J",
+                "--xz",
+                ".tar.xz"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Hay también un estilo antiguo, sin guion. Vale igual, pero las letras van juntas: separadas con espacios no funcionan.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "tar czvf copia.tar.gz *.dat"
+              },
+              {
+                "note": "✓ estilo antiguo: sin guion y todo junto"
+              },
+              {
+                "cmd": "tar c z v f copia.tar.gz *.dat"
+              },
+              {
+                "note": "✗ separadas no valen"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para sacar los ficheros cambias la ce por la equis, de extraer. Y con la te listas lo que hay dentro sin extraer nada.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "tar -Jxvf Project42.tar.xz"
+              },
+              {
+                "note": "x: extraer"
+              },
+              {
+                "cmd": "tar -tf Project42.tar.xz"
+              },
+              {
+                "note": "t: listar el contenido"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la ge no es de gzip, sirve para los incrementales. Gzip es la zeta, con guion o sin él.",
+          "visual": {
+            "type": "trap",
+            "text": "`-g` no es gzip: gzip es `-z`, `z` o `--gzip`",
+            "why": "`-g` crea backups incrementales con un fichero de instantánea"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l07-q",
+        "q": "Te pasan `datos.tar.bz2`. ¿Qué comando lo extrae?",
+        "options": [
+          "`tar -zxvf datos.tar.bz2`",
+          "`tar -Jxvf datos.tar.bz2`",
+          "`tar -jxvf datos.tar.bz2`",
+          "`tar -jcvf datos.tar.bz2`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`.bz2` es bzip2, que en tar es la `j` minúscula; la `x` extrae.",
+        "whyNot": {
+          "0": "`-z` es gzip, para `.tar.gz`.",
+          "1": "`-J` mayúscula es xz, para `.tar.xz`.",
+          "3": "La `c` crea un archivo nuevo: machacarías `datos.tar.bz2` en vez de extraerlo."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l07"
+      }
+    },
+    {
+      "id": "cap02-l08",
+      "title": "tar: incrementales con .snar y verificación",
+      "concept": "Sabrás hacer incrementales con tar y su fichero .snar, y comprobar una copia con -W o -d.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Lanzas dos veces el mismo comando tar y la segunda copia guarda un solo fichero. No es un fallo: tar se acuerda de lo que ya copió.",
+          "visual": {
+            "type": "hook",
+            "text": "Mismo `tar` dos veces: la segunda guarda un solo fichero",
+            "sub": "Porque `tar` lleva una libreta"
+          }
+        },
+        {
+          "say": "La opción ge apunta en un fichero de instantánea las marcas de tiempo de lo copiado. La primera vez copia todo; la siguiente, solo lo nuevo o modificado.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "tar -g Archive1.snar -Jcvf Full.tar.xz *.dat"
+              },
+              {
+                "out": "Project42.dat ProjectFileA.dat ProjectFileB.dat"
+              },
+              {
+                "cmd": "echo \"hola\" >> ProjectFileC.dat"
+              },
+              {
+                "cmd": "tar -g Archive1.snar -Jcvf Inc1.tar.xz *.dat"
+              },
+              {
+                "out": "ProjectFileC.dat"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ese fichero lleva la extensión snar. El completo es el nivel cero y el primer incremental, el uno. Para forzar otro completo, pides nivel cero.",
+          "visual": {
+            "type": "fact",
+            "big": ".snar",
+            "label": "Extensión del fichero de instantánea de `tar`",
+            "sub": "Full = nivel 0. Para forzar otro full: `--level=0`"
+          }
+        },
+        {
+          "say": "Para comprobar la copia tienes dos opciones. La uve doble mayúscula verifica justo al crearla. La de compara el archivo con el disco y dice qué difiere.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "-W  --verify",
+              "points": [
+                "Verifica **justo al crear**",
+                "También al extraer"
+              ]
+            },
+            "right": {
+              "title": "-d  --diff",
+              "points": [
+                "**Compara** el archivo con el disco",
+                "Size differs, Mod time differs…"
+              ]
+            },
+            "verdict": "`-d` también se escribe `--compare`"
+          }
+        },
+        {
+          "say": "La trampa: la uve doble no funciona con compresión. Crea y verifica el archivo sin comprimir, y comprímelo después en otro paso.",
+          "visual": {
+            "type": "trap",
+            "text": "`-W` no funciona si comprimes: no vale con un tarball",
+            "why": "Crea y verifica el `.tar` sin comprimir y comprímelo después, en un paso aparte"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l08-q",
+        "q": "Quieres un `copia.tar.gz` y que `tar` lo verifique nada más crearlo. ¿Qué forma funciona?",
+        "options": [
+          "`tar -Wcvf copia.tar *.dat` y luego comprimir con gzip",
+          "`tar -Wzcvf copia.tar.gz *.dat`, todo de una vez",
+          "`tar -gzcvf copia.tar.gz *.dat`, que verifica al comprimir",
+          "`tar -zcvf copia.tar.gz *.dat` y luego `tar -W` sobre él"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`-W` no funciona con compresión: se crea y verifica el `.tar` sin comprimir y se comprime después, en un paso aparte.",
+        "whyNot": {
+          "1": "Combina `-W` con `-z`, y `-W` no admite compresión.",
+          "2": "`-g` es para incrementales con fichero de instantánea, no verifica nada.",
+          "3": "El archivo ya está comprimido, y `-W` no trabaja con tarballs."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap02-l08"
+      }
+    },
+    {
+      "id": "cap02-l09",
+      "title": "rsync cifrado y dd bit a bit",
+      "concept": "Sabrás escribir un rsync que viaje cifrado por SSH y para qué sirve, y para qué no, dd.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Un solo carácter, los dos puntos, decide si tu rsync viaja cifrado a otro servidor o se queda en local con un nombre raro.",
+          "visual": {
+            "type": "hook",
+            "text": "Dos puntos separan un backup cifrado de una copia local",
+            "sub": "rsync y un solo carácter"
+          }
+        },
+        {
+          "say": "Host y dos puntos: viaja cifrado por OpenSSH. Con una dirección de tipo rsync, va sin cifrar. Sin los dos puntos, ni sale de tu máquina.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "rsync -av Project ServerA:~/"
+              },
+              {
+                "note": "✓ por OpenSSH: cifrado"
+              },
+              {
+                "cmd": "rsync -av Project rsync://ServerA/"
+              },
+              {
+                "note": "✗ demonio de rsync: sin cifrar"
+              },
+              {
+                "cmd": "rsync -av Project ServerA"
+              },
+              {
+                "note": "✗ copia local llamada ServerA"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La a es el modo archivo: copia recursiva conservando permisos, propietario, fechas y enlaces. Las dos máquinas necesitan rsync y OpenSSH.",
+          "visual": {
+            "type": "anatomy",
+            "command": "rsync -av Project ServerA:~/",
+            "parts": [
+              {
+                "token": "-av",
+                "label": "a: archivo (`-rlptgoD`) · v: detalle"
+              },
+              {
+                "token": "Project",
+                "label": "qué copias"
+              },
+              {
+                "token": "ServerA:~/",
+                "label": "host + `:` → por SSH, a tu home"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Dd es otra cosa: copia un disco entero bit a bit, hasta el espacio vacío. Se usa en forense y con discos dañados.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "rsync",
+              "points": [
+                "Copia **ficheros**",
+                "Local o por red, cifrado con SSH"
+              ]
+            },
+            "right": {
+              "title": "dd",
+              "points": [
+                "Copia **bit a bit** un disco",
+                "Incluye el espacio vacío"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Lee de if y escribe en of. Si lo alimentas con el dispositivo de ceros, deja a cero un disco que vas a retirar.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dd of=/dev/sdc if=/dev/zero count=10",
+                "root": true
+              },
+              {
+                "note": "if = de dónde lee · of = dónde escribe"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Y la trampa: dd nunca sobre un disco montado, ni para incrementales diarios, ni para manejar cintas.",
+          "visual": {
+            "type": "trap",
+            "text": "`dd` no vale con el disco montado en `/`, ni para incrementales, ni para cintas",
+            "why": "Copia a bajo nivel o pone a ceros un disco; sobre un disco en uso, la copia se corrompe"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l09-q",
+        "q": "Quieres llevar la carpeta `Project` a tu cuenta `chris` en `ServerA` y que viaje cifrada. ¿Qué comando lo hace?",
+        "options": [
+          "`rsync -av Project ServerA`",
+          "`rsync -av Project rsync://ServerA/`",
+          "`rsync -av ServerA:~/ Project`",
+          "`rsync -av Project chris@ServerA:~/`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "La forma `usuario@host:` (o `host:`) hace que rsync use OpenSSH, así que la transferencia va cifrada; el origen va primero.",
+        "whyNot": {
+          "0": "Sin los dos puntos no sale de tu máquina: crea una copia local llamada `ServerA`.",
+          "1": "Con `rsync://` habla con el demonio de rsync y no cifra.",
+          "2": "Va cifrado, pero al revés: trae al equipo local lo que hay en el servidor."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l09"
+      }
+    },
+    {
+      "id": "cap02-l10",
+      "title": "Compilar: configure, make, make install",
+      "concept": "Sabrás el orden de los pasos para instalar desde el código fuente y qué hace cada uno.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Al instalar desde el código fuente hay un paso que no compila nada: escribe las instrucciones que seguirá el compilador.",
+          "visual": {
+            "type": "hook",
+            "text": "Un paso de la compilación no compila nada",
+            "sub": "Escribe la receta que seguirá `make`"
+          }
+        },
+        {
+          "say": "Son seis pasos: descargas el tarball, lo desempaquetas, lees la documentación, y luego configure, make y make install.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Descargar",
+                "sub": "tarball, normalmente gzip"
+              },
+              {
+                "label": "Desempaquetar",
+                "sub": "`tar -zxvf`"
+              },
+              {
+                "label": "Leer README e INSTALL"
+              },
+              {
+                "label": "./configure"
+              },
+              {
+                "label": "make"
+              },
+              {
+                "label": "make install",
+                "sub": "como root"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Empieza por README e INSTALL: son los que traen las instrucciones de instalación. COPYING es la licencia y NEWS, las novedades.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "tar -zxvf curl-7.46.0.tar.gz"
+              },
+              {
+                "cmd": "cd curl-7.46.0"
+              },
+              {
+                "cmd": "less README INSTALL"
+              },
+              {
+                "note": "Aquí están las instrucciones de instalación"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Configure revisa el compilador y las dependencias, y crea el Makefile a partir de Makefile punto in. Make compila siguiéndolo. Make install copia todo a su sitio.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Paso",
+              "Qué hace"
+            ],
+            "rows": [
+              [
+                "./configure",
+                "crea el Makefile"
+              ],
+              [
+                "make",
+                "compila con él"
+              ],
+              [
+                "make install",
+                "copia a su sitio"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Ojo: aquí nadie instala las dependencias por ti. Y hacen falta compiladores: build essential en Debian, o las herramientas de desarrollo en Red Hat.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "apt-get install build-essential",
+                "root": true
+              },
+              {
+                "note": "Debian y Ubuntu"
+              },
+              {
+                "cmd": "yum groupinstall \"Development Tools\"",
+                "root": true
+              },
+              {
+                "note": "Red Hat"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: quien crea el Makefile no es make, es configure. Make solo lo usa para compilar.",
+          "visual": {
+            "type": "trap",
+            "text": "Quien **crea** el Makefile es `configure`, no `make`",
+            "why": "`configure` lo genera desde `Makefile.in` y lo que hay en tu sistema; `make` lo sigue para compilar"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l10-q",
+        "q": "`./configure` termina con un error porque falta una librería. ¿Qué haces?",
+        "options": [
+          "Ejecutar `make` igualmente: ya resolverá la librería",
+          "Pasar directamente a `make install` como root",
+          "Instalar la librería y volver a lanzar `./configure`",
+          "Editar `Makefile.in` y quitar esa dependencia"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Desde fuente las dependencias no se instalan solas: instalas lo que falta y repites `./configure` para que genere el `Makefile`.",
+        "whyNot": {
+          "0": "`make` necesita el `Makefile` que `configure` no ha llegado a crear, y no instala dependencias.",
+          "1": "Sin compilar no hay nada que instalar.",
+          "3": "Si el programa necesita la librería, quitarla de la receta no la hace aparecer."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l10"
+      }
+    },
+    {
+      "id": "cap02-l11",
+      "title": "Memoria: páginas, swap y quién la mide",
+      "concept": "Sabrás cómo usa Linux la swap y qué comandos te enseñan la memoria.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Le añades RAM a un servidor lento y el uso de CPU sube. No has roto nada: por fin trabaja.",
+          "visual": {
+            "type": "hook",
+            "text": "Añades RAM y el uso de CPU sube",
+            "sub": "Y es buena señal"
+          }
+        },
+        {
+          "say": "La RAM se reparte en páginas de cuatro kilobytes. Si falta, las de procesos inactivos se copian al disco, a la swap. Ese ir y venir es el swapping.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "RAM en páginas de 4 KB"
+              },
+              {
+                "label": "Falta memoria"
+              },
+              {
+                "label": "Inactivas → swap",
+                "sub": "páginas de procesos inactivos"
+              },
+              {
+                "label": "El proceso despierta",
+                "sub": "vuelven a la RAM: swapping"
+              }
+            ]
+          }
+        },
+        {
+          "say": "A esa zona también se le llama memoria virtual. Como el disco es lento, mucho swapping dispara la entrada y salida de disco.",
+          "visual": {
+            "type": "fact",
+            "big": "swap",
+            "label": "También swap space o **memoria virtual**",
+            "sub": "Poca RAM → más swapping → más E/S de disco"
+          }
+        },
+        {
+          "say": "Para mirarla: free, una foto rápida; vmstat, que además enseña la actividad de disco del swap; y top, en vivo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "free"
+              },
+              {
+                "note": "foto de RAM y swap"
+              },
+              {
+                "cmd": "vmstat"
+              },
+              {
+                "note": "swap y E/S de disco por swapping"
+              },
+              {
+                "cmd": "top"
+              },
+              {
+                "note": "paneles en vivo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El gancho: con poca RAM los procesos esperan al disco y la CPU descansa. Con más memoria, la CPU por fin sube.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Poca RAM",
+              "points": [
+                "Mucho swapping",
+                "CPU artificialmente baja"
+              ]
+            },
+            "right": {
+              "title": "Más RAM",
+              "points": [
+                "Menos espera al disco",
+                "El uso de CPU sube"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Trampas típicas: páginas, no hojas. Y para ver la memoria no sirven psmap ni mpstat, que es de procesadores.",
+          "visual": {
+            "type": "trap",
+            "text": "Páginas, no «hojas»; y `psmap` o `mpstat` no te enseñan la memoria",
+            "why": "Memoria: `free`, `top`, `vmstat` (y `sar`). `mpstat` da estadísticas de varios procesadores"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l11-q",
+        "q": "Un servidor va lento y `vmstat` muestra mucha E/S de disco debida al swap. ¿Qué es lo más probable?",
+        "options": [
+          "Le falta RAM y está moviendo páginas a la swap",
+          "La CPU está saturada y frena al disco",
+          "La red está saturada y bloquea el disco",
+          "Los procesos inactivos se intercambian memoria"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Poca RAM provoca más swapping, y el swapping se traduce en más E/S de disco: es justo lo que enseña `vmstat`.",
+        "whyNot": {
+          "1": "Es al revés: con falta de RAM la CPU suele estar artificialmente baja, esperando al disco.",
+          "2": "La E/S que ves es la del swap, no tráfico de red.",
+          "3": "El swapping no es un intercambio entre procesos: las páginas van de la RAM al disco y vuelven."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l11"
+      }
+    },
+    {
+      "id": "cap02-l12",
+      "title": "sar y el software que vigila",
+      "concept": "Sabrás pedir muestras a sar en el orden correcto y distinguir el software de monitorización del de backup.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Sar dos veinte te da veinte muestras. Sar veinte dos, solo dos. El orden de los números lo cambia todo.",
+          "visual": {
+            "type": "hook",
+            "text": "`sar 2 20` da 20 muestras; `sar 20 2`, solo dos",
+            "sub": "El orden de los números importa"
+          }
+        },
+        {
+          "say": "Primero va el intervalo en segundos y después cuántas veces. Y sin números, sar enseña la CPU de hoy que tiene guardada, cada diez minutos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "sar 2 20",
+            "parts": [
+              {
+                "token": "sar",
+                "label": "System Activity Reporter (sysstat)"
+              },
+              {
+                "token": "2",
+                "label": "intervalo: cada 2 segundos"
+              },
+              {
+                "token": "20",
+                "label": "veces: 20 muestras"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Detrás está el paquete sysstat. Sadc recoge los datos y los guarda en un fichero por día del mes. Sar los lee y te los enseña.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "sadc",
+                "sub": "recoge los datos"
+              },
+              {
+                "label": "/var/log/sa/saDD",
+                "sub": "DD = día del mes"
+              },
+              {
+                "label": "sar",
+                "sub": "los lee y los muestra"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para vigilarlo todo hay programas completos. Collectd recoge con plugins, MRTG dibuja el tráfico de red y Nagios vigila y manda alertas.",
+          "visual": {
+            "type": "list",
+            "title": "Monitorización",
+            "items": [
+              "**collectd**: demonio que recoge datos con plugins",
+              "**MRTG**: grafica el tráfico de red",
+              "**Nagios**: vigila y manda alertas",
+              "**RRDTool**: tamaño fijo, lo nuevo pisa lo viejo"
+            ]
+          }
+        },
+        {
+          "say": "No los mezcles con los de copias. Amanda, Bacula o Duplicity hacen backups; collectd, MRTG o Nagios miden.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Backup",
+              "points": [
+                "Amanda, Bacula, Bareos",
+                "Duplicity, BackupPC"
+              ]
+            },
+            "right": {
+              "title": "Monitorización",
+              "points": [
+                "collectd, MRTG, Nagios",
+                "Cacti, Icinga"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: Duplicity se cuela en las listas de monitorización y no lo es. Es de backup, y cifra las copias con GPG.",
+          "visual": {
+            "type": "trap",
+            "text": "Duplicity **no** monitoriza: es software de backup",
+            "why": "Cifra con GPG y su interfaz gráfica es deja-dup. Monitorizan collectd, MRTG y Nagios"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap02-l12-q",
+        "q": "Necesitas muestras de CPU cada 5 segundos durante un minuto. ¿Qué escribes?",
+        "options": [
+          "`sar 5 12`",
+          "`sar 12 5`",
+          "`uptime 5 12`",
+          "`sar 60 5`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`sar` recibe primero el intervalo en segundos y luego el número de veces: 12 muestras cada 5 segundos suman un minuto.",
+        "whyNot": {
+          "1": "Está al revés: serían 5 muestras, una cada 12 segundos.",
+          "2": "`uptime` no admite parámetros.",
+          "3": "Serían 5 muestras, una por minuto: cinco minutos en total."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap02-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap02-t01",
+      "q": "¿Qué comando hace llegar el mismo texto a todas las terminales que aceptan mensajes?",
+      "options": [
+        "`mesg`",
+        "`echo`",
+        "`wall`",
+        "`mail`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`wall` (write all) difunde el mensaje a todas las terminales con los mensajes permitidos. Para una sola persona está `write`.",
+      "whyNot": {
+        "0": "`mesg` no envía nada: consulta o cambia si tu terminal acepta mensajes.",
+        "1": "`echo` solo escribe en tu propia salida estándar.",
+        "3": "`mail` es para correo, no para mensajes de terminal."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l01"
+    },
+    {
+      "id": "cap02-t02",
+      "q": "En la salida de `who -T`, un usuario aparece con `?` entre su nombre y su terminal. ¿Qué indica?",
+      "options": [
+        "Que su terminal no acepta mensajes",
+        "Que su terminal acepta mensajes",
+        "Que está en el escritorio gráfico, sin terminal",
+        "Que tiene privilegios de superusuario"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`?` marca a un usuario conectado al escritorio gráfico sin terminal: no le llegará ni `write` ni `wall`.",
+      "whyNot": {
+        "0": "Eso es el signo `-`.",
+        "1": "Eso es el signo `+`.",
+        "3": "`who -T` no muestra privilegios, solo el estado de los mensajes."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap02-l01"
+    },
+    {
+      "id": "cap02-t03",
+      "q": "Una usuaria trabaja solo en el escritorio gráfico, sin ninguna terminal abierta. ¿Con qué le haces llegar un aviso ahora?",
+      "options": [
+        "`notify-send`",
+        "`wall`",
+        "`write`",
+        "`mesg y`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`notify-send` muestra un globo de notificación en el escritorio. Para enviarlo a otro usuario hace falta ser root e indicar su pantalla con `DISPLAY`.",
+      "whyNot": {
+        "1": "`wall` solo llega a terminales (tty o pts), no al escritorio.",
+        "2": "`write` necesita una terminal de destino, y ella no tiene ninguna.",
+        "3": "`mesg y` abre tu propia terminal a mensajes; no envía nada."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap02-l01"
+    },
+    {
+      "id": "cap02-t04",
+      "q": "Vas a apagar un servidor de pruebas y no quieres que ningún usuario de terminal reciba mensajes. ¿Qué opción añades a `shutdown`?",
+      "options": [
+        "`--no-wall`",
+        "`-k`",
+        "`-c`",
+        "`-H`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`--no-wall` deja que el apagado siga sin mensajes wall a los usuarios; solo el superusuario que lo lanza ve un aviso.",
+      "whyNot": {
+        "1": "`-k` hace lo contrario: avisa y no apaga.",
+        "2": "`-c` cancela un apagado programado, y además avisa de la cancelación.",
+        "3": "`-H` detiene el sistema, pero sigue avisando a los usuarios."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l02"
+    },
+    {
+      "id": "cap02-t05",
+      "q": "Un usuario trabaja en `tty2` con `mesg n`. El administrador ejecuta `sudo shutdown -P +5 \"Cerrad sesión\"`. ¿Ve el aviso?",
+      "options": [
+        "No: con `mesg n` no le llega ningún mensaje",
+        "Solo si el administrador añade la opción `-k`",
+        "Sí: el aviso de `shutdown` ignora el ajuste de `mesg`",
+        "No: `shutdown` solo avisa al escritorio gráfico"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El mensaje de `shutdown` llega aunque la terminal tenga `mesg n`. Esa es la diferencia con `wall`.",
+      "whyNot": {
+        "0": "Eso pasaría con `wall` o `write`, no con el aviso de `shutdown`.",
+        "1": "`-k` solo hace que no se apague; el aviso llega igual sin ella.",
+        "3": "Es al revés: `shutdown` avisa a las terminales, no al escritorio gráfico."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap02-l02"
+    },
+    {
+      "id": "cap02-t06",
+      "q": "Programaste un apagado con `shutdown --no-wall` y ahora quieres anularlo sin que los usuarios de terminal reciban nada. ¿Qué ejecutas?",
+      "options": [
+        "`shutdown -c --no-wall`",
+        "`shutdown -k --no-wall`",
+        "`shutdown -c`",
+        "`shutdown -k`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Aunque programaras con `--no-wall`, `shutdown -c` avisa de la cancelación; para suprimir también ese aviso se añade `--no-wall`.",
+      "whyNot": {
+        "1": "`-k` no cancela nada: avisa de un apagado que no ocurre.",
+        "2": "Cancela, pero envía el aviso de cancelación a las terminales.",
+        "3": "`-k` no cancela y, además, avisa a todos."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap02-l02"
+    },
+    {
+      "id": "cap02-t07",
+      "q": "Recursos Humanos exige que quien vaya a entrar por una consola lea las normas de uso antes de identificarse. ¿Dónde las pones?",
+      "options": [
+        "En `/etc/motd`",
+        "En `/etc/issue`",
+        "En el `~/.bashrc` de cada usuario",
+        "En un `wall` al arrancar"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`/etc/issue` se muestra en la pantalla de login de las tty, antes de identificarse: es el sitio de los avisos legales y la política de acceso.",
+      "whyNot": {
+        "0": "`motd` sale después de iniciar sesión: ya es tarde.",
+        "2": "`.bashrc` se ejecuta cuando el usuario ya ha entrado, y solo con su shell.",
+        "3": "Un `wall` solo llega a quien ya está conectado a una terminal."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l03"
+    },
+    {
+      "id": "cap02-t08",
+      "q": "Has escrito un aviso en `/etc/issue.net`, pero quien entra por ssh no lo ve. ¿Por qué?",
+      "options": [
+        "`issue.net` solo se muestra en las tty locales",
+        "Hay que copiarlo también a `/etc/motd`",
+        "ssh solo enseña los avisos enviados con `wall`",
+        "Por defecto solo lo usa Telnet: falta `Banner`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/etc/issue.net` suele estar habilitado solo para Telnet. Para OpenSSH hay que activar `Banner /etc/issue.net` en `/etc/ssh/sshd_config` y reiniciar.",
+      "whyNot": {
+        "0": "Las tty locales usan `/etc/issue`; `issue.net` es para accesos remotos.",
+        "1": "`motd` sale después de iniciar sesión y no arregla el aviso previo.",
+        "2": "`wall` es mensajería en vivo, no tiene nada que ver con el login."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap02-l03"
+    },
+    {
+      "id": "cap02-t09",
+      "q": "El presupuesto no es problema y solo te importa la velocidad del medio de backup. ¿Cuál eliges?",
+      "options": [
+        "Cinta magnética",
+        "Blu-ray",
+        "HDD",
+        "SSD",
+        "NAS"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El SSD es el medio más rápido, y también el más caro: si el dinero no importa, es la elección.",
+      "whyNot": {
+        "0": "La cinta es barata pero secuencial: lenta para restaurar.",
+        "1": "Los ópticos son baratos y portables, pero lentos y de poca capacidad.",
+        "2": "El HDD es más rápido que el óptico, pero no tanto como el SSD.",
+        "4": "Un NAS es una forma de conectar el almacenamiento por red, no un tipo de medio."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l04"
+    },
+    {
+      "id": "cap02-t10",
+      "q": "¿Cuál de estos ficheros de dispositivo rebobina la cinta automáticamente al terminar?",
+      "options": [
+        "`/dev/nst0`",
+        "`/dev/nht0`",
+        "`/dev/st0`",
+        "`/dev/nht1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/dev/st0` es una unidad SCSI con auto-rebobinado. Los nombres que empiezan por `n` (no rewind) no rebobinan.",
+      "whyNot": {
+        "0": "La `n` de `nst0` indica que no rebobina.",
+        "1": "Empieza por `n`: no rebobina.",
+        "3": "Empieza por `n`: no rebobina."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l04"
+    },
+    {
+      "id": "cap02-t11",
+      "q": "Antes de restaurar, quieres comprobar que la cinta de `/dev/st0` está lista y rebobinarla. ¿Qué programa usas?",
+      "options": [
+        "`mt`",
+        "`tar`",
+        "`dd`",
+        "`rsync`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`mt` (magnetic tape) controla la cinta: `status`, `rewind`, `fsf`, `eject`… Necesita root o pertenecer al grupo `tape`.",
+      "whyNot": {
+        "1": "`tar` lee y escribe el contenido de la cinta, pero no la controla.",
+        "2": "`dd` copia a bajo nivel; no rebobina ni consulta el estado de una cinta.",
+        "3": "`rsync` copia ficheros a discos o por red; no maneja cintas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l04"
+    },
+    {
+      "id": "cap02-t12",
+      "q": "Un script copia a un disco externo cada fichero modificado después del último backup completo. ¿Con qué tipos de backup encaja esa copia? (Marca todas las correctas)",
+      "options": [
+        "Full",
+        "Incremental",
+        "Diferencial",
+        "Archive"
+      ],
+      "answer": [
+        1,
+        2
+      ],
+      "why": "Por definición es diferencial (cambios desde el último full). Y también puede ser incremental: si el último backup fue precisamente el full, «desde el último backup» y «desde el último full» coinciden.",
+      "whyNot": {
+        "0": "Un full copia todo, haya cambiado o no.",
+        "3": "Un archive es una copia (o los propios datos) llevada a un medio barato para guardarla a largo plazo; no es un tipo de backup por cambios."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t13",
+      "q": "Full el domingo y un diferencial cada día de lunes a miércoles. El jueves se rompe el disco. ¿Qué necesitas para restaurar?",
+      "options": [
+        "Solo el diferencial del miércoles",
+        "El full y los tres diferenciales, en orden",
+        "El full y el diferencial del miércoles",
+        "Solo el full del domingo"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Cada diferencial acumula todo lo cambiado desde el último full: basta el full y el último diferencial.",
+      "whyNot": {
+        "0": "Sin el full falta todo lo que no cambió durante la semana.",
+        "1": "Eso es lo que exigen los incrementales; con diferenciales sobra.",
+        "3": "Perderías los cambios de lunes a miércoles."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t14",
+      "q": "¿Qué tipo de backup hace un full y después solo copia los cambios, apoyándose en una tabla de punteros como los hard links?",
+      "options": [
+        "Snapshot",
+        "Diferencial",
+        "Incremental",
+        "Full"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El snapshot copia una vez todo y luego solo lo nuevo o modificado, actualizando una tabla de punteros. Es el método que usa `rsync`.",
+      "whyNot": {
+        "1": "El diferencial copia todo lo cambiado desde el último full, sin tabla de punteros.",
+        "2": "El incremental copia lo cambiado desde el último backup, pero no usa punteros.",
+        "3": "El full copia todo cada vez."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap02-l05"
+    },
+    {
+      "id": "cap02-t15",
+      "q": "Preparas un backup que te permita, si llega el caso, una restauración completa del sistema desde un Linux live. ¿Qué directorios incluyes? (Marca todas las correctas)",
+      "options": [
+        "`/tmp`",
+        "`/bin`",
+        "`/run`",
+        "`/home`"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "`/home` se copia siempre (datos de usuarios) y `/bin` hace falta precisamente en una restauración completa, porque no vas a reinstalar Linux.",
+      "whyNot": {
+        "0": "`/tmp` es temporal: nunca se copia.",
+        "2": "`/run` es temporal: nunca se copia."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l06"
+    },
+    {
+      "id": "cap02-t16",
+      "q": "Ves en un script `tar czf web.tar.gz /srv/www`. ¿Con qué compresor se crea el tarball?",
+      "options": [
+        "Con bzip2",
+        "Con xz",
+        "Con ninguno: sin guion no comprime",
+        "Con gzip"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Es el estilo antiguo, sin guion: la `z` equivale a `-z` y a `--gzip`.",
+      "whyNot": {
+        "0": "bzip2 sería la `j` minúscula.",
+        "1": "xz sería la `J` mayúscula.",
+        "2": "El estilo antiguo es válido mientras las letras vayan juntas, y la `z` comprime igual."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l07"
+    },
+    {
+      "id": "cap02-t17",
+      "q": "¿Qué opción de `tar` comprime con bzip2 al crear el archivo?",
+      "options": [
+        "`-z`",
+        "`-j`",
+        "`-J`",
+        "`-g`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "bzip2 es la `j` minúscula (o `--bzip2`); el resultado suele llevar la extensión `.tar.bz2`.",
+      "whyNot": {
+        "0": "`-z` es gzip.",
+        "2": "`-J` mayúscula es xz.",
+        "3": "`-g` es para incrementales con fichero de instantánea; no comprime."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap02-l07"
+    },
+    {
+      "id": "cap02-t18",
+      "q": "Al hacer incrementales con `tar -g`, ¿qué extensión lleva el fichero de instantánea?",
+      "options": [
+        "`.snap`",
+        "`.tgz`",
+        "`.tar`",
+        "`.snar`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`.snar` (snapshot archive) indica un fichero de instantánea de tar, con los metadatos y marcas de tiempo de lo copiado.",
+      "whyNot": {
+        "0": "Se parece, pero la extensión es `.snar`.",
+        "1": "`.tgz` es un tarball comprimido con gzip.",
+        "2": "`.tar` es un archivo tar sin comprimir, no el fichero de metadatos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l08"
+    },
+    {
+      "id": "cap02-t19",
+      "q": "¿Qué opciones de `tar` te sirven para comprobar una copia recién creada? (Marca todas las correctas)",
+      "options": [
+        "`-W`",
+        "`--compare`",
+        "`-J`",
+        "`-d`",
+        "`-g`"
+      ],
+      "answer": [
+        0,
+        1,
+        3
+      ],
+      "why": "`-W` (`--verify`) verifica justo al crear el archivo; `-d` (`--diff`, `--compare`) compara el archivo con los ficheros del disco y dice qué difiere.",
+      "whyNot": {
+        "2": "`-J` comprime con xz; no verifica nada.",
+        "4": "`-g` hace incrementales con un fichero de instantánea."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l08"
+    },
+    {
+      "id": "cap02-t20",
+      "q": "Ejecutas `tar -WJcvf copia.tar.xz *.dat`. Según el libro, ¿qué pega tiene?",
+      "options": [
+        "Ninguna: crea el tarball y lo verifica",
+        "`-W` no funciona cuando hay compresión",
+        "`-W` solo se puede usar al extraer",
+        "Falta `-g` para que `-W` sepa qué verificar"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-W` no admite compresión. Hay que crear y verificar el `.tar` y comprimirlo después en un paso aparte.",
+      "whyNot": {
+        "0": "Con la `J` hay compresión, y ahí `-W` no vale.",
+        "2": "`-W` vale al crear y también al extraer; el problema es la compresión.",
+        "3": "`-g` es para incrementales; no tiene relación con verificar."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap02-l08"
+    },
+    {
+      "id": "cap02-t21",
+      "q": "Tienes un `Archive1.snar` con el que ya has hecho varios incrementales. ¿Qué añades para que el siguiente backup sea completo?",
+      "options": [
+        "`--level=1`",
+        "`-u`",
+        "`--level=0`",
+        "`-W`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Para tar, el full es el nivel 0: `--level=0` fuerza un backup completo aunque el fichero de instantánea ya exista.",
+      "whyNot": {
+        "0": "El nivel 1 es el primer incremental tras un full.",
+        "1": "`-u` añade ficheros a un archivo ya creado; no fuerza un full.",
+        "3": "`-W` verifica, no cambia el nivel del backup."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap02-l08"
+    },
+    {
+      "id": "cap02-t22",
+      "q": "Quieres enviar la carpeta `Project` al host `ServerA` con la transferencia cifrada por OpenSSH. ¿Cuál es el comando correcto?",
+      "options": [
+        "`rsync -av Project ServerA:~/`",
+        "`rsync -av Project ServerA`",
+        "`rsync -av Project rsync://ServerA/`",
+        "`rsync -av Project /run/media/ServerA`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`host:` (o `usuario@host:`) hace que rsync vaya por OpenSSH, cifrado. Las dos máquinas necesitan rsync y OpenSSH.",
+      "whyNot": {
+        "1": "Sin los dos puntos crea una copia local llamada `ServerA`.",
+        "2": "`rsync://` usa el demonio de rsync y no cifra.",
+        "3": "Es una ruta local, no un host remoto."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l09"
+    },
+    {
+      "id": "cap02-t23",
+      "q": "¿Qué tareas son propias de `dd`? (Marca todas las correctas)",
+      "options": [
+        "Clonar bit a bit un disco dañado",
+        "Hacer el backup incremental de cada noche",
+        "Rellenar con ceros un disco que vas a retirar",
+        "Rebobinar y expulsar una cinta",
+        "Copiar en caliente la partición montada en `/`"
+      ],
+      "answer": [
+        0,
+        2
+      ],
+      "why": "`dd` hace copias a bajo nivel de un disco (forense, discos dañados) y, con `if=/dev/zero`, lo pone a ceros.",
+      "whyNot": {
+        "1": "`dd` copia el disco entero cada vez; no sirve para incrementales.",
+        "3": "Las cintas se controlan con `mt`.",
+        "4": "Nunca se usa `dd` sobre un disco montado: la copia se corrompe."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l09"
+    },
+    {
+      "id": "cap02-t24",
+      "q": "Acabas de desempaquetar el código de un programa. ¿Qué fichero abres para saber cómo se instala?",
+      "options": [
+        "`COPYING`",
+        "`NEWS`",
+        "`AUTHORS`",
+        "`INSTALL`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`INSTALL` trae las instrucciones de instalación (y `README`, la documentación general con instrucciones).",
+      "whyNot": {
+        "0": "`COPYING` contiene la licencia.",
+        "1": "`NEWS` cuenta las novedades y errores corregidos de la versión.",
+        "2": "`AUTHORS` lista los autores y cómo contactarlos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l10"
+    },
+    {
+      "id": "cap02-t25",
+      "q": "Borras sin querer el `Makefile` de un código fuente recién desempaquetado. ¿Qué lo vuelve a generar?",
+      "options": [
+        "`make`",
+        "`./configure`",
+        "`make install`",
+        "El fichero `INSTALL`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`configure` crea (o actualiza) el `Makefile` a partir de `Makefile.in` y de lo que encuentra en tu sistema.",
+      "whyNot": {
+        "0": "`make` usa el `Makefile` para compilar; no lo crea.",
+        "2": "`make install` copia los ficheros a su sitio siguiendo el `Makefile`.",
+        "3": "`INSTALL` es documentación: se lee, no genera nada."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l10"
+    },
+    {
+      "id": "cap02-t26",
+      "q": "En Ubuntu, `./configure` se queja de que no encuentra un compilador. ¿Qué instalas?",
+      "options": [
+        "`apt-get install build-essential`",
+        "`yum groupinstall \"Development Tools\"`",
+        "`apt-get dist-upgrade`",
+        "`apt-get update`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En Debian y Ubuntu los compiladores y herramientas de desarrollo vienen en `build-essential`.",
+      "whyNot": {
+        "1": "Es el equivalente en Red Hat, que usa `yum`, no Ubuntu.",
+        "2": "Actualiza el sistema, pero no instala los compiladores.",
+        "3": "Solo actualiza la lista de paquetes; no instala compiladores."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap02-l10"
+    },
+    {
+      "id": "cap02-t27",
+      "q": "¿Qué comando te enseña de un vistazo cuánta RAM y swap queda libre?",
+      "options": [
+        "`mpstat`",
+        "`free`",
+        "`mtr`",
+        "`pstree`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`free` da una foto de la memoria y la swap. También sirven `top` y `vmstat`.",
+      "whyNot": {
+        "0": "`mpstat` da estadísticas de varios procesadores.",
+        "2": "`mtr` muestra rutas de red en vivo.",
+        "3": "`pstree` dibuja los procesos en forma de árbol."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap02-l11"
+    },
+    {
+      "id": "cap02-t28",
+      "q": "¿Qué afirmaciones sobre la memoria en Linux son ciertas? (Marca todas las correctas)",
+      "options": [
+        "La RAM se divide en hojas de 4 KB",
+        "Las páginas de un proceso inactivo pueden pasar a la swap",
+        "Swapping es que los procesos inactivos se prestan memoria",
+        "A la swap también se la llama memoria virtual",
+        "`psmap` es la utilidad para ver el swapping"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "Cuando falta memoria, las páginas de procesos inactivos se copian a la swap, que también se llama swap space o memoria virtual.",
+      "whyNot": {
+        "0": "Se divide en páginas, no en hojas.",
+        "2": "El swapping es copiar páginas entre la RAM y el disco, no un intercambio entre procesos.",
+        "4": "Para ver la memoria se usan `free`, `sar` y `vmstat`."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap02-l11"
+    },
+    {
+      "id": "cap02-t29",
+      "q": "Un servidor iba corto de RAM y hacía mucho swapping. Le amplías la memoria. ¿Qué pasará con el uso de CPU?",
+      "options": [
+        "Subirá: la falta de RAM la tenía frenada",
+        "Bajará: el sistema tendrá menos trabajo",
+        "No cambiará: RAM y CPU son independientes",
+        "Bajará: aumentará la E/S de disco"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con poca RAM los procesos esperan al disco y la CPU queda artificialmente baja. Al quitar ese cuello de botella, la CPU trabaja más.",
+      "whyNot": {
+        "1": "El trabajo es el mismo; lo que cambia es que ya no espera al disco.",
+        "2": "Los recursos se afectan entre sí: por eso hay que correlacionarlos.",
+        "3": "Con más RAM baja el swapping, y con él la E/S de disco."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap02-l11"
+    },
+    {
+      "id": "cap02-t30",
+      "q": "¿Qué hace `sar 20 2`?",
+      "options": [
+        "Muestra la CPU 20 veces, cada 2 segundos",
+        "Muestra la CPU 2 veces, cada 20 segundos",
+        "Muestra la CPU guardada de hoy desde las 20:02",
+        "Da error: `sar` no admite números"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`sar` recibe primero el intervalo en segundos y luego cuántas veces: 2 muestras separadas 20 segundos.",
+      "whyNot": {
+        "0": "Eso sería `sar 2 20`: el intervalo va primero.",
+        "2": "Los números no son una hora: son intervalo y veces.",
+        "3": "Quien no admite parámetros es `uptime`, no `sar`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l12"
+    },
+    {
+      "id": "cap02-t31",
+      "q": "Quieres un programa que vigile los recursos del sistema y te mande alertas por correo o SMS. ¿Cuál eliges?",
+      "options": [
+        "Duplicity",
+        "Amanda",
+        "Nagios",
+        "Bacula"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Nagios es software de monitorización: recoge datos y envía alertas. collectd y MRTG también monitorizan.",
+      "whyNot": {
+        "0": "Duplicity es software de backup que cifra con GPG.",
+        "1": "Amanda es software de backup (usa `dump` y `tar` por debajo).",
+        "3": "Bacula es software de backup con cinco componentes."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l12"
+    },
+    {
+      "id": "cap02-t32",
+      "q": "Tu jefe quiere programar las copias de seguridad desde una consola gráfica, sin línea de comandos. ¿Qué software propones?",
+      "options": [
+        "collectd",
+        "MRTG",
+        "Nagios",
+        "Amanda"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Amanda es una solución de backup con interfaz gráfica (su versión Enterprise usa la consola Zmanda). Bacula y Duplicity también lo son.",
+      "whyNot": {
+        "0": "collectd es un demonio de monitorización que recoge estadísticas.",
+        "1": "MRTG grafica el tráfico de red; no hace copias.",
+        "2": "Nagios vigila y alerta; no hace copias."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap02-l12"
+    }
+  ]
+}

@@ -1,0 +1,1543 @@
+{
+  "id": "cap10",
+  "order": 10,
+  "block": "servicios",
+  "short": "Cap. 10",
+  "title": "Compartir ficheros: Samba, NFS y FTP",
+  "summary": "Samba (smb.conf, shares, cuentas, smbclient), NFS (demonios, /etc/exports, exportfs) y FTP (activo y pasivo, vsftpd y Pure-FTPd).",
+  "lessons": [
+    {
+      "id": "cap10-l01",
+      "title": "Samba, NFS o FTP: cuál elegir",
+      "concept": "Sabrás qué servicio elegir según haya Windows en la red y según quieras montar la carpeta o solo transferir ficheros.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tienes tres maneras de compartir ficheros entre máquinas, y solo una sabe hablar con Windows. Elegir mal te cuesta una pregunta.",
+          "visual": { "type": "hook", "text": "Tres formas de compartir ficheros y solo una habla con Windows", "sub": "Samba, NFS y FTP no sirven para lo mismo" }
+        },
+        {
+          "say": "Windows comparte carpetas e impresoras con un protocolo llamado SMB. Samba es una implementación libre de SMB: hace que tu Linux hable ese idioma.",
+          "visual": { "type": "fact", "big": "SMB/CIFS", "label": "El protocolo de Windows para compartir ficheros e impresoras", "sub": "Samba es su implementación libre; al montar, el tipo es `cifs`" }
+        },
+        {
+          "say": "NFS es el sistema de ficheros en red de Unix. No sabe tratar con Windows, pero rinde mejor: montas la carpeta remota como si fuera local.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Samba", "points": ["Linux **y Windows**", "Ficheros e impresoras", "Demonio `smbd`, fichero `smb.conf`"] },
+            "right": { "title": "NFS", "points": ["Solo Linux y Unix", "**Rinde mejor** que Samba", "Demonio `nfsd`, fichero `/etc/exports`"] }
+          }
+        },
+        {
+          "say": "FTP es otra historia: no montas nada. Pides un fichero y te lo bajas o lo subes. Ojo, el usuario y la contraseña viajan sin cifrar.",
+          "visual": {
+            "type": "list",
+            "title": "FTP",
+            "items": ["No se monta nada: solo descargar y subir", "Ideal para ficheros **solo de descarga**", "Usuario y contraseña viajan **sin cifrar**", "Más seguro: SFTP, sobre OpenSSH"]
+          }
+        },
+        {
+          "say": "La regla del libro cabe en una frase: entorno mixto, Samba. Sin Windows y montando, NFS. Sin montar nada, FTP.",
+          "visual": {
+            "type": "recap",
+            "points": ["Mixto Linux + Windows → **Samba**", "Sin Windows y quieres montar → **NFS**", "No quieres montar, solo transferir → **FTP**"]
+          }
+        }
+      ],
+      "check": {
+        "id": "cap10-l01-q",
+        "q": "Un laboratorio solo con equipos Linux quiere que los alumnos trabajen sobre una carpeta del servidor montada en su equipo, con el mejor rendimiento posible. ¿Qué eliges?",
+        "options": [
+          "Samba, montando el share con el tipo `cifs`",
+          "FTP con acceso anónimo para descargas",
+          "NFS, montando la carpeta que exporta el servidor",
+          "Pure-FTPd con cuentas virtuales por alumno"
+        ],
+        "answer": [2],
+        "why": "Sin Windows de por medio y con la necesidad de montar la carpeta, el libro recomienda NFS: no tiene las funciones de Samba para entornos mixtos, pero rinde mejor.",
+        "whyNot": {
+          "0": "Samba también se monta, pero su sentido es el entorno mixto con Windows; en una red solo Linux, NFS rinde mejor.",
+          "1": "Con FTP no se monta nada: solo se descargan o suben ficheros.",
+          "3": "Pure-FTPd es un servidor FTP: tampoco permite montar la carpeta."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l01"
+      }
+    },
+    {
+      "id": "cap10-l02",
+      "title": "Los demonios de Samba",
+      "concept": "Sabrás qué hacen smbd, nmbd, winbindd y cupsd, y por qué winbind sin la d no es un demonio.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Te preguntan por los demonios de Samba, marcas winbind y fallas. No te has equivocado de concepto: te has dejado una letra.",
+          "visual": { "type": "hook", "text": "Marcas `winbind` como demonio de Samba y fallas", "sub": "Te has dejado una letra" }
+        },
+        {
+          "say": "El imprescindible es smbd: gestiona los shares, los bloqueos de ficheros y la autenticación. Nmbd solo hace falta si quedan Windows antiguos que usan NetBIOS.",
+          "visual": {
+            "type": "table",
+            "headers": ["Demonio", "Qué hace", "¿Cuándo?"],
+            "rows": [
+              ["smbd", "Shares, bloqueos, auth", "Siempre"],
+              ["nmbd", "Nombres NetBIOS", "Windows antiguos"],
+              ["winbindd", "Une a un dominio", "Con Active Directory"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Winbindd ata tu Linux a un controlador de dominio Windows, para que los usuarios del Active Directory funcionen como usuarios Linux.",
+          "visual": { "type": "fact", "big": "winbindd", "label": "Trata a los usuarios de Active Directory como usuarios Linux", "sub": "Su servicio se llama `winbind`, sin la d final" }
+        },
+        {
+          "say": "Y hay un invitado más: cupsd, el demonio de impresión. Trabaja junto a Samba para ofrecer impresoras compartidas.",
+          "visual": {
+            "type": "list",
+            "title": "Pueden dar servicios Samba",
+            "items": ["`smbd`: el servidor Samba", "`nmbd`: nombres NetBIOS", "`cupsd`: impresoras compartidas"]
+          }
+        },
+        {
+          "say": "Fíjate en que servicio y demonio no se llaman igual: arrancas el servicio smb y lo que se pone en marcha es smbd.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "systemctl start smb", "root": true },
+              { "cmd": "systemctl status smb", "root": true },
+              { "out": "smbd: ready to serve connections..." }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: winbind sin la de final es el servicio, no el demonio. Y cifsd directamente no existe.",
+          "visual": { "type": "trap", "text": "`winbind` no es el demonio: es el **servicio**. El demonio es `winbindd`", "why": "Y `cifsd` no existe. Los que dan servicios Samba: `smbd`, `nmbd` y, para imprimir, `cupsd`" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l02-q",
+        "q": "En el servidor Samba de una oficina donde todos los Windows son modernos y nada usa NetBIOS, ¿qué demonio puedes dejar sin arrancar?",
+        "options": [
+          "`smbd`, porque los Windows modernos no lo usan",
+          "`nmbd`, porque solo atiende nombres NetBIOS",
+          "`cupsd`, aunque se compartan impresoras",
+          "Ninguno: sin los tres no se ofrecen shares"
+        ],
+        "answer": [1],
+        "why": "`nmbd` atiende el servicio de nombres NetBIOS, que solo necesitan los Windows antiguos. El libro aconseja no ejecutarlo si no hay sistemas antiguos, porque NetBIOS es vulnerable.",
+        "whyNot": {
+          "0": "`smbd` hace falta siempre en un servidor Samba: gestiona los shares y la autenticación.",
+          "2": "Si se comparten impresoras, `cupsd` es justo el que trabaja con Samba para ofrecerlas.",
+          "3": "Los shares los ofrece `smbd`; `nmbd` no es necesario sin NetBIOS."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l02"
+      }
+    },
+    {
+      "id": "cap10-l03",
+      "title": "smb.conf y la sección global",
+      "concept": "Sabrás dónde está smb.conf, cómo se organiza y por qué workgroup lleva el nombre Windows y no un FQDN.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor Samba funciona, pero los Windows no lo ven en su red. Basta una línea mal puesta.",
+          "visual": { "type": "hook", "text": "Samba funciona y los Windows no lo ven", "sub": "Una sola línea de `smb.conf` tiene la culpa" }
+        },
+        {
+          "say": "Toda la configuración vive en smb.conf, dentro del directorio de Samba en etc. Se divide en secciones con el nombre entre corchetes.",
+          "visual": { "type": "fact", "big": "smb.conf", "label": "Fichero principal: `/etc/samba/smb.conf`", "sub": "Logs en `/var/log/samba/`; cuentas en `/var/lib/samba/`" }
+        },
+        {
+          "say": "La sección global fija cómo se comporta el servidor entero: red, logs y seguridad. Cada directiva es nombre igual a valor, y el nombre puede llevar espacios.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/samba/smb.conf",
+            "lines": [
+              "[global]",
+              "    workgroup = FIREFLYGROUP",
+              "    server string = Samba Server Version %v",
+              "    log file = /var/log/samba/log.%m",
+              "    security = user",
+              "    passdb backend = tdbsam"
+            ],
+            "highlight": [1],
+            "note": "`%v` = versión de Samba · `%m` = nombre del cliente"
+          }
+        },
+        {
+          "say": "La clave para Windows es workgroup: el nombre del grupo de trabajo o del dominio Windows, tradicionalmente en mayúsculas. Nunca un nombre DNS completo.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Bien", "points": ["`workgroup = FIREFLYGROUP`", "Nombre del workgroup o dominio", "Tradicionalmente en mayúsculas"] },
+            "right": { "title": "Mal", "points": ["`workgroup = srv.empresa.com`", "Un FQDN: nombre DNS completo", "Windows no encuentra el servidor"] }
+          }
+        },
+        {
+          "say": "Más reglas: lo que va detrás de almohadilla o de punto y coma se ignora, y la sección global nunca define un share.",
+          "visual": {
+            "type": "list",
+            "title": "Reglas del fichero",
+            "items": ["Lo que sigue a `#` o `;` se ignora", "Los nombres de sección no distinguen mayúsculas", "`[global]` no define ningún share"]
+          }
+        },
+        {
+          "say": "Trampa: no hay directiva aparte para el dominio. Workgroup sirve para los dos.",
+          "visual": { "type": "trap", "text": "No existe `workgroup name` ni `domain name`: la directiva es `workgroup`", "why": "Para Samba, workgroup y dominio se fijan con la misma directiva, en `[global]`" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l03-q",
+        "q": "Un compañero pone `workgroup = files.empresa.local` en `[global]`. Samba arranca, pero los PC Windows de la red no lo encuentran. ¿Qué corriges?",
+        "options": [
+          "Añadir `domain name = EMPRESA` en `[global]`",
+          "Poner en `workgroup` el nombre Windows, como `EMPRESA`",
+          "Mover `workgroup` a la sección del share",
+          "Cambiar `security = user` por `security = share`"
+        ],
+        "answer": [1],
+        "why": "En un entorno mixto, `workgroup` debe llevar el nombre del workgroup o dominio Windows (tradicionalmente en mayúsculas), no un FQDN. Si no, los Windows no encuentran el servidor Samba.",
+        "whyNot": {
+          "0": "`domain name` no es una directiva de Samba: workgroup y dominio se fijan los dos con `workgroup`.",
+          "2": "`workgroup` es una directiva global: va en `[global]`, no en la sección de un share.",
+          "3": "El modo `share` está obsoleto y no tiene nada que ver con que Windows encuentre el servidor."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l03"
+      }
+    },
+    {
+      "id": "cap10-l04",
+      "title": "Definir un share en smb.conf",
+      "concept": "Sabrás definir un share en su propia sección y distinguir public, browseable y writable.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu share no sale en la lista y aun así existe. Y otro sale en la lista pero te pide contraseña. Son directivas distintas.",
+          "visual": { "type": "hook", "text": "Tu share no aparece en la lista, y aun así existe", "sub": "Visible, abierto y escribible son tres cosas distintas" }
+        },
+        {
+          "say": "Cada share va en su propia sección, con el nombre que tú elijas. Ese nombre entre corchetes es el que verán los clientes.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/samba/smb.conf",
+            "lines": [
+              "[ssharea]",
+              "    comment = Server Share A",
+              "    browseable = yes",
+              "    path = /srv/ssharea",
+              "    public = no",
+              "    writable = yes"
+            ],
+            "highlight": [0],
+            "note": "El nombre de la sección es el nombre del share"
+          }
+        },
+        {
+          "say": "Piensa en una puerta. Public es si tiene cerradura; browseable, si tiene cartel; y writable, si dentro puedes mover los muebles.",
+          "visual": {
+            "type": "table",
+            "headers": ["Directiva", "Decide", "Por defecto"],
+            "rows": [
+              ["public", "¿Sin contraseña?", "no: la pide"],
+              ["browseable", "¿Sale en la lista?", "yes"],
+              ["writable", "¿Se puede escribir?", "no"],
+              ["guest only", "¿Solo invitados?", "no"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Ojo a los nombres dobles: public y guest ok son lo mismo, y writable es justo lo contrario de read only.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Sinónimos", "points": ["`public` = `guest ok`", "`guest only` = `only guest`"] },
+            "right": { "title": "Antónimos", "points": ["`writable = yes`", "equivale a `read only = no`"] }
+          }
+        },
+        {
+          "say": "Path lleva la ruta absoluta, mejor bajo srv. Para limitar quién entra, valid users, con arroba delante de los grupos.",
+          "visual": {
+            "type": "list",
+            "title": "Más directivas de share",
+            "items": ["`path`: ruta **absoluta**; mejor bajo `/srv/`", "`valid users = @grupo`: solo entra ese grupo", "`write list`: quién puede leer y escribir"]
+          }
+        },
+        {
+          "say": "La trampa: browseable no protege nada, solo quita el share de la lista. Si pide contraseña o no lo decide public.",
+          "visual": { "type": "trap", "text": "La contraseña la decide `public`, no `browseable`", "why": "`browseable = no` solo lo quita de la lista de shares: el share sigue existiendo" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l04-q",
+        "q": "Quieres un share en el que cualquiera entre sin contraseña, pero en el que nadie pueda modificar nada. ¿Qué pareja de directivas pones?",
+        "options": [
+          "`public = yes` y `writable = no`",
+          "`browseable = yes` y `read only = no`",
+          "`guest only = no` y `writable = yes`",
+          "`public = no` y `read only = yes`"
+        ],
+        "answer": [0],
+        "why": "`public = yes` (sinónimo de `guest ok`) quita la contraseña, y `writable = no` (equivale a `read only = yes`) impide escribir.",
+        "whyNot": {
+          "1": "`browseable` solo decide si sale en la lista, y `read only = no` permite escribir.",
+          "2": "`guest only` decide si solo se admiten invitados, y `writable = yes` permite escribir.",
+          "3": "`public = no` es justo lo que exige contraseña."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l04"
+      }
+    },
+    {
+      "id": "cap10-l05",
+      "title": "testparm: lo primero tras editar",
+      "concept": "Sabrás que tras cada cambio en smb.conf se ejecuta testparm y qué significa exactamente su OK.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Escribes writable igual a sí, compruebas el fichero, y te devuelve read only igual a no. Y no se ha roto nada.",
+          "visual": { "type": "hook", "text": "Escribes `writable = yes` y te devuelve `read only = No`", "sub": "Y no se ha roto nada" }
+        },
+        {
+          "say": "Regla fija: tras cada cambio en smb.conf, lo siguiente es testparm. Primero la sintaxis; solo después se arranca o se recarga.",
+          "visual": {
+            "type": "flow",
+            "title": "Tras editar smb.conf",
+            "steps": [
+              { "label": "Editas smb.conf" },
+              { "label": "testparm", "sub": "Compruebas la sintaxis" },
+              { "label": "Arrancas o recargas", "sub": "Solo si la sintaxis está bien" }
+            ]
+          }
+        },
+        {
+          "say": "Testparm lee el fichero, recorre cada sección y, si todo está bien escrito, te dice que ha cargado el fichero de servicios sin problemas.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "testparm", "root": true },
+              { "out": "Load smb config files from /etc/samba/smb.conf" },
+              { "out": "Processing section \"[ssharea]\"" },
+              { "out": "Loaded services file OK." },
+              { "out": "Server role: ROLE_STANDALONE" }
+            ]
+          }
+        },
+        {
+          "say": "Pero ese OK solo habla de la sintaxis. No garantiza que la configuración haga lo que tú querías.",
+          "visual": { "type": "fact", "big": "OK", "label": "Sintaxis correcta, no configuración correcta", "sub": "`Loaded services file OK.` no comprueba que el share haga lo que querías" }
+        },
+        {
+          "say": "Y lo del principio: testparm no repite tu fichero tal cual. A veces enseña el sinónimo o el antónimo, como read only en lugar de writable.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Tu smb.conf", "points": ["`writable = yes`", "Lo que tú escribiste"] },
+            "right": { "title": "testparm", "points": ["`read only = No`", "Lo mismo, dicho al revés"] }
+          }
+        },
+        {
+          "say": "La trampa: ni smbstatus ni reiniciar. Smbstatus enseña conexiones, y recargar sin comprobar antes es empezar por el final.",
+          "visual": { "type": "trap", "text": "Tras editar `smb.conf`, ni `smbstatus` ni reiniciar: primero `testparm`", "why": "`smbstatus` muestra las conexiones actuales; recargar antes de comprobar la sintaxis es el orden equivocado" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l05-q",
+        "q": "`testparm` responde `Loaded services file OK.`, pero los clientes siguen sin poder escribir en el share. ¿Qué concluyes?",
+        "options": [
+          "Que el fichero tiene un error de sintaxis en ese share",
+          "Que `testparm` no ha llegado a leer `smb.conf`",
+          "Que la sintaxis está bien y hay que revisar valores como `writable`",
+          "Que hay que ejecutar `smbstatus` para validar la sintaxis"
+        ],
+        "answer": [2],
+        "why": "El OK de `testparm` solo garantiza que la sintaxis es correcta, no que la configuración haga lo que querías. Toca revisar el valor de las directivas, por ejemplo `writable`.",
+        "whyNot": {
+          "0": "Si hubiera un error de sintaxis, `testparm` no respondería con el OK.",
+          "1": "La primera línea de su salida indica que ha cargado `/etc/samba/smb.conf`.",
+          "3": "`smbstatus` muestra las conexiones actuales; no comprueba la sintaxis."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l05"
+      }
+    },
+    {
+      "id": "cap10-l06",
+      "title": "Cuentas Samba: dos usuarios por persona",
+      "concept": "Sabrás crear la cuenta Linux y la cuenta Samba, y qué valores admite passdb backend.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Eres root en el servidor Samba y aun así no puedes ver ni la lista de shares. Te falta una segunda cuenta.",
+          "visual": { "type": "hook", "text": "Eres root y Samba no te deja ni listar los shares", "sub": "Te falta una segunda cuenta" }
+        },
+        {
+          "say": "Con seguridad de usuario, cada persona necesita dos cuentas en el servidor: una de Linux normal y otra en la base de datos de Samba.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Cuenta Linux", "points": ["`useradd Malcolm`", "`passwd Malcolm`"] },
+            "right": { "title": "Cuenta Samba", "points": ["`smbpasswd -a Malcolm`", "Pide su propia contraseña SMB"] }
+          }
+        },
+        {
+          "say": "Creas el usuario Linux, lo añades a Samba con smbpasswd y la opción a, de añadir, y compruebas con pdbedit que la cuenta aparece.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "useradd Malcolm", "root": true },
+              { "cmd": "smbpasswd -a Malcolm", "root": true },
+              { "out": "New SMB password:" },
+              { "cmd": "pdbedit -L", "root": true },
+              { "out": "Malcolm:1004:" }
+            ]
+          }
+        },
+        {
+          "say": "Esas cuentas se guardan en la base de datos que eliges con passdb backend. La predeterminada es tdbsam, pensada para menos de doscientos cincuenta usuarios.",
+          "visual": {
+            "type": "table",
+            "title": "passdb backend",
+            "headers": ["Valor", "Cuándo"],
+            "rows": [
+              ["tdbsam", "Defecto, <250 usuarios"],
+              ["ldapsam", "Grandes, con AD o LDAP"],
+              ["smbpasswd", "Antigua: obsoleta"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "No la mezcles con security, que dice cómo se autentica el cliente. Sus valores son otros, como ads o domain.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "passdb backend", "points": ["`tdbsam`", "`ldapsam`", "`smbpasswd`"] },
+            "right": { "title": "security", "points": ["`user`", "`ads` · `domain`", "`server` · `share`"] }
+          }
+        },
+        {
+          "say": "La trampa clásica: ads y domain no valen para passdb backend. Son modos de seguridad.",
+          "visual": { "type": "trap", "text": "`ads` y `domain` no son bases de datos: son valores de `security`", "why": "`passdb backend` solo admite `tdbsam`, `ldapsam` y `smbpasswd`" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l06-q",
+        "q": "Creas el usuario Linux `zoe` en un servidor con `security = user`, pero `smbclient -L //localhost -U zoe` falla al iniciar sesión. ¿Qué falta?",
+        "options": [
+          "Ejecutar `pdbedit -L` para activar la cuenta",
+          "Añadirla a Samba con `smbpasswd -a zoe`",
+          "Cambiar a `passdb backend = ads`",
+          "Arrancar el servicio `winbind`"
+        ],
+        "answer": [1],
+        "why": "Con `security = user` cada usuario necesita, además de la cuenta Linux, una cuenta en la base de datos de Samba, y eso es lo que crea `smbpasswd -a`.",
+        "whyNot": {
+          "0": "`pdbedit -L` solo lista las cuentas Samba; no crea ni activa ninguna.",
+          "2": "`ads` es un valor de `security`, no de `passdb backend`.",
+          "3": "`winbind` sirve para usuarios de un dominio Windows; aquí falta la cuenta Samba local."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l06"
+      }
+    },
+    {
+      "id": "cap10-l07",
+      "title": "El cliente: smbclient y el montaje cifs",
+      "concept": "Sabrás listar shares y entrar estilo FTP con smbclient, y montar un share con fstab y un fichero de credenciales.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Puedes entrar en un share de Samba, moverte por él y bajarte ficheros sin montarlo. Todo depende de una sola opción.",
+          "visual": { "type": "hook", "text": "Entras en un share y te bajas ficheros sin montarlo", "sub": "Todo depende de una sola opción" }
+        },
+        {
+          "say": "Con la ele mayúscula, smbclient solo lista los shares que ofrece el servidor. Con la u mayúscula indicas el usuario Samba.",
+          "visual": {
+            "type": "anatomy",
+            "command": "smbclient -L //192.168.56.102 -U Malcolm",
+            "parts": [
+              { "token": "-L", "label": "solo lista los shares del servidor" },
+              { "token": "//192.168.56.102", "label": "el servidor Samba" },
+              { "token": "-U Malcolm", "label": "el usuario Samba con el que entras" }
+            ]
+          }
+        },
+        {
+          "say": "Sin esa opción, entras en el share. Te da un intérprete estilo FTP: te mueves, listas y te bajas ficheros sin montar nada.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "smbclient //192.168.56.102/ssharea -U Malcolm" },
+              { "out": "smb: \\> help" },
+              { "note": "Sin `-L` entras: `cd`, `ls`, `get`… como en FTP" }
+            ]
+          }
+        },
+        {
+          "say": "Para usarlo como una carpeta más, lo montas. En fstab va con el tipo cifs y una opción que apunta a un fichero de credenciales.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/fstab",
+            "lines": [
+              "//192.168.56.102/ssharea",
+              "  /home/Malcolm/csharea",
+              "  cifs",
+              "  credentials=/etc/samba/Malcolm,noperm,uid=1004",
+              "  0 0"
+            ],
+            "highlight": [2, 3],
+            "note": "En el fichero real es una sola línea"
+          }
+        },
+        {
+          "say": "Ese fichero guarda usuario y contraseña en texto claro. Por eso es de root y con permisos cero cuatro cero cero.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "sudo cat /etc/samba/Malcolm" },
+              { "out": "username=Malcolm" },
+              { "out": "password=Serenity_2005" },
+              { "cmd": "sudo chmod 0400 /etc/samba/Malcolm" },
+              { "cmd": "sudo mount -a" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el acceso estilo FTP a un share es smbclient, no el comando ftp, que solo habla con servidores FTP.",
+          "visual": { "type": "trap", "text": "El acceso estilo FTP a un share es `smbclient` sin `-L`, no el comando `ftp`", "why": "`ftp` es un cliente de servidores FTP; `pdbedit` y `smbpasswd` gestionan cuentas" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l07-q",
+        "q": "Desde un cliente quieres bajarte un único fichero del share `//srv1/docs` sin crear punto de montaje ni tocar `fstab`. ¿Qué usas?",
+        "options": [
+          "`smbclient -L //srv1/docs -U ana`",
+          "`smbclient //srv1/docs -U ana` y luego `get`",
+          "`ftp srv1` y luego `get` del fichero",
+          "`mount.cifs //srv1/docs /mnt` y copiarlo"
+        ],
+        "answer": [1],
+        "why": "Sin `-L`, `smbclient` abre un intérprete estilo FTP dentro del share: `get` descarga el fichero sin montar nada.",
+        "whyNot": {
+          "0": "Con `-L` solo lista los shares del servidor; no entra en ninguno.",
+          "2": "`ftp` habla con servidores FTP, no con shares de Samba.",
+          "3": "`mount.cifs` monta el share, justo lo que querías evitar."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l07"
+      }
+    },
+    {
+      "id": "cap10-l08",
+      "title": "Diagnosticar Samba: logs y mapa de pasos",
+      "concept": "Sabrás que log level viene a 0, dónde están los logs y qué comprobaciones forman el mapa de diagnóstico.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu cliente no entra en el share, abres el log de Samba y no hay nada. No está roto: viene así de fábrica.",
+          "visual": { "type": "hook", "text": "El log de Samba está vacío y no es un fallo", "sub": "Viene así de fábrica" }
+        },
+        {
+          "say": "La directiva log level vale cero por defecto, y cero significa registro apagado. Para diagnosticar, súbela; lo habitual es dos o tres.",
+          "visual": { "type": "fact", "big": "log level 0", "label": "Por defecto el registro de Samba está **apagado**", "sub": "De 1 (breve) a 10 (muchísimo); lo normal es 2 o 3" }
+        },
+        {
+          "say": "Los logs van al directorio de Samba dentro de var log. Con la variable eme, cada cliente escribe en su propio fichero.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/samba/smb.conf",
+            "lines": ["[global]", "    log file = /var/log/samba/log.%m", "    log level = 3", "    max log size = 50"],
+            "highlight": [1, 2],
+            "note": "Un log por cliente; `max log size` va en KB"
+          }
+        },
+        {
+          "say": "El libro propone un mapa fijo de comprobaciones, y todas ayudan.",
+          "visual": {
+            "type": "flow",
+            "title": "Mapa de diagnóstico",
+            "steps": [
+              { "label": "testparm", "sub": "Sintaxis tras cada cambio" },
+              { "label": "Demonios", "sub": "Al menos smbd en marcha" },
+              { "label": "smbclient -L", "sub": "¿Qué shares se ofrecen?" },
+              { "label": "workgroup", "sub": "¿Nombre Windows correcto?" },
+              { "label": "Red", "sub": "ping, traceroute, nmap" },
+              { "label": "Logs", "sub": "log level mayor que 0" }
+            ]
+          }
+        },
+        {
+          "say": "En la red, mira dos puertos: el ciento treinta y nueve, de sesión NetBIOS, y el cuatrocientos cuarenta y cinco, SMB directamente sobre TCP.",
+          "visual": {
+            "type": "table",
+            "headers": ["Puerto", "Para qué"],
+            "rows": [["139", "Sesión NetBIOS"], ["445 (TCP)", "SMB directo sobre TCP"]]
+          }
+        },
+        {
+          "say": "La trampa: los logs no están en var lib samba, donde viven las bases de datos de usuarios, ni en etc samba, que es configuración.",
+          "visual": { "type": "trap", "text": "`/var/lib/samba/` no guarda logs: guarda las bases de datos de usuarios", "why": "Logs en `/var/log/samba/`; configuración en `/etc/samba/`" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l08-q",
+        "q": "Un cliente no accede a un share. `testparm` da OK, `smbd` está en marcha y `smbclient -L` en el servidor muestra el share, pero `/var/log/samba/` no tiene nada útil. ¿Qué haces?",
+        "options": [
+          "Subir `log level` en `[global]` a 2 o 3",
+          "Ejecutar `pdbedit -L -v` para ver los logs",
+          "Vaciar `/var/lib/samba/` y reiniciar",
+          "Poner `max log size = 0` en `[global]`"
+        ],
+        "answer": [0],
+        "why": "`log level` vale 0 por defecto, es decir, el registro está apagado. Subiéndolo (lo normal es 2 o 3) los logs empezarán a contar qué pasa.",
+        "whyNot": {
+          "1": "`pdbedit -L -v` lista con detalle las cuentas Samba; no muestra logs.",
+          "2": "Ahí están las bases de datos de usuarios: borrarlas no da información y rompe las cuentas.",
+          "3": "`max log size = 0` solo quita el límite de tamaño; con `log level` a 0 seguiría sin registrar."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l08"
+      }
+    },
+    {
+      "id": "cap10-l09",
+      "title": "NFS: versiones y demonios",
+      "concept": "Sabrás qué hace cada demonio de NFSv3, sobre todo mountd, y que portmapper y rpcbind son el mismo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "En NFS casi cada demonio tiene dos nombres. Y el test lo aprovecha.",
+          "visual": { "type": "hook", "text": "En NFS cada demonio tiene dos nombres", "sub": "Y el test juega con los dos" }
+        },
+        {
+          "say": "Hay tres versiones. La cuatro usa un solo puerto, pero el examen se centra en la tres, que usa varios y depende de RPC.",
+          "visual": {
+            "type": "table",
+            "headers": ["Versión", "Transporte", "Detalle"],
+            "rows": [
+              ["NFSv2", "Solo UDP", "Evitarla"],
+              ["NFSv3", "UDP o TCP", "Varios puertos, RPC"],
+              ["NFSv4", "TCP", "Solo el puerto 2049"]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Los servicios RPC no tienen puerto fijo. Se registran en el portmapper, que hace de recepcionista y le dice el puerto al cliente.",
+          "visual": {
+            "type": "flow",
+            "title": "Cómo se encuentra un servicio RPC",
+            "steps": [
+              { "label": "El servicio arranca", "sub": "Se registra en rpcbind" },
+              { "label": "El cliente pregunta", "sub": "A rpcbind, en el puerto 111" },
+              { "label": "rpcbind responde", "sub": "Y el cliente conecta a ese puerto" }
+            ]
+          }
+        },
+        {
+          "say": "Mountd atiende las peticiones de montaje de los clientes. Nfsd es el servidor en sí. Lockd y statd se ocupan del bloqueo de ficheros.",
+          "visual": {
+            "type": "table",
+            "headers": ["Demonio", "Alias", "Qué hace"],
+            "rows": [
+              ["mountd", "rpc.mountd", "Peticiones de montaje"],
+              ["nfsd", "rpc.nfsd", "El servidor NFS"],
+              ["portmapper", "rpcbind", "RPC → puertos"],
+              ["lockd · statd", "rpc.lockd · rpc.statd", "Bloqueo de ficheros"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Con rpcinfo ves qué servicios RPC hay registrados y en qué puerto: portmapper en el ciento once y NFS en el dos mil cuarenta y nueve.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "rpcinfo -p", "root": true },
+              { "out": "100000  4  tcp    111  portmapper" },
+              { "out": "100005  1  tcp  20048  mountd" },
+              { "out": "100003  3  udp   2049  nfs" },
+              { "out": "100021  4  tcp  42140  nlockmgr" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: portmapper y rpcbind son el mismo demonio. Registra puertos, pero quien atiende los montajes es mountd.",
+          "visual": { "type": "trap", "text": "`portmapper` y `rpcbind` son el **mismo** demonio, y ninguno atiende montajes", "why": "Registran servicios RPC en puertos; las peticiones de montaje las atiende `mountd`" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l09-q",
+        "q": "Un cliente NFSv3 pide montar un export y el servidor no atiende la petición de montaje, aunque `rpcbind` está en marcha. ¿Qué demonio revisas?",
+        "options": ["`portmapper`", "`rpc.statd`", "`rpc.mountd`", "`rpc.lockd`"],
+        "answer": [2],
+        "why": "Las peticiones de montaje de los clientes las atiende `mountd`, también llamado `rpc.mountd`.",
+        "whyNot": {
+          "0": "`portmapper` es el mismo demonio que `rpcbind`, que ya está en marcha.",
+          "1": "`rpc.statd` ayuda a `lockd` con el bloqueo de ficheros del protocolo NLM.",
+          "3": "`rpc.lockd` se encarga del bloqueo de ficheros, no de los montajes."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l09"
+      }
+    },
+    {
+      "id": "cap10-l10",
+      "title": "/etc/exports: qué, a quién y cómo",
+      "concept": "Sabrás escribir una línea de /etc/exports con sus directivas: ro, rw, sync, async y root_squash.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Un espacio de más en exports puede dar acceso a quien no querías.",
+          "visual": { "type": "hook", "text": "Un espacio de más en `/etc/exports` abre la carpeta a quien no debía", "sub": "Y ninguna herramienta te avisa" }
+        },
+        {
+          "say": "Cada línea dice qué carpeta, a qué cliente y con qué opciones, entre paréntesis y pegadas al cliente.",
+          "visual": {
+            "type": "anatomy",
+            "command": "/srv/nfs_share 192.168.56.101(rw,sync)",
+            "parts": [
+              { "token": "/srv/nfs_share", "label": "la carpeta que se exporta" },
+              { "token": "192.168.56.101", "label": "el cliente que puede montarla" },
+              { "token": "(rw,sync)", "label": "las opciones, pegadas al cliente" }
+            ]
+          }
+        },
+        {
+          "say": "Para solo lectura, ro con async, que no espera a escribir en disco y va más rápido. Para lectura y escritura, rw con sync, que sí espera.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Solo lectura", "points": ["`ro`", "`async`: no espera al disco, más rápido"] },
+            "right": { "title": "Lectura y escritura", "points": ["`rw`", "`sync`: espera al volcado a disco"] }
+          }
+        },
+        {
+          "say": "Con root squash, el root del cliente pasa a ser un usuario sin privilegios. Con all squash, le pasa a todo el mundo.",
+          "visual": {
+            "type": "list",
+            "title": "Qué pasa con root",
+            "items": ["`root_squash`: el root del cliente pasa a `nfsnobody`", "`no_root_squash`: el root remoto es root (peligroso)", "`all_squash`: todos los usuarios pasan a anónimos"]
+          }
+        },
+        {
+          "say": "La misma carpeta puede aparecer en varias líneas, con opciones distintas para cada cliente. Aquí uno escribe y el resto de la red solo lee.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/exports",
+            "lines": ["/srv/nfs_share_perm  192.168.56.101(rw,sync)", "/srv/nfs_share_perm  192.168.56.*(ro,async)"],
+            "highlight": [0],
+            "note": "Misma carpeta, opciones distintas por cliente"
+          }
+        },
+        {
+          "say": "Ojo: exports es un fichero, no un directorio. Los extra van en exports punto de. Y se exporta desde srv o var.",
+          "visual": { "type": "trap", "text": "`/etc/exports` es un **fichero**; los extra van en `/etc/exports.d/*.exports`", "why": "Se exporta desde `/srv/` o `/var/`, nunca `/` ni `/etc/`. Y no hay ningún testparm para NFS" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l10-q",
+        "q": "Quieres que el equipo `192.168.56.110` solo pueda leer `/srv/manuales`, con el mejor rendimiento. ¿Qué línea pones en `/etc/exports`?",
+        "options": [
+          "`/srv/manuales 192.168.56.110 (ro,async)`",
+          "`/srv/manuales 192.168.56.110(ro,async)`",
+          "`/srv/manuales 192.168.56.110(rw,sync)`",
+          "`/srv/manuales 192.168.56.110(ro,sync)`"
+        ],
+        "answer": [1],
+        "why": "`ro` da solo lectura y `async` mejora el rendimiento de los exports de solo lectura. Las opciones van pegadas al cliente, sin espacio.",
+        "whyNot": {
+          "0": "El espacio entre el cliente y el paréntesis cambia el significado de la línea y puede conceder un acceso no deseado.",
+          "2": "`rw` permite escribir, justo lo que no quieres.",
+          "3": "`sync` es la opción importante para los exports de lectura y escritura; para solo lectura, `async` rinde más."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap10-l10"
+      }
+    },
+    {
+      "id": "cap10-l11",
+      "title": "exportfs y showmount",
+      "concept": "Sabrás aplicar y ver los exports con exportfs, por qué showmount puede engañar y cómo se monta en fstab.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu fichero de exports tiene dos líneas para la misma carpeta, y showmount solo te enseña una. No has perdido nada.",
+          "visual": { "type": "hook", "text": "Dos líneas en `/etc/exports` y `showmount` solo enseña una", "sub": "Y no se ha perdido nada" }
+        },
+        {
+          "say": "Puedes exportar algo al vuelo, sin tocar el fichero. Con la opción uve, exportfs te lo enseña con todas sus opciones, también las predeterminadas, como ro.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "exportfs 192.168.56.101:/srv/nfs_share_temp", "root": true },
+              { "cmd": "exportfs -v", "root": true },
+              { "out": "/srv/nfs_share_temp 192.168.56.101(ro,wdelay," },
+              { "out": "  root_squash,no_subtree_check,...)" }
+            ]
+          }
+        },
+        {
+          "say": "Exportfs es la navaja suiza: uve muestra, erre recarga el fichero tras editarlo, a exporta todo y u des-exporta.",
+          "visual": {
+            "type": "table",
+            "title": "exportfs",
+            "headers": ["Opción", "Qué hace"],
+            "rows": [
+              ["-v", "Muestra con opciones"],
+              ["-r", "Recarga /etc/exports"],
+              ["-a", "Exporta todo"],
+              ["-u", "Des-exporta"],
+              ["-o", "Exporta por comando"]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Showmount también lista exports y desde el cliente es muy útil. Pero solo enseña la última línea de cada carpeta y no funciona con NFSv4.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "exportfs -v", "points": ["Muestra **todas** las líneas", "Funciona también con NFSv4"] },
+            "right": { "title": "showmount -e", "points": ["Solo la **última** línea de cada carpeta", "No funciona con NFSv4"] }
+          }
+        },
+        {
+          "say": "Para montarlo siempre desde el cliente, va en fstab. La opción intr evita que el cliente se cuelgue si el servidor deja de responder.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/fstab",
+            "lines": ["192.168.56.102:/srv/nfs_share_perm", "  /home/christine/NFSPerm", "  nfs", "  intr,nfsvers=3,tcp  0 0"],
+            "highlight": [3],
+            "note": "Una sola línea en el real · `tcp` evita perder datos en `rw`"
+          }
+        },
+        {
+          "say": "La trampa: rpcinfo no enseña shares, solo servicios RPC. Los que muestran exports son exportfs y showmount.",
+          "visual": { "type": "trap", "text": "`rpcinfo` muestra servicios RPC, no shares", "why": "Los exports los enseñan `exportfs` (mejor con `-v`) y `showmount`; `mount.nfs` solo monta" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l11-q",
+        "q": "Has añadido una segunda línea para `/srv/datos` en `/etc/exports`. ¿Qué ejecutas para aplicarla y después ver las dos líneas con sus opciones?",
+        "options": [
+          "`exportfs -u` y luego `showmount -e`",
+          "`exportfs -r` y luego `showmount -e`",
+          "`exportfs -r` y luego `exportfs -v`",
+          "`testparm` y luego `exportfs -v`"
+        ],
+        "answer": [2],
+        "why": "`exportfs -r` recarga `/etc/exports` y `exportfs -v` muestra todas las líneas con sus opciones.",
+        "whyNot": {
+          "0": "`exportfs -u` des-exporta: hace lo contrario de aplicar.",
+          "1": "Aplica bien, pero `showmount -e` solo enseña la última línea de cada carpeta.",
+          "3": "`testparm` es de Samba; para `/etc/exports` no existe ninguna utilidad que compruebe la sintaxis."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap10-l11"
+      }
+    },
+    {
+      "id": "cap10-l12",
+      "title": "FTP: modo activo y modo pasivo",
+      "concept": "Sabrás quién abre cada conexión en FTP activo y pasivo, y qué puertos usa el servidor en cada modo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "En el modo pasivo de FTP, el servidor no abre ni una sola conexión. Y aun así los ficheros llegan.",
+          "visual": { "type": "hook", "text": "En modo pasivo el servidor FTP no abre ni una conexión", "sub": "Y los ficheros llegan igual" }
+        },
+        {
+          "say": "FTP usa siempre dos conexiones: una de comandos, para las órdenes, y otra de datos, para los ficheros. Pasa en los dos modos.",
+          "visual": { "type": "fact", "big": "2", "label": "Conexiones en FTP: comandos y datos, en los **dos** modos", "sub": "Lo que cambia es quién abre la de datos" }
+        },
+        {
+          "say": "En el activo, el cliente abre los comandos contra el puerto veintiuno, y es el servidor quien abre los datos desde su puerto veinte.",
+          "visual": {
+            "type": "flow",
+            "title": "Modo activo",
+            "steps": [
+              { "label": "Cliente → puerto 21", "sub": "Abre la conexión de comandos" },
+              { "label": "Cliente: «escucho en D»", "sub": "Lo avisa por la conexión de comandos" },
+              { "label": "Servidor 20 → cliente D", "sub": "¡El servidor abre la de datos!" }
+            ]
+          }
+        },
+        {
+          "say": "El firewall del cliente ve entrar a alguien de fuera y lo bloquea. En pasivo, el servidor abre un puerto aleatorio y el cliente se conecta.",
+          "visual": {
+            "type": "flow",
+            "title": "Modo pasivo",
+            "steps": [
+              { "label": "Cliente → puerto 21", "sub": "Comandos, y pide modo pasivo" },
+              { "label": "Servidor abre SD", "sub": "Puerto aleatorio mayor que 1024" },
+              { "label": "Cliente D → servidor SD", "sub": "El cliente abre también los datos" }
+            ]
+          }
+        },
+        {
+          "say": "Por eso el pasivo da menos problemas y es el más usado.",
+          "visual": {
+            "type": "table",
+            "headers": ["Pregunta", "Activo", "Pasivo"],
+            "rows": [
+              ["¿Quién conecta?", "Cliente y servidor", "Solo el cliente"],
+              ["¿Comandos y datos?", "Sí", "Sí"],
+              ["¿Puertos 20 y 21?", "Sí", "No"]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: puertos veinte y veintiuno a la vez es el modo activo. Y en los dos modos hay conexión de comandos y de datos.",
+          "visual": { "type": "trap", "text": "Servidor con puertos 20 y 21 = modo **activo**, no pasivo", "why": "En pasivo los datos van a un puerto aleatorio no privilegiado del servidor, y solo conecta el cliente" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l12-q",
+        "q": "Un cliente detrás de un firewall que bloquea toda conexión entrante abre la sesión FTP sin problema, pero el `ls` se queda colgado. ¿Qué explica el fallo?",
+        "options": [
+          "Está en pasivo y el servidor no tiene el puerto 21 abierto",
+          "FTP usa una sola conexión y el firewall la corta",
+          "El servidor necesita el puerto 2049 para los datos",
+          "Está en activo y el servidor intenta abrir la conexión de datos"
+        ],
+        "answer": [3],
+        "why": "En modo activo es el servidor quien abre la conexión de datos (desde su puerto 20) hacia el cliente, y el firewall del cliente la ve como una entrada desde fuera y la bloquea.",
+        "whyNot": {
+          "0": "Si el 21 estuviera cerrado, ni siquiera se abriría la sesión de comandos.",
+          "1": "FTP usa siempre dos conexiones: comandos y datos.",
+          "2": "El 2049 es el puerto de NFS, no de FTP."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l12"
+      }
+    },
+    {
+      "id": "cap10-l13",
+      "title": "vsftpd y Pure-FTPd: anónimos y subidas",
+      "concept": "Sabrás configurar el acceso anónimo y las subidas anónimas en vsftpd y en Pure-FTPd.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Para permitir subidas anónimas en Pure-FTPd tienes que escribir que no. No es una errata: es una doble negación.",
+          "visual": { "type": "hook", "text": "Para permitir subidas en Pure-FTPd escribes «no»", "sub": "No es una errata: es una doble negación" }
+        },
+        {
+          "say": "Primero, quién es quién. Servidores: vsftpd y pure ftpd, demonios que acaban en de. Clientes: ftp, lftp y FileZilla.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "Servidores", "points": ["`vsftpd`", "`pure-ftpd`", "Demonios: acaban en **d**"] },
+            "right": { "title": "Clientes", "points": ["`ftp`", "`lftp`", "FileZilla, gráfico"] }
+          }
+        },
+        {
+          "say": "El cliente entra como anonymous, y el servidor lo atiende con la cuenta ftp, cuyo home es lo que se ofrece. Por defecto, subir falla.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "lftp -u anonymous 192.168.56.102" },
+              { "out": "lftp anonymous@192.168.56.102:~> put Hello.txt" },
+              { "out": "put: Access failed: 550 Permission denied." },
+              { "note": "Le atiende la cuenta `ftp`: home `/srv/ftp`" }
+            ]
+          }
+        },
+        {
+          "say": "Para subidas anónimas, vsftpd necesita tres directivas: permitir escritura, subir ficheros y crear directorios. Y un directorio upload cuyo dueño sea ftp.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/vsftpd.conf",
+            "lines": ["anonymous_enable=YES", "write_enable=YES", "anon_upload_enable=YES", "anon_mkdir_write_enable=YES"],
+            "highlight": [1, 2, 3],
+            "note": "Más `/srv/ftp/upload` de `ftp:ftp`, y reiniciar"
+          }
+        },
+        {
+          "say": "En Pure-FTPd basta una: el anónimo no puede subir. Por defecto vale sí; la cambias a no y entonces sí puede.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/pure-ftpd/pure-ftpd.conf",
+            "lines": ["AnonymousCantUpload no"],
+            "highlight": [0],
+            "note": "Por defecto `yes`. «No puede subir = no» → sí puede"
+          }
+        },
+        {
+          "say": "La trampa: anonymous upload no existe. La de vsftpd es anon upload enable, y siempre junto a write enable.",
+          "visual": { "type": "trap", "text": "`anonymous_upload=YES` no existe: en vsftpd es `anon_upload_enable=YES`", "why": "Y necesita `write_enable=YES`. Usuarios anónimos: `anonymous` y `ftp`; `vsftpd` es el demonio" }
+        }
+      ],
+      "check": {
+        "id": "cap10-l13-q",
+        "q": "En vsftpd has puesto `anon_upload_enable=YES` y reiniciado, pero el anónimo sigue sin poder subir a `upload`, que es de `ftp:ftp` con permisos 775. ¿Qué falta?",
+        "options": [
+          "`local_enable=YES`",
+          "`AnonymousCantUpload no`",
+          "`ftp_username=anonymous`",
+          "`write_enable=YES`"
+        ],
+        "answer": [3],
+        "why": "`anon_upload_enable` necesita además `write_enable=YES`, que permite los comandos FTP que modifican el sistema de ficheros.",
+        "whyNot": {
+          "0": "`local_enable` permite entrar con cuentas locales; no afecta a las subidas anónimas.",
+          "1": "Esa es la directiva de Pure-FTPd, no de vsftpd.",
+          "2": "`ftp_username` es la cuenta del sistema que atiende al anónimo (por defecto `ftp`); `anonymous` es lo que escribe el cliente."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap10-l13"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap10-t01",
+      "q": "Una empresa tiene servidores Linux y puestos Windows que deben compartir carpetas e impresoras. ¿Qué servicio encaja?",
+      "options": ["NFS", "FTP", "Samba", "rpcbind"],
+      "answer": [2],
+      "why": "Un entorno mixto Linux + Windows pide Samba, la implementación libre de SMB, el protocolo con el que Windows comparte ficheros e impresoras.",
+      "whyNot": {
+        "0": "NFS rinde mejor, pero no tiene las funciones para entornos mixtos: es para redes sin Windows.",
+        "1": "FTP solo transfiere ficheros; no comparte impresoras ni carpetas montables.",
+        "3": "`rpcbind` es el portmapper que necesita NFSv3, no un servicio para compartir."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap10-l01"
+    },
+    {
+      "id": "cap10-t02",
+      "q": "Un profesor quiere repartir unos binarios a los alumnos solo para descarga, sin que nadie tenga que montar nada. ¿Qué usa?",
+      "options": [
+        "Un servidor FTP con acceso anónimo",
+        "Un share de Samba con `public = yes`",
+        "Un export NFS con `ro,async`",
+        "Un share montado con `mount.cifs`"
+      ],
+      "answer": [0],
+      "why": "FTP es la opción cuando no se quiere montar nada, y el acceso anónimo es ideal para ficheros solo de descarga.",
+      "whyNot": {
+        "1": "Samba está pensado para compartir con Windows; para solo descargar sin montar nada, el libro elige FTP.",
+        "2": "Un export NFS se monta en el cliente, justo lo que se quiere evitar.",
+        "3": "`mount.cifs` monta un share: es lo contrario de no montar nada."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap10-l01"
+    },
+    {
+      "id": "cap10-t03",
+      "q": "Te piden enumerar los demonios que pueden intervenir al ofrecer ficheros e impresoras con Samba. ¿Cuáles incluyes? (Marca todas las correctas)",
+      "options": ["`cupsd`", "`smbd`", "`winbind`", "`nmbd`", "`samba-tool`"],
+      "answer": [0, 1, 3],
+      "why": "`smbd` es el demonio de Samba, `nmbd` atiende los nombres NetBIOS de los Windows antiguos y `cupsd` trabaja con Samba para ofrecer impresoras compartidas.",
+      "whyNot": {
+        "2": "`winbind`, sin la d final, es el nombre del servicio; el demonio se llama `winbindd`.",
+        "4": "`samba-tool` es una herramienta de administración, no un demonio."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l02"
+    },
+    {
+      "id": "cap10-t04",
+      "q": "En un servidor Samba miembro de un Active Directory buscas con `ps` el proceso que une Linux con el controlador de dominio. ¿Qué nombre buscas?",
+      "options": ["`winbind`", "`winbindd`", "`nmbd`", "`smbd`"],
+      "answer": [1],
+      "why": "El demonio que ata Linux a un controlador de dominio Windows es `winbindd`. `winbind` es el nombre del servicio que lo controla.",
+      "whyNot": {
+        "0": "`winbind` es el servicio; el proceso en marcha es el demonio `winbindd`.",
+        "2": "`nmbd` atiende los nombres NetBIOS, no la unión al dominio.",
+        "3": "`smbd` gestiona shares y autenticación, pero no traduce usuarios del Active Directory."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap10-l02"
+    },
+    {
+      "id": "cap10-t05",
+      "q": "Vas a añadir un share nuevo a tu servidor Samba. ¿Qué fichero editas?",
+      "options": ["`/etc/samba/smb.conf`", "`/etc/samba/samba.conf`", "`/etc/exports`", "`/var/lib/samba/smb.conf`"],
+      "answer": [0],
+      "why": "El fichero principal de configuración de Samba es `smb.conf`, en `/etc/samba/`.",
+      "whyNot": {
+        "1": "`samba.conf` no existe: el nombre correcto es `smb.conf`.",
+        "2": "`/etc/exports` es la configuración de los exports de NFS.",
+        "3": "`/var/lib/samba/` guarda datos internos, como las bases de datos de usuarios; la configuración va en `/etc/samba/`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l03"
+    },
+    {
+      "id": "cap10-t06",
+      "q": "Los PC de un dominio Windows llamado VENTAS deben encontrar tu servidor Samba. ¿Qué línea pones en `[global]`?",
+      "options": ["`realm = VENTAS`", "`workgroup = ventas.empresa.com`", "`workgroup = VENTAS`", "`domain name = VENTAS`"],
+      "answer": [2],
+      "why": "`workgroup` debe contener el nombre del workgroup o dominio Windows (tradicionalmente en mayúsculas), no un FQDN.",
+      "whyNot": {
+        "0": "`realm` fija el realm de Kerberos de un Active Directory, no el nombre del workgroup o dominio que buscan los Windows.",
+        "1": "Es la directiva correcta, pero con un FQDN: los Windows no encontrarían el servidor.",
+        "3": "`domain name` no es una directiva de Samba: dominio y workgroup se fijan con `workgroup`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l03"
+    },
+    {
+      "id": "cap10-t07",
+      "q": "En un `smb.conf` aparecen estas secciones. ¿Cuál define un share de ficheros llamado `proyectos`?",
+      "options": ["`[global]`", "`[printers]`", "`[profiles]`", "`[proyectos]`"],
+      "answer": [3],
+      "why": "Cada share de ficheros se define en una sección con su propio nombre entre corchetes; dentro van `path`, `public`, `writable`…",
+      "whyNot": {
+        "0": "`[global]` contiene los ajustes generales del servidor y no define ningún share.",
+        "1": "`[printers]` crea los shares de impresoras.",
+        "2": "`[profiles]` es para los perfiles móviles de usuario."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l04"
+    },
+    {
+      "id": "cap10-t08",
+      "q": "Quieres que el share `docs` exija contraseña a todo el que se conecte. ¿Qué directiva ajustas?",
+      "options": ["`browseable = no`", "`public = no`", "`guest only = yes`", "`read only = yes`"],
+      "answer": [1],
+      "why": "`public` decide si hace falta contraseña: con `no` (su valor por defecto) se exige. Su sinónimo es `guest ok`.",
+      "whyNot": {
+        "0": "`browseable` solo decide si el share aparece en la lista.",
+        "2": "`guest only = yes` admite solo conexiones de invitado: lo contrario de exigir contraseña.",
+        "3": "`read only` trata de la escritura, no de las contraseñas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l04"
+    },
+    {
+      "id": "cap10-t09",
+      "q": "Un share tiene `browseable = no` y `public = yes`. ¿Qué ocurre?",
+      "options": [
+        "No sale en la lista, pero se entra sin contraseña",
+        "Sale en la lista, pero pide contraseña",
+        "No sale en la lista y nadie puede entrar",
+        "Sale en la lista y es de solo lectura"
+      ],
+      "answer": [0],
+      "why": "`browseable = no` solo lo oculta de la lista de shares, y `public = yes` quita la contraseña. El share existe y está abierto.",
+      "whyNot": {
+        "1": "Es al revés: `browseable = no` lo oculta y `public = yes` no pide contraseña.",
+        "2": "Ocultarlo de la lista no impide entrar: el share sigue existiendo.",
+        "3": "No sale en la lista; y la escritura depende de `writable`, que aquí no se indica."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap10-l04"
+    },
+    {
+      "id": "cap10-t10",
+      "q": "Acabas de guardar cambios en `smb.conf`. ¿Cuál es el paso que toca a continuación?",
+      "options": [
+        "Reiniciar el servidor",
+        "Ver las conexiones con `smbstatus`",
+        "Comprobar la sintaxis con `testparm`",
+        "Recargar la configuración en `smbd`"
+      ],
+      "answer": [2],
+      "why": "Tras cada cambio en `smb.conf` se comprueba la sintaxis con `testparm`; `Loaded services file OK.` indica que es correcta.",
+      "whyNot": {
+        "0": "No hace falta reiniciar el servidor.",
+        "1": "`smbstatus` muestra las conexiones actuales; no revisa la sintaxis.",
+        "3": "Recargar antes de comprobar la sintaxis es el orden equivocado."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l05"
+    },
+    {
+      "id": "cap10-t11",
+      "q": "¿Qué valores admite la directiva `passdb backend` de Samba? (Marca todas las correctas)",
+      "options": ["`ldapsam`", "`user`", "`tdbsam`", "`ads`", "`smbpasswd`"],
+      "answer": [0, 2, 4],
+      "why": "`passdb backend` elige la base de datos de cuentas: `tdbsam` (por defecto, menos de 250 usuarios), `ldapsam` (instalaciones grandes) o `smbpasswd` (antigua).",
+      "whyNot": {
+        "1": "`user` es un valor de la directiva `security`.",
+        "3": "`ads` también es un modo de `security` (Active Directory), no una base de datos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l06"
+    },
+    {
+      "id": "cap10-t12",
+      "q": "El usuario Linux `kaylee` ya existe en el servidor Samba (`security = user`). ¿Qué comando le crea la cuenta Samba?",
+      "options": ["`smbpasswd -a kaylee`", "`pdbedit -L`", "`passwd kaylee`", "`smbclient -U kaylee`"],
+      "answer": [0],
+      "why": "`smbpasswd -a` añade la cuenta a la base de datos de Samba (tdbsam) y le pone su contraseña SMB.",
+      "whyNot": {
+        "1": "`pdbedit -L` lista las cuentas Samba: sirve para comprobar después.",
+        "2": "`passwd` cambia la contraseña de la cuenta Linux, no crea la de Samba.",
+        "3": "`smbclient` es el cliente: para conectarse hace falta que la cuenta Samba ya exista."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap10-l06"
+    },
+    {
+      "id": "cap10-t13",
+      "q": "¿Qué herramienta te da, desde un cliente, una sesión interactiva con `ls`, `cd` y `get` dentro de un share de Samba?",
+      "options": ["`rpcclient`", "`smbclient`", "`ftp`", "`pdbedit`"],
+      "answer": [1],
+      "why": "`smbclient //servidor/share -U usuario` abre un intérprete estilo FTP dentro del share, sin montar nada.",
+      "whyNot": {
+        "0": "`rpcclient` ejecuta funciones RPC de Microsoft desde el cliente.",
+        "2": "`ftp` es un cliente para servidores FTP, no para shares de Samba.",
+        "3": "`pdbedit` gestiona las bases de datos de usuarios de Samba."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l07"
+    },
+    {
+      "id": "cap10-t14",
+      "q": "La línea de `fstab` de un share CIFS usa `credentials=/etc/samba/Malcolm`. ¿Cómo debe quedar protegido ese fichero?",
+      "options": [
+        "De Malcolm, con permisos `0644`",
+        "De root, con permisos `0755`",
+        "De root, con permisos `0400`",
+        "Da igual: la contraseña se guarda cifrada"
+      ],
+      "answer": [2],
+      "why": "El fichero lleva el usuario y la contraseña en texto claro, así que debe ser propiedad de root y con `0400`: solo lectura y solo para su dueño.",
+      "whyNot": {
+        "0": "Con `0644` cualquiera puede leer la contraseña.",
+        "1": "Con `0755` también lo leen el grupo y los demás.",
+        "3": "La contraseña va en texto claro (`password=…`), por eso hay que protegerlo."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap10-l07"
+    },
+    {
+      "id": "cap10-t15",
+      "q": "Un cliente falla al conectar y quieres leer los registros de Samba. ¿A qué directorio vas?",
+      "options": ["`/etc/samba/`", "`/var/lib/samba/`", "`/var/log/samba/`", "`/etc/samba.d/`"],
+      "answer": [2],
+      "why": "Los logs de Samba van en `/var/log/samba/`. Regla general: `/var/log` son registros, `/etc` configuración y `/var/lib` datos de programas.",
+      "whyNot": {
+        "0": "`/etc/samba/` contiene la configuración, como `smb.conf`.",
+        "1": "`/var/lib/samba/` guarda las bases de datos de usuarios.",
+        "3": "`/etc/samba.d/` es un directorio de configuración de versiones antiguas."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l08"
+    },
+    {
+      "id": "cap10-t16",
+      "q": "Un cliente no consigue entrar en un share de Samba. ¿Qué comprobaciones te ayudan a diagnosticarlo? (Marca todas las correctas)",
+      "options": [
+        "Pasar `testparm` sobre `smb.conf`",
+        "Ejecutar `exportfs -v` en el servidor",
+        "Confirmar que `smbd` está en marcha",
+        "Listar los shares con `smbclient -L` en el servidor",
+        "Subir `log level` por encima de 0"
+      ],
+      "answer": [0, 2, 3, 4],
+      "why": "Son pasos del mapa de diagnóstico del libro: sintaxis con `testparm`, demonios en marcha, shares ofrecidos con `smbclient -L` y logs activados con `log level` mayor que 0.",
+      "whyNot": {
+        "1": "`exportfs -v` muestra los exports de NFS; no dice nada de los shares de Samba."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l08"
+    },
+    {
+      "id": "cap10-t17",
+      "q": "¿Qué demonio del servidor NFS atiende las peticiones de montaje de los clientes?",
+      "options": ["`rpcbind`", "`rpc.statd`", "`lockd`", "`mountd`"],
+      "answer": [3],
+      "why": "`mountd` (alias `rpc.mountd`) atiende las peticiones de montaje que llegan al servidor.",
+      "whyNot": {
+        "0": "`rpcbind` (el portmapper) registra los servicios RPC en sus puertos.",
+        "1": "`rpc.statd` trabaja con `lockd` en el bloqueo de ficheros del protocolo NLM.",
+        "2": "`lockd` da el bloqueo de ficheros."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l09"
+    },
+    {
+      "id": "cap10-t18",
+      "q": "En una pregunta aparecen `portmapper` y `rpcbind` como opciones distintas. ¿Qué relación hay entre ellos?",
+      "options": [
+        "Son el mismo demonio con dos nombres",
+        "`rpcbind` es el cliente y `portmapper` el servidor",
+        "`portmapper` es de NFSv4 y `rpcbind` de NFSv3",
+        "`rpcbind` monta y `portmapper` bloquea ficheros"
+      ],
+      "answer": [0],
+      "why": "`portmapper` y `rpcbind` son el mismo demonio: asigna los servicios RPC a sus puertos (el suyo es el 111).",
+      "whyNot": {
+        "1": "No hay reparto cliente y servidor: es un único demonio con dos nombres.",
+        "2": "El paquete `rpcbind` sustituye al antiguo `portmap`, pero el demonio es el mismo; no depende de la versión de NFS.",
+        "3": "Los montajes los atiende `mountd` y el bloqueo, `lockd` y `statd`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap10-l09"
+    },
+    {
+      "id": "cap10-t19",
+      "q": "¿Dónde buscas la configuración de los exports de un servidor NFS? (Marca todas las correctas)",
+      "options": ["`/etc/exports`", "`/var/lib/nfs/etab`", "`/etc/exports.d/*.exports`", "`/proc/fs/nfs/exports`"],
+      "answer": [0, 2],
+      "why": "El fichero principal es `/etc/exports`, y `/etc/exports.d/` puede contener ficheros extra con extensión `.exports`.",
+      "whyNot": {
+        "1": "`etab` muestra los exports actuales: es información de estado, no configuración.",
+        "3": "Lo mantiene el kernel con los exports actuales y sus clientes: es estado, no configuración."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l10"
+    },
+    {
+      "id": "cap10-t20",
+      "q": "¿Cuál de estas carpetas es una ubicación típica para un directorio que vas a exportar por NFS?",
+      "options": ["`/etc/compartido`", "`/var/nfsshare`", "`/proc/datos`", "`/`"],
+      "answer": [1],
+      "why": "Los directorios que se exportan suelen crearse bajo `/srv/` o `/var/`, como `/var/nfsshare`.",
+      "whyNot": {
+        "0": "Nunca se comparte `/etc/` ni nada que cuelgue de la configuración del servidor.",
+        "2": "`/proc/` solo contiene información de procesos: no tiene sentido exportarlo.",
+        "3": "Nunca se exporta el directorio raíz del servidor."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l10"
+    },
+    {
+      "id": "cap10-t21",
+      "q": "Vas a exportar `/srv/iso` en solo lectura para todo el laboratorio. ¿Qué pareja de directivas encaja?",
+      "options": ["`rw,sync`", "`ro,sync`", "`ro,async`", "`rw,async`"],
+      "answer": [2],
+      "why": "`ro` hace el export de solo lectura y `async` mejora el rendimiento de los exports de solo lectura.",
+      "whyNot": {
+        "0": "`rw` permite escribir; `sync` es para exports de lectura y escritura.",
+        "1": "`ro` está bien, pero `sync` es la opción importante para los exports `rw`.",
+        "3": "`rw` permite escribir, y `async` con escritura arriesga corrupción de datos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l10"
+    },
+    {
+      "id": "cap10-t22",
+      "q": "Quieres que el root de los clientes no tenga privilegios de root sobre el export, pero que los demás usuarios conserven su identidad. ¿Qué directiva usas?",
+      "options": ["`no_root_squash`", "`all_squash`", "`anonuid=65534`", "`root_squash`"],
+      "answer": [3],
+      "why": "`root_squash` aplasta solo al root remoto: pasa a ser un usuario sin privilegios (normalmente `nfsnobody`).",
+      "whyNot": {
+        "0": "`no_root_squash` hace lo contrario: el root del cliente actúa como root en el export.",
+        "1": "`all_squash` convierte en anónimos a todos los usuarios, no solo a root.",
+        "2": "`anonuid` solo indica qué UID reciben los anónimos; por sí sola no aplasta a nadie."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap10-l10"
+    },
+    {
+      "id": "cap10-t23",
+      "q": "¿Qué opción de `exportfs` usas para ver los exports actuales con todas sus opciones?",
+      "options": ["`-a`", "`-r`", "`-v`", "`-u`"],
+      "answer": [2],
+      "why": "`exportfs -v` (verbose) muestra todos los exports con sus opciones, incluidas las predeterminadas.",
+      "whyNot": {
+        "0": "`-a` exporta todo lo configurado en `/etc/exports`.",
+        "1": "`-r` re-exporta: recarga `/etc/exports` tras modificarlo.",
+        "3": "`-u` des-exporta un export."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l11"
+    },
+    {
+      "id": "cap10-t24",
+      "q": "En el servidor quieres comprobar qué exports NFS se están ofreciendo. ¿Qué pareja de utilidades te lo enseña?",
+      "options": [
+        "`rpcinfo` y `mount.nfs`",
+        "`exportfs` y `showmount`",
+        "`smbstatus` y `showmount`",
+        "`exportfs` y `smbclient`"
+      ],
+      "answer": [1],
+      "why": "`exportfs` (mejor con `-v`) y `showmount` (con `-e`) muestran los exports del servidor NFS.",
+      "whyNot": {
+        "0": "`rpcinfo` muestra servicios RPC y `mount.nfs` monta un export.",
+        "2": "`smbstatus` muestra conexiones de Samba, no exports NFS.",
+        "3": "`smbclient` es el cliente de Samba."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l11"
+    },
+    {
+      "id": "cap10-t25",
+      "q": "`/etc/exports` tiene dos líneas para `/srv/nfs_share_perm`, una para `192.168.56.101` y otra para `192.168.56.*`. Tras `exportfs -r`, `showmount -e` solo muestra una. ¿Por qué?",
+      "options": [
+        "`showmount -e` solo enseña la última línea de cada carpeta",
+        "La primera línea tiene un error y no se ha cargado",
+        "`exportfs -r` solo carga la última línea de cada carpeta",
+        "Falta ejecutar `exportfs -a` para cargar la segunda"
+      ],
+      "answer": [0],
+      "why": "`showmount -e` solo muestra el último registro de cada carpeta; `exportfs -v` enseña las dos líneas.",
+      "whyNot": {
+        "1": "Las dos se cargan: `exportfs -v` las mostraría ambas.",
+        "2": "`exportfs -r` recarga todo `/etc/exports`.",
+        "3": "`exportfs -r` ya ha cargado las dos; el límite es de `showmount`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap10-l11"
+    },
+    {
+      "id": "cap10-t26",
+      "q": "En la línea de `fstab` de un export NFS, ¿qué opción evita que el cliente se quede colgado si el servidor deja de responder?",
+      "options": ["`tcp`", "`intr`", "`noexec`", "`nolock`"],
+      "answer": [1],
+      "why": "`intr` permite interrumpir las peticiones del cliente cuando el servidor NFS se cae o no responde.",
+      "whyNot": {
+        "0": "`tcp` monta con TCP para no perder datos en exports de lectura y escritura.",
+        "2": "`noexec` impide ejecutar binarios del share.",
+        "3": "`nolock` desactiva el bloqueo de ficheros (versiones antiguas de NFS)."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap10-l11"
+    },
+    {
+      "id": "cap10-t27",
+      "q": "Sobre el modo pasivo de FTP, ¿qué afirmaciones son ciertas? (Marca todas las correctas)",
+      "options": [
+        "El cliente abre tanto la conexión de comandos como la de datos",
+        "El servidor abre la conexión de datos desde su puerto 20",
+        "Sigue habiendo dos conexiones: una de comandos y otra de datos",
+        "Solo existe una conexión, que lleva comandos y datos"
+      ],
+      "answer": [0, 2],
+      "why": "En pasivo solo el cliente establece las conexiones, y como en el modo activo hay dos: comandos y datos.",
+      "whyNot": {
+        "1": "Eso es el modo activo: el servidor abre los datos desde el puerto 20.",
+        "3": "FTP usa siempre dos conexiones, en los dos modos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l12"
+    },
+    {
+      "id": "cap10-t28",
+      "q": "En el modo activo de FTP, ¿quién abre la conexión de datos?",
+      "options": [
+        "El cliente, hacia el puerto 21 del servidor",
+        "El servidor, desde su puerto 20 hacia el cliente",
+        "El cliente, hacia un puerto aleatorio del servidor",
+        "Nadie: en activo solo hay conexión de comandos"
+      ],
+      "answer": [1],
+      "why": "En activo el cliente abre los comandos contra el 21 y el servidor abre los datos desde su puerto 20 hacia el puerto D del cliente.",
+      "whyNot": {
+        "0": "Hacia el 21 va la conexión de comandos, no la de datos.",
+        "2": "Eso es el modo pasivo.",
+        "3": "En los dos modos hay conexión de comandos y de datos."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap10-l12"
+    },
+    {
+      "id": "cap10-t29",
+      "q": "¿Cuál de estos programas instalarías para montar un servidor FTP?",
+      "options": ["`lftp`", "FileZilla", "`vsftpd`", "`ftp`"],
+      "answer": [2],
+      "why": "`vsftpd` es el demonio del servidor Very Secure FTP; el otro servidor del capítulo es `pure-ftpd`. Los demonios acaban en d.",
+      "whyNot": {
+        "0": "`lftp` es un cliente de línea de comandos mejorado.",
+        "1": "FileZilla es un cliente FTP gráfico.",
+        "3": "`ftp` es el cliente básico de línea de comandos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap10-l13"
+    },
+    {
+      "id": "cap10-t30",
+      "q": "Con vsftpd sin `ftp_username` configurado, alguien entra de forma anónima. ¿Qué usuario escribe y con qué cuenta le atiende el servidor?",
+      "options": [
+        "Escribe `anonymous`; le atiende la cuenta `ftp`",
+        "Escribe `ftp`; le atiende la cuenta `vsftpd`",
+        "Escribe `anon`; le atiende la cuenta `nobody`",
+        "Escribe su usuario; le atiende la cuenta `root`"
+      ],
+      "answer": [0],
+      "why": "El cliente se identifica como `anonymous` y, si `ftp_username` no está puesto, el servidor usa la cuenta `ftp`, cuyo home se ofrece.",
+      "whyNot": {
+        "1": "`vsftpd` es el demonio, no una cuenta de usuario.",
+        "2": "`anon` no es un usuario del acceso anónimo.",
+        "3": "En los accesos anónimos no se usan nombres individuales."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l13"
+    },
+    {
+      "id": "cap10-t31",
+      "q": "¿Qué tres directivas de `vsftpd.conf` hay que poner a `YES` para permitir subidas anónimas?",
+      "options": [
+        "`anonymous_enable`, `local_enable` y `write_enable`",
+        "`anonymous_upload`, `anon_root` y `write_enable`",
+        "`write_enable`, `anon_upload_enable` y `anon_mkdir_write_enable`",
+        "`anon_upload_enable`, `chown_uploads` y `listen`"
+      ],
+      "answer": [2],
+      "why": "vsftpd necesita `write_enable=YES`, `anon_upload_enable=YES` y `anon_mkdir_write_enable=YES`, además de un directorio de subida de `ftp:ftp`.",
+      "whyNot": {
+        "0": "`anonymous_enable` y `local_enable` controlan quién entra, no las subidas.",
+        "1": "`anonymous_upload` no existe y `anon_root` solo fija el directorio del anónimo.",
+        "3": "`chown_uploads` cambia el dueño de lo subido y `listen` el modo de arranque; falta `write_enable`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap10-l13"
+    },
+    {
+      "id": "cap10-t32",
+      "q": "En `/etc/pure-ftpd/pure-ftpd.conf` encuentras `AnonymousCantUpload yes`. Quieres permitir subidas anónimas. ¿Qué haces?",
+      "options": [
+        "Dejarla así, porque `yes` ya permite subir",
+        "Cambiarla a `no` y reiniciar pure-ftpd",
+        "Añadir `anon_upload_enable=YES` y reiniciar",
+        "Arrancar pure-ftpd con la opción `-i`"
+      ],
+      "answer": [1],
+      "why": "`AnonymousCantUpload` significa «el anónimo no puede subir». Con `yes` (por defecto) no sube; cambiándola a `no` sí puede. Después se reinicia el servicio.",
+      "whyNot": {
+        "0": "Doble negación: `yes` significa que no puede subir.",
+        "2": "`anon_upload_enable` es una directiva de vsftpd, no de Pure-FTPd.",
+        "3": "`-i` (`--anonymouscantupload`) prohíbe las subidas anónimas."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap10-l13"
+    }
+  ]
+}

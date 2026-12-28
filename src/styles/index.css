@@ -1,0 +1,392 @@
+@import 'tailwindcss';
+
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-700.css';
+@import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+
+/*
+ * Identidad: la pantalla azul de un instalador en modo texto (bsdinstall, menuconfig, GRUB),
+ * que es lo que un administrador de sistemas ve antes de que exista el escritorio.
+ * Azul marino de fondo, cobalto para la acción y ámbar para «la fila seleccionada».
+ */
+@theme {
+  --color-ink: #0b1238;
+  --color-ink-deep: #070c28;
+  --color-panel: #121b4f;
+  --color-panel-hi: #1a2566;
+  --color-line: #2a3684;
+  --color-cobalt: #2b4dff;
+  --color-cobalt-hi: #5a75ff;
+  --color-amber: #ffc83d;
+  --color-paper: #eef1ff;
+  --color-mute: #a3acd9;
+  --color-dim: #6f79b3;
+  --color-ok: #46e0a0;
+  --color-ko: #ff7272;
+  --color-cyan: #7fe3ff;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-ink-deep);
+    color: var(--color-paper);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overscroll-behavior-y: none;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--color-amber);
+    color: var(--color-ink);
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+/* Código en línea dentro de cualquier texto. */
+.code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--color-cyan);
+  background: color-mix(in srgb, var(--color-cyan) 12%, transparent);
+  padding: 0.05em 0.35em;
+  border-radius: 0.3em;
+  overflow-wrap: anywhere;
+}
+.on-amber .code {
+  color: var(--color-ink);
+  background: color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+.on-cobalt .code {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* ───────────────────────── Feed ───────────────────────── */
+
+.feed {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.feed::-webkit-scrollbar {
+  display: none;
+}
+.feed-card {
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  position: relative;
+  overflow: hidden;
+}
+
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* ───────────────────────── Escenas ───────────────────────── */
+
+/* El escenario es un contenedor: todo lo de dentro se mide en cqw para que el vídeo
+   se vea igual de proporcionado en un móvil que en la columna del escritorio. */
+.stage {
+  container-type: size;
+  position: relative;
+  height: 100%;
+  width: 100%;
+  background: var(--color-ink);
+  overflow: hidden;
+  user-select: none;
+}
+.scene {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5cqw;
+  padding: 24cqw 6cqw 32cqw;
+  /* Se ajusta al ancho y, en pantallas bajas, también al alto, para que las escenas densas quepan. */
+  font-size: clamp(14px, min(5cqw, 2.95cqh), 27px);
+  line-height: 1.38;
+  animation: scene-in 0.38s var(--ease-out) both;
+}
+@keyframes scene-in {
+  from {
+    opacity: 0;
+    transform: translateY(2.5cqw);
+  }
+}
+.scene-hook {
+  background: var(--color-cobalt);
+  justify-content: flex-end;
+  padding-bottom: 38cqw;
+}
+.scene-trap {
+  background: linear-gradient(180deg, #3a1230 0%, var(--color-ink) 70%);
+}
+
+/* Aparición por pasos: cada elemento entra cuando le toca su «beat». */
+.rv {
+  opacity: 0;
+  transform: translateY(2cqw);
+  transition:
+    opacity 0.32s ease-out,
+    transform 0.42s var(--ease-out);
+}
+.rv[data-on='true'] {
+  opacity: 1;
+  transform: none;
+}
+
+.s-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.s-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.5em;
+  line-height: 1.1;
+  color: var(--color-paper);
+}
+.s-mono {
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+  line-height: 1.5;
+}
+
+.term {
+  background: var(--color-ink-deep);
+  border: 1px solid var(--color-line);
+  border-radius: 3cqw;
+  overflow: hidden;
+}
+.term-bar {
+  display: flex;
+  align-items: center;
+  gap: 2cqw;
+  padding: 2.2cqw 3.5cqw;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-mute);
+  font-size: 0.8em;
+}
+.term-body {
+  padding: 3.5cqw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2cqw;
+  min-height: 24cqw;
+}
+.term-line {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: 2ch;
+  text-indent: -2ch;
+}
+.caret {
+  display: inline-block;
+  width: 0.6em;
+  height: 1.05em;
+  margin-left: 0.1em;
+  vertical-align: text-bottom;
+  background: var(--color-amber);
+  animation: blink 1s steps(2, start) infinite;
+}
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.hl {
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    box-shadow 0.3s;
+  border-radius: 0.25em;
+  padding: 0 0.15em;
+}
+.hl[data-on='true'] {
+  background: var(--color-amber);
+  color: var(--color-ink);
+}
+.hl[data-past='true'] {
+  box-shadow: inset 0 -0.14em 0 var(--color-amber);
+}
+
+/* Subtítulos */
+.captions {
+  position: absolute;
+  left: 6cqw;
+  right: 20cqw;
+  bottom: 8cqw;
+  font-size: clamp(13px, 4.3cqw, 22px);
+  line-height: 1.35;
+  font-weight: 500;
+  color: rgba(238, 241, 255, 0.55);
+  text-wrap: pretty;
+  text-shadow: 0 1px 12px rgba(7, 12, 40, 0.9);
+  pointer-events: none;
+}
+.captions .said {
+  color: var(--color-paper);
+}
+
+/* Una fila de menú al estilo GRUB: la seleccionada se invierte en ámbar. */
+.opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--color-panel) 70%, transparent);
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    color 0.12s;
+}
+.opt:hover:not(:disabled) {
+  border-color: var(--color-cobalt-hi);
+}
+.opt[data-state='picked'] {
+  background: var(--color-amber);
+  border-color: var(--color-amber);
+  color: var(--color-ink);
+}
+.opt[data-state='right'] {
+  background: color-mix(in srgb, var(--color-ok) 18%, var(--color-ink));
+  border-color: var(--color-ok);
+}
+.opt[data-state='wrong'] {
+  background: color-mix(in srgb, var(--color-ko) 16%, var(--color-ink));
+  border-color: var(--color-ko);
+}
+.opt[data-state='missed'] {
+  border-color: var(--color-ok);
+  border-style: dashed;
+}
+.opt:disabled {
+  cursor: default;
+}
+.opt-key {
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-paper) 10%, transparent);
+}
+.opt[data-state='picked'] .opt-key {
+  background: color-mix(in srgb, var(--color-ink) 16%, transparent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.9rem;
+  padding: 0 1.25rem;
+  border-radius: 0.8rem;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    transform 0.08s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.btn-primary {
+  background: var(--color-cobalt);
+  color: #fff;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-cobalt-hi);
+}
+.btn-amber {
+  background: var(--color-amber);
+  color: var(--color-ink);
+}
+.btn-ghost {
+  border-color: var(--color-line);
+  background: transparent;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: var(--color-cobalt-hi);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene,
+  .rv,
+  .hl {
+    animation: none !important;
+    transition: none !important;
+  }
+  .caret {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}

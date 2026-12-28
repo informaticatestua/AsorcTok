@@ -1,0 +1,2264 @@
+{
+  "id": "cap09",
+  "order": 9,
+  "block": "servicios",
+  "short": "Cap. 9",
+  "title": "Web y proxy",
+  "summary": "HTTP y sus códigos; Apache: apache2ctl, directivas, logs, UserDir, vhosts, acceso, CGI y HTTPS; Squid con caché y ACL; Nginx.",
+  "lessons": [
+    {
+      "id": "cap09-l01",
+      "title": "HTTP es la conversación, HTML es la carta",
+      "concept": "Sabrás que HTTP define peticiones y códigos de respuesta, y HTML el formato de la página.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Puedes pedirle una página a un servidor web sin navegador, tecleando tú mismo. El truco es que HTTP es una conversación en texto.",
+          "visual": {
+            "type": "hook",
+            "text": "Puedes pedir una web sin navegador, escribiendo tú la petición",
+            "sub": "HTTP es solo texto"
+          }
+        },
+        {
+          "say": "Te conectas al puerto 80 con telnet y Apache se queda callado, esperando. Le escribes GET y el nombre de un fichero que no existe.",
+          "visual": {
+            "type": "terminal",
+            "title": "Ejercicio 9.1 del libro",
+            "lines": [
+              {
+                "cmd": "telnet localhost 80"
+              },
+              {
+                "note": "Apache no dice nada: espera tu petición"
+              },
+              {
+                "cmd": "GET /badfile.html"
+              },
+              {
+                "note": "Responde con el código 404: no existe"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El servidor siempre contesta con un código de tres cifras. Si empieza por cuatro, el error es del cliente; si empieza por cinco, ha fallado el servidor.",
+          "visual": {
+            "type": "table",
+            "title": "Códigos que tienes que reconocer",
+            "headers": [
+              "Código",
+              "Significa"
+            ],
+            "rows": [
+              [
+                "200 OK",
+                "Correcto: llega"
+              ],
+              [
+                "403 Forbidden",
+                "Sin permiso"
+              ],
+              [
+                "404 Not Found",
+                "El fichero no existe"
+              ],
+              [
+                "500",
+                "Fallo del servidor"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Esa conversación es HTTP: cómo se pide y cómo se responde. Lo que viaja dentro, la página con sus etiquetas, es HTML: el formato.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "HTTP",
+              "points": [
+                "Protocolo de transferencia",
+                "Peticiones del cliente (GET…)",
+                "Respuestas del servidor con código"
+              ]
+            },
+            "right": {
+              "title": "HTML",
+              "points": [
+                "Formato del documento",
+                "Etiquetas: títulos, negrita…",
+                "Hiperenlaces a otros ficheros"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En el examen aparecen SSL y TLS como distractores. Esos solo cifran: ni transfieren el fichero ni le dan formato.",
+          "visual": {
+            "type": "trap",
+            "text": "SSL y TLS no transfieren ni dan formato: solo **cifran**",
+            "why": "HTTP define peticiones y respuestas; HTML, el formato con etiquetas"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l01-q",
+        "q": "Un usuario pide `informe.html`, que sí está en el servidor, y recibe un código **403**. ¿Qué le está diciendo el servidor?",
+        "options": [
+          "Que ese fichero no existe en el servidor",
+          "Que el cliente no tiene permiso para ese fichero",
+          "Que el servidor ha sufrido un fallo interno",
+          "Que la petición fue correcta y llega el fichero"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "403 (*Forbidden*) significa que el cliente no tiene permiso para obtener ese fichero: el fichero puede existir perfectamente.",
+        "whyNot": {
+          "0": "Eso sería un 404 (*Not Found*).",
+          "2": "Un fallo del servidor es un 5xx, como el 500 (*Internal Server Error*).",
+          "3": "Una petición correcta devuelve 200 (*OK*)."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l01"
+      }
+    },
+    {
+      "id": "cap09-l02",
+      "title": "apache2ctl: parar sin echar a nadie",
+      "concept": "Sabrás que apache2ctl prueba la configuración y para o reinicia Apache sin cortar conexiones.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Systemctl arranca y para Apache, pero no sabe pararlo con elegancia ni revisar su configuración. Para eso hay otro mando.",
+          "visual": {
+            "type": "hook",
+            "text": "`systemctl` no sabe parar Apache con elegancia",
+            "sub": "Para eso hay otro mando"
+          }
+        },
+        {
+          "say": "Primero, los nombres. En Debian el paquete es apache2 y arranca solo; en Red Hat se llama httpd y lo arrancas y habilitas tú.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Dato",
+              "Debian",
+              "Red Hat"
+            ],
+            "rows": [
+              [
+                "Paquete",
+                "`apache2`",
+                "`httpd`"
+              ],
+              [
+                "Instalar",
+                "`apt-get`",
+                "`yum`"
+              ],
+              [
+                "¿Arranca solo?",
+                "Sí",
+                "No: start y enable"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Ojo: httpd y apache2 son el propio servidor, el demonio. No son la herramienta para manejarlo.",
+          "visual": {
+            "type": "fact",
+            "big": "httpd",
+            "label": "Es el propio servidor (HTTP daemon), no su utilidad de control",
+            "sub": "Algunas distribuciones lo renombran a `apache2`"
+          }
+        },
+        {
+          "say": "La herramienta es apache2ctl. Con configtest revisa la sintaxis sin arrancar nada. Con graceful reinicia, y con graceful stop para, dejando terminar a quien está descargando.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "apache2ctl configtest",
+                "root": true
+              },
+              {
+                "note": "Analiza la configuración y avisa de errores"
+              },
+              {
+                "cmd": "apache2ctl graceful",
+                "root": true
+              },
+              {
+                "note": "Reinicia sin cortar las conexiones"
+              },
+              {
+                "cmd": "apache2ctl graceful-stop",
+                "root": true
+              },
+              {
+                "note": "Para sin cortar las conexiones"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Stop es apagar la luz del bar con la gente dentro. Graceful stop es no dejar entrar a nadie más y esperar a que terminen.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "stop",
+              "points": [
+                "Para el servidor",
+                "Corta las conexiones activas"
+              ]
+            },
+            "right": {
+              "title": "graceful-stop",
+              "points": [
+                "Para el servidor",
+                "Deja terminar las conexiones"
+              ]
+            },
+            "verdict": "`restart` envía SIGHUP; `graceful` reinicia sin cortar a nadie"
+          }
+        },
+        {
+          "say": "Trampa: si te preguntan qué utilidad para con elegancia o prueba la configuración, la respuesta es apache2ctl. En CentOS se llama apachectl.",
+          "visual": {
+            "type": "trap",
+            "text": "Ni `systemctl`, ni `httpd`, ni `apache2`: el *graceful* y el `configtest` son de `apache2ctl`",
+            "why": "`httpd` y `apache2` son el servidor. En CentOS la utilidad se llama `apachectl`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l02-q",
+        "q": "Has editado la configuración de un Apache en producción. Quieres comprobar que no hay errores y luego aplicarla sin cortar las descargas en curso. ¿Qué haces?",
+        "options": [
+          "`apache2ctl configtest` y después `apache2ctl graceful`",
+          "`apache2ctl configtest` y después `apache2ctl graceful-stop`",
+          "`systemctl status httpd` y después `systemctl restart httpd`",
+          "`apache2ctl fullstatus` y después `apache2ctl restart`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`configtest` analiza la sintaxis sin arrancar nada, y `graceful` reinicia el servidor sin terminar las conexiones existentes.",
+        "whyNot": {
+          "1": "`graceful-stop` también respeta las conexiones, pero **para** el servidor: la web se quedaría caída.",
+          "2": "`systemctl` ni analiza la configuración ni hace un reinicio *graceful*.",
+          "3": "`fullstatus` muestra el estado, no revisa la sintaxis; y `restart` no es el comando que conserva las conexiones."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l02"
+      }
+    },
+    {
+      "id": "cap09-l03",
+      "title": "DocumentRoot no es ServerRoot",
+      "concept": "Sabrás dónde está la configuración de Apache y qué definen DocumentRoot, ServerRoot, DirectoryIndex y Listen.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "En la configuración de Apache hay dos directivas que acaban en Root. Solo una decide qué ven tus visitantes.",
+          "visual": {
+            "type": "hook",
+            "text": "Dos directivas acaban en Root y solo una publica tus páginas",
+            "sub": "La otra no la ve ningún cliente"
+          }
+        },
+        {
+          "say": "Primero, dónde está todo. Cada familia lo guarda en un sitio distinto, y el fichero principal incluye otros trozos con la directiva Include.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Debian",
+              "points": [
+                "Carpeta `/etc/apache2`",
+                "Fichero `apache2.conf`"
+              ]
+            },
+            "right": {
+              "title": "Red Hat",
+              "points": [
+                "Carpeta `/etc/httpd/conf`",
+                "Fichero `httpd.conf`"
+              ]
+            },
+            "verdict": "En los dos, el principal suma otros ficheros con `Include`"
+          }
+        },
+        {
+          "say": "Cada línea es una directiva y su valor. Listen dice en qué puerto escucha, ServerName su nombre de dominio, y DocumentRoot la carpeta que se comparte con los clientes.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/httpd/conf/httpd.conf",
+            "lines": [
+              "# Las líneas con # se ignoran",
+              "Listen 80",
+              "ServerName www.myhost1.com",
+              "DocumentRoot \"/var/www/html\"",
+              "DirectoryIndex index.html"
+            ],
+            "highlight": [
+              3
+            ],
+            "note": "Directiva y valor, una por línea"
+          }
+        },
+        {
+          "say": "ServerRoot, en cambio, apunta a los ficheros de configuración del servidor. Para no liarte: Document, documentos; Server, servidor.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "DocumentRoot",
+              "points": [
+                "Los documentos: las páginas",
+                "Lo que se comparte con clientes",
+                "Por defecto `/var/www/html`"
+              ]
+            },
+            "right": {
+              "title": "ServerRoot",
+              "points": [
+                "La configuración base",
+                "Nunca se sirve a los clientes"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Y DirectoryIndex no es una carpeta: es el fichero que se entrega cuando alguien pide una carpeta en vez de un fichero.",
+          "visual": {
+            "type": "fact",
+            "big": "index.html",
+            "label": "Lo entrega `DirectoryIndex` cuando el cliente pide una carpeta",
+            "sub": "Es un nombre de fichero, no una ruta"
+          }
+        },
+        {
+          "say": "La trampa: la carpeta que ven los clientes es DocumentRoot. Ni ServerRoot, ni DirectoryIndex, ni Listen, que es puerto e IP.",
+          "visual": {
+            "type": "trap",
+            "text": "Lo que se comparte con los clientes es `DocumentRoot`, no `ServerRoot`",
+            "why": "`ServerRoot` = configuración; `DirectoryIndex` = fichero por defecto; `Listen` = IP y puerto"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l03-q",
+        "q": "Quieres que Apache sirva las páginas que has dejado en `/var/www/html/host1` en lugar de las de `/var/www/html`. ¿Qué directiva cambias?",
+        "options": [
+          "`ServerRoot`",
+          "`DirectoryIndex`",
+          "`DocumentRoot`",
+          "`Listen`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`DocumentRoot` define la carpeta cuyos ficheros pueden pedir los clientes.",
+        "whyNot": {
+          "0": "`ServerRoot` señala los ficheros de configuración del servidor, no las páginas.",
+          "1": "`DirectoryIndex` es el nombre del fichero por defecto (`index.html`), no una carpeta.",
+          "3": "`Listen` define el puerto y la IP en que escucha."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l03"
+      }
+    },
+    {
+      "id": "cap09-l04",
+      "title": "El bloque Directory: reglas por carpeta",
+      "concept": "Sabrás que <Directory> aplica directivas a una carpeta y en qué se diferencia de IfModule, IfDefine y VirtualHost.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Escribes una directiva en la configuración y casi nunca actúa. Solo cuando alguien pide ficheros de una carpeta concreta.",
+          "visual": {
+            "type": "hook",
+            "text": "Esta directiva solo actúa cuando alguien entra en una carpeta",
+            "sub": "El resto del tiempo, ni se nota"
+          }
+        },
+        {
+          "say": "Una directiva escrita suelta, fuera de cualquier bloque, es un ajuste global: vale para todo el servidor principal desde que arranca.",
+          "visual": {
+            "type": "fact",
+            "big": "Global",
+            "label": "Directiva suelta: se aplica al servidor principal al arrancar",
+            "sub": "En inglés, *global setting*"
+          }
+        },
+        {
+          "say": "Si la metes en un bloque Directory, solo se aplica cuando un cliente accede a esa carpeta. El bloque se abre con su nombre y se cierra igual, con una barra.",
+          "visual": {
+            "type": "file",
+            "path": "httpd.conf",
+            "lines": [
+              "<Directory /var/www/html/mydata>",
+              "    Directiva",
+              "</Directory>"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Solo actúa al pedir ficheros de esa carpeta"
+          }
+        },
+        {
+          "say": "Hay más bloques con condición: IfModule, si el módulo está cargado; IfDefine, si existe una variable; y VirtualHost, para un sitio virtual.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Bloque",
+              "Se aplica si…"
+            ],
+            "rows": [
+              [
+                "`<Directory ruta>`",
+                "Piden esa carpeta"
+              ],
+              [
+                "`<IfModule mód>`",
+                "El módulo está cargado"
+              ],
+              [
+                "`<IfDefine var>`",
+                "La variable existe"
+              ],
+              [
+                "`<VirtualHost …>`",
+                "Es ese host virtual"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Trampa: si la pregunta habla de carpetas del disco, la respuesta es Directory. Los otros dependen de un módulo, una variable o un host.",
+          "visual": {
+            "type": "trap",
+            "text": "Para aplicar directivas a carpetas concretas: `<Directory>`, no `<VirtualHost>`",
+            "why": "`<IfModule>` depende de un módulo, `<IfDefine>` de una variable y `<VirtualHost>` de un host"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l04-q",
+        "q": "Quieres que unas directivas de cifrado solo se apliquen cuando el módulo `mod_ssl` esté cargado. ¿Con qué bloque las envuelves?",
+        "options": [
+          "`<Directory>`",
+          "`<IfDefine>`",
+          "`<VirtualHost>`",
+          "`<IfModule>`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`<IfModule>` agrupa ajustes que solo se aplican si ese módulo se ha cargado con `LoadModule`.",
+        "whyNot": {
+          "0": "`<Directory>` aplica directivas a una carpeta, no según los módulos cargados.",
+          "1": "`<IfDefine>` depende de que esté definida una variable, no un módulo.",
+          "2": "`<VirtualHost>` agrupa las directivas de un host virtual."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l04"
+      }
+    },
+    {
+      "id": "cap09-l05",
+      "title": "Los dos logs de Apache",
+      "concept": "Sabrás qué guarda el access log y el error log, cómo se llaman en cada distro y qué hacen LogFormat, ErrorLog y ErrorDocument.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu Apache apunta cada visita, aunque todo vaya bien. Y no lo hace en el log de errores.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu Apache apunta cada visita aunque no haya ni un error",
+            "sub": "Y no en el log de errores"
+          }
+        },
+        {
+          "say": "Hay dos logs. El de errores guarda fallos y avisos; el de acceso, todas las peticiones de los clientes. Fíjate: Debian usa punto, Red Hat guion bajo.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Log",
+              "Debian",
+              "Red Hat"
+            ],
+            "rows": [
+              [
+                "Errores y avisos",
+                "`error.log`",
+                "`error_log`"
+              ],
+              [
+                "Peticiones",
+                "`access.log`",
+                "`access_log`"
+              ],
+              [
+                "Carpeta",
+                "`/var/log/apache2`",
+                "`/var/log/httpd`"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Cada línea del log de acceso dice desde qué IP se pidió, qué fichero, con qué código respondió y con qué navegador y sistema.",
+          "visual": {
+            "type": "list",
+            "title": "Una línea del access log",
+            "items": [
+              "IP del cliente: `::1` (localhost en IPv6)",
+              "La petición: `GET /images/apache_pb.gif`",
+              "Código `200` y tamaño `2326`",
+              "Navegador y sistema operativo del cliente"
+            ]
+          }
+        },
+        {
+          "say": "Tres directivas se parecen. LogFormat decide qué información sale. ErrorLog, dónde se guarda el de errores. ErrorDocument, qué página ve el cliente al fallar.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Directiva",
+              "Define"
+            ],
+            "rows": [
+              [
+                "`LogFormat`",
+                "Qué sale en cada línea"
+              ],
+              [
+                "`ErrorLog`",
+                "Dónde está el log"
+              ],
+              [
+                "`ErrorDocument`",
+                "Página de error"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Trampa: ErrorDocument suena a log, pero no tiene nada que ver con ellos. Es lo que se le enseña al visitante cuando algo falla.",
+          "visual": {
+            "type": "trap",
+            "text": "`ErrorDocument` no toca los logs: es la página de error que ve el cliente",
+            "why": "El contenido de las líneas lo decide `LogFormat`; la ubicación del log de errores, `ErrorLog`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l05-q",
+        "q": "En un CentOS quieres saber desde qué IP y con qué navegador se descargó ayer un fichero de tu web. ¿Qué fichero abres?",
+        "options": [
+          "`/var/log/httpd/access_log`",
+          "`/var/log/httpd/error_log`",
+          "`/var/log/apache2/access.log`",
+          "`/etc/httpd/conf/httpd.conf`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "El access log registra cada petición con la IP, el fichero, el código y el navegador. En Red Hat está en `/var/log/httpd` y lleva guion bajo.",
+        "whyNot": {
+          "1": "El error log guarda errores y avisos, no las peticiones correctas.",
+          "2": "Es el nombre y la carpeta de **Debian**, no de CentOS.",
+          "3": "Es el fichero de configuración, no un log."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l05"
+      }
+    },
+    {
+      "id": "cap09-l06",
+      "title": "UserDir: una web en tu HOME",
+      "concept": "Sabrás activar las webs personales con UserDir, la URL con virgulilla y los permisos que exige.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Esta página no está en la carpeta de Apache. Está en la carpeta personal de un usuario, y aun así se ve desde el navegador.",
+          "visual": {
+            "type": "hook",
+            "text": "Esta web vive en el HOME de un usuario, fuera de `/var/www/html`",
+            "sub": "Y se ve desde cualquier navegador"
+          }
+        },
+        {
+          "say": "Lo activa la directiva UserDir. Su valor es el nombre de la carpeta que cada usuario crea dentro de su HOME, normalmente public html.",
+          "visual": {
+            "type": "file",
+            "path": "apache2.conf",
+            "lines": [
+              "UserDir public_html"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Ajuste global: carpeta que cada usuario crea en su HOME"
+          }
+        },
+        {
+          "say": "Para verla, en la dirección escribes la virgulilla y el nombre del usuario. La carpeta public html no aparece en la URL.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "En el disco",
+              "points": [
+                "`/home/rich/public_html/test.html`",
+                "La crea el propio usuario"
+              ]
+            },
+            "right": {
+              "title": "En la URL",
+              "points": [
+                "`http://localhost/~rich/test.html`",
+                "Virgulilla y usuario, sin public_html"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Y un detalle de permisos: la cuenta de Apache necesita leer y ejecutar en esa carpeta, y también en el HOME entero.",
+          "visual": {
+            "type": "list",
+            "title": "Lo que necesita Apache",
+            "items": [
+              "Lectura y ejecución en `public_html`",
+              "…y también en el HOME del usuario",
+              "Por eso cuesta proteger el resto del HOME"
+            ]
+          }
+        },
+        {
+          "say": "Trampa: AuthUserFile también habla de usuarios, pero apunta al fichero de contraseñas. Las webs personales son UserDir.",
+          "visual": {
+            "type": "trap",
+            "text": "`AuthUserFile` suena a usuarios, pero es el fichero de contraseñas",
+            "why": "Las carpetas web de cada usuario se activan con `UserDir`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l06-q",
+        "q": "Con `UserDir public_html`, la usuaria ana deja `cv.html` en su `public_html`, que tiene lectura y ejecución para Apache. Aun así, la página no se ve por un problema de permisos. ¿Qué falta?",
+        "options": [
+          "Escribir `/public_html/` en la URL, tras `~ana`",
+          "Dar lectura y ejecución a Apache en `/home/ana`",
+          "Mover el fichero a `/var/www/html`",
+          "Añadir a ana en el fichero de `AuthUserFile`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "La cuenta de Apache necesita lectura y ejecución en `public_html` **y también** en la carpeta HOME del usuario.",
+        "whyNot": {
+          "0": "La carpeta `public_html` nunca se escribe en la URL: basta con `~ana`.",
+          "2": "Eso evitaría usar `UserDir`, que existe precisamente para publicar desde el HOME.",
+          "3": "`AuthUserFile` es para pedir contraseña, no para dar permisos de disco."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l06"
+      }
+    },
+    {
+      "id": "cap09-l07",
+      "title": "Virtual hosts: por nombre o por IP",
+      "concept": "Sabrás montar varios sitios en un servidor por nombre (NameVirtualHost y ServerName) o por IP (varias Listen).",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Dos webs distintas en la misma IP, y Apache nunca se equivoca de página. El secreto es el nombre que escribes tú.",
+          "visual": {
+            "type": "hook",
+            "text": "Dos webs, una sola IP, y Apache nunca se equivoca de página",
+            "sub": "Mira qué nombre escribes"
+          }
+        },
+        {
+          "say": "Por nombre: NameVirtualHost fija la IP común. Dentro de cada bloque, ServerName dice a qué nombre responde y DocumentRoot qué carpeta sirve.",
+          "visual": {
+            "type": "file",
+            "path": "Por nombre (name-based)",
+            "lines": [
+              "NameVirtualHost 192.168.1.77",
+              "<VirtualHost 192.168.1.77>",
+              "  ServerName www.myhost1.com",
+              "  DocumentRoot /var/www/html/host1",
+              "</VirtualHost>"
+            ],
+            "highlight": [
+              0,
+              2
+            ],
+            "note": "Otro bloque igual con la misma IP para www.myhost2.com"
+          }
+        },
+        {
+          "say": "Por IP: el servidor tiene varias direcciones, con varias tarjetas o con alias creados con ifconfig, y una línea Listen por cada una.",
+          "visual": {
+            "type": "file",
+            "path": "Por IP (IP-based)",
+            "lines": [
+              "Listen 192.168.1.77:80",
+              "Listen 192.168.1.78:80",
+              "<VirtualHost www.myhost1.com>",
+              "  ServerName www.myhost1.com",
+              "  DocumentRoot /var/www/html/myhost1",
+              "</VirtualHost>"
+            ],
+            "highlight": [
+              0,
+              1
+            ],
+            "note": "Permite incluso dos Apache distintos, uno por IP"
+          }
+        },
+        {
+          "say": "Resumen: por nombre, una IP y Apache mira el nombre pedido. Por IP, varias direcciones y decide por cuál entra la petición.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Dato",
+              "Por nombre",
+              "Por IP"
+            ],
+            "rows": [
+              [
+                "IP necesarias",
+                "Una",
+                "Varias"
+              ],
+              [
+                "Directiva clave",
+                "`NameVirtualHost`",
+                "Varias `Listen`"
+              ],
+              [
+                "Decide por",
+                "El nombre pedido",
+                "La IP de entrada"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: NameVirtualHost lleva la palabra nombre, pero lo que define es una dirección IP. El dominio lo pone ServerName.",
+          "visual": {
+            "type": "trap",
+            "text": "`NameVirtualHost` lleva «Name», pero define una **IP**",
+            "why": "El nombre de dominio de cada host virtual lo define `ServerName`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l07-q",
+        "q": "Con una sola IP quieres servir `www.myhost1.com` y `www.myhost2.com` desde carpetas distintas. Dentro de cada bloque `<VirtualHost>`, ¿qué directiva hace que Apache sepa a qué sitio va cada petición?",
+        "options": [
+          "`NameVirtualHost`",
+          "`Listen`",
+          "`ServerRoot`",
+          "`ServerName`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "En el método por nombre, `ServerName` define el dominio al que responde cada host virtual; Apache lo compara con el nombre que pide el cliente.",
+        "whyNot": {
+          "0": "`NameVirtualHost` va fuera de los bloques y define la IP común, no el dominio.",
+          "1": "Varias `Listen` es el método **por IP**; aquí solo hay una.",
+          "2": "`ServerRoot` apunta a la configuración del servidor."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l07"
+      }
+    },
+    {
+      "id": "cap09-l08",
+      "title": "Contraseña o IP: cerrar una carpeta",
+      "concept": "Sabrás proteger una carpeta con htpasswd y AuthUserFile, con .htaccess y AllowOverride, o por IP con Order, Deny y Allow.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si borras un simple fichero de texto, nadie vuelve a entrar en la zona privada de tu web. Ahí viven las contraseñas.",
+          "visual": {
+            "type": "hook",
+            "text": "Si borras un fichero de texto, nadie entra en tu zona privada",
+            "sub": "Ahí viven las contraseñas"
+          }
+        },
+        {
+          "say": "Ese fichero lo crea htpasswd: con la opción ce le das el fichero y luego el usuario. Guarda el nombre y la contraseña cifrada.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "htpasswd -c /var/www/html/passwords rich",
+                "root": true
+              },
+              {
+                "out": "New password:"
+              },
+              {
+                "out": "Re-type new password:"
+              },
+              {
+                "out": "Adding password for user rich"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Luego, en el bloque Directory, AuthUserFile apunta a ese fichero. AuthName es el título de la ventana y AuthType, el tipo.",
+          "visual": {
+            "type": "file",
+            "path": "apache2.conf",
+            "lines": [
+              "<Directory /var/www/html>",
+              "  AuthName \"Restricted Area\"",
+              "  AuthType Basic",
+              "  AuthUserFile /var/www/html/passwords",
+              "  Require valid-user",
+              "</Directory>"
+            ],
+            "highlight": [
+              3
+            ]
+          }
+        },
+        {
+          "say": "Otra opción: un fichero htaccess dentro de la propia carpeta, con las mismas directivas. Apache solo le hace caso si el bloque lleva AllowOverride.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "En `<Directory>`",
+              "points": [
+                "En el fichero principal",
+                "Todo centralizado"
+              ]
+            },
+            "right": {
+              "title": "`.htaccess`",
+              "points": [
+                "Dentro de la carpeta protegida",
+                "Exige `AllowOverride` en el bloque"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Sin contraseñas, filtras por origen con mod access: Order decide qué reglas van primero, y aquí solo entra tu subred.",
+          "visual": {
+            "type": "file",
+            "path": "apache2.conf",
+            "lines": [
+              "<Directory /var/www/html>",
+              "  Order Deny,Allow",
+              "  Deny from All",
+              "  Allow from 192.168.1.0/255.255.255.0",
+              "</Directory>"
+            ],
+            "highlight": [
+              1
+            ],
+            "note": "`mod_access`: bloquea a todos y deja pasar a 192.168.1.0"
+          }
+        },
+        {
+          "say": "Trampa: el módulo mod auth usa ese fichero de contraseñas, pero quien lo crea es la utilidad htpasswd.",
+          "visual": {
+            "type": "trap",
+            "text": "`mod_auth` usa el fichero de contraseñas, pero no lo crea",
+            "why": "Lo crea `htpasswd`. Y lo señala `AuthUserFile`, no `AuthType` ni `AuthName`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l08-q",
+        "q": "Creas el fichero de usuarios con `htpasswd` y pones las directivas de autenticación en un `.htaccess` dentro de la carpeta. Apache sigue sin pedir contraseña. ¿Qué revisas primero?",
+        "options": [
+          "Que exista una línea `Order Deny,Allow`",
+          "Que el fichero se indique con `AuthGroupFile`",
+          "Que el bloque `<Directory>` lleve `AllowOverride`",
+          "Que esté cargado el módulo `mod_access`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Apache solo tiene en cuenta el `.htaccess` si el bloque `<Directory>` de esa carpeta contiene la directiva `AllowOverride`.",
+        "whyNot": {
+          "0": "`Order` pertenece al filtrado por IP, no a la autenticación con contraseña.",
+          "1": "`AuthGroupFile` sirve para agrupar cuentas en grupos; el fichero de usuarios va en `AuthUserFile`.",
+          "3": "`mod_access` filtra por IP o nombre de host; no activa los `.htaccess`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l08"
+      }
+    },
+    {
+      "id": "cap09-l09",
+      "title": "CGI o módulo: quién ejecuta el código",
+      "concept": "Sabrás que CGI pasa el código a un intérprete externo, que mod_php y mod_perl lo ejecutan dentro de Apache, y qué hace AddHandler.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Con CGI, Apache no ejecuta ni una sola línea del código de tu web. Y aun así la página sale generada.",
+          "visual": {
+            "type": "hook",
+            "text": "Con CGI, Apache no ejecuta ni una línea del código de tu web",
+            "sub": "Y aun así la página sale generada"
+          }
+        },
+        {
+          "say": "Apache mira la extensión del fichero, se lo pasa a un intérprete externo, como Perl, y envía al cliente el HTML que devuelve. Hace de pasarela.",
+          "visual": {
+            "type": "flow",
+            "title": "CGI: Common Gateway Interface",
+            "steps": [
+              {
+                "label": "Mira la extensión",
+                "sub": "`.cgi`, `.pl`…"
+              },
+              {
+                "label": "Pasa el fichero",
+                "sub": "Al intérprete externo: Perl, Python…"
+              },
+              {
+                "label": "El intérprete lo ejecuta",
+                "sub": "Su salida debe ser HTML estándar"
+              },
+              {
+                "label": "Apache lo envía",
+                "sub": "Al cliente"
+              }
+            ]
+          }
+        },
+        {
+          "say": "ScriptAlias marca la carpeta de scripts y AddHandler qué extensiones van por CGI. Cada script empieza indicando su intérprete.",
+          "visual": {
+            "type": "file",
+            "path": "apache2.conf",
+            "lines": [
+              "ScriptAlias /cgi-bin/ /var/www/cgi-bin",
+              "AddHandler cgi-script .cgi .pl"
+            ],
+            "note": "Y cada script empieza por `#!/usr/bin/perl`"
+          }
+        },
+        {
+          "say": "La alternativa son los módulos, como mod php o mod perl: el propio Apache procesa el código. Más rápido, pero cualquier documento puede llevar código.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "CGI",
+              "points": [
+                "Intérprete **externo**",
+                "Más lento",
+                "Riesgo limitado a la carpeta de scripts"
+              ]
+            },
+            "right": {
+              "title": "Módulos",
+              "points": [
+                "`mod_php`, `mod_perl`…",
+                "Lo ejecuta **Apache**: más rápido",
+                "Cualquier documento puede llevar código"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Al instalar PHP aparecen estas líneas. LoadModule solo carga el módulo; quien manda los ficheros php al proceso de PHP es AddHandler.",
+          "visual": {
+            "type": "file",
+            "path": "Tras instalar el módulo de PHP",
+            "lines": [
+              "LoadModule php5_module modules.libphp5.so",
+              "AddHandler php5-script .php",
+              "AddType application/x-httpd-php .php",
+              "DirectoryIndex index.html index.php"
+            ],
+            "highlight": [
+              1
+            ]
+          }
+        },
+        {
+          "say": "Trampa: LoadModule carga, AddHandler redirige. Y si te piden el método con intérprete externo, es CGI, no un módulo.",
+          "visual": {
+            "type": "trap",
+            "text": "`LoadModule` carga el módulo, pero no redirige los `.php`: eso es `AddHandler`",
+            "why": "Intérprete externo = CGI. `mod_php` y `mod_perl` procesan el código dentro de Apache"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l09-q",
+        "q": "Tu web en Perl funciona por CGI, pero va lenta. Según el libro, ¿qué cambio la hace más rápida?",
+        "options": [
+          "Instalar `mod_perl` para que Apache procese el código",
+          "Añadir más extensiones a `AddHandler cgi-script`",
+          "Mover los scripts a otra carpeta con `ScriptAlias`",
+          "Cargar `mod_auth` con `LoadModule`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Con un módulo de programación como `mod_perl`, el propio Apache procesa el código sin pasarlo a un intérprete externo: es más rápido que CGI.",
+        "whyNot": {
+          "1": "Más extensiones por CGI siguen usando el intérprete externo.",
+          "2": "Cambiar la carpeta de scripts no cambia quién ejecuta el código.",
+          "3": "`mod_auth` es de autenticación, no de programación."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l09"
+      }
+    },
+    {
+      "id": "cap09-l10",
+      "title": "HTTPS en Apache: clave, CSR y certificado",
+      "concept": "Sabrás los seis pasos para montar HTTPS en Apache y qué apuntan SSLCertificateFile y SSLCertificateKeyFile.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor no puede cifrar en serio hasta que alguien de confianza firme su carné de identidad: el certificado.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu servidor necesita que otro firme su DNI antes de cifrar",
+            "sub": "Ese DNI es el certificado"
+          }
+        },
+        {
+          "say": "Son seis pasos: módulo SSL, clave, solicitud de firma o CSR, firma de una autoridad de certificación, copiar los ficheros y configurar Apache.",
+          "visual": {
+            "type": "flow",
+            "title": "Los 6 pasos",
+            "steps": [
+              {
+                "label": "Instalar `mod_ssl`",
+                "sub": "Y el paquete OpenSSL"
+              },
+              {
+                "label": "Crear la clave",
+                "sub": "`server.key`"
+              },
+              {
+                "label": "Crear la CSR",
+                "sub": "`newreq.pem`"
+              },
+              {
+                "label": "Firma de una CA",
+                "sub": "Certificado `newcert.pem`"
+              },
+              {
+                "label": "Copiar clave y certificado",
+                "sub": "Carpeta legible por Apache"
+              },
+              {
+                "label": "Configurar Apache",
+                "sub": "`Listen 443` y directivas SSL"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con openssl creas la clave RSA de 2048 bits y, a partir de ella, la CSR. Su Common Name debe ser el nombre completo del servidor.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "openssl genrsa -des3 -out server.key 2048"
+              },
+              {
+                "note": "Clave RSA de 2048 bits protegida con 3DES"
+              },
+              {
+                "cmd": "openssl req -new -key server.key -out newreq.pem"
+              },
+              {
+                "note": "La CSR: pide tus datos y el Common Name (FQDN)"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Una autoridad comercial cobra, pero los navegadores ya confían en ella. Para pruebas te firmas tú mismo, y el navegador te avisa.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "CA comercial",
+              "points": [
+                "Cobra por comprobar quién eres",
+                "Los navegadores ya confían en ella"
+              ]
+            },
+            "right": {
+              "title": "Autofirmado",
+              "points": [
+                "Firmas tú con `CA.pl -signreq`",
+                "El navegador avisa: emisor desconocido"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Por último, Listen en el puerto 443 y, en el VirtualHost, SSLEngine activa el cifrado. SSLCertificateFile apunta al certificado y SSLCertificateKeyFile, a la clave.",
+          "visual": {
+            "type": "file",
+            "path": "Configuración SSL de Apache",
+            "lines": [
+              "Listen 443",
+              "SSLEngine On",
+              "SSLCertificateFile …/newcert.pem",
+              "SSLCertificateKeyFile …/server.key"
+            ],
+            "highlight": [
+              2
+            ],
+            "note": "El libro los copia a `/etc/apache2/certs/`"
+          }
+        },
+        {
+          "say": "Trampa: la que lleva Key en el nombre es la de la clave. El certificado va en SSLCertificateFile, sin Key.",
+          "visual": {
+            "type": "trap",
+            "text": "`SSLCertificateKeyFile` es la **clave**; el certificado va en `SSLCertificateFile`",
+            "why": "Lleva «Key» porque apunta a `server.key`. Y `SSLEngine` solo activa SSL"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l10-q",
+        "q": "Ya tienes `server.key` y quieres que una CA comercial te firme un certificado. ¿Qué tienes que generar ahora para enviárselo?",
+        "options": [
+          "Un certificado con `CA.pl -signreq`",
+          "Una clave sin frase de paso con `openssl rsa`",
+          "Una CSR con `openssl req -new`",
+          "Otra clave con `openssl genrsa -des3`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "La CA firma una CSR (*Certificate Signing Request*), que se crea con `openssl req -new` a partir de la clave.",
+        "whyNot": {
+          "0": "`CA.pl -signreq` es para firmarte tú mismo (certificado autofirmado), no para pedirlo a una CA comercial.",
+          "1": "Quitar la frase de paso solo evita teclearla al arrancar Apache; no es lo que firma la CA.",
+          "3": "La clave ya la tienes: el paso siguiente es la solicitud de firma."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l10"
+      }
+    },
+    {
+      "id": "cap09-l11",
+      "title": "Squid recién instalado no cachea",
+      "concept": "Sabrás qué hace un web proxy, que Squid escucha en el 3128 y que sin cache_dir no guarda nada.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Instalas Squid, el proxy caché de referencia en Linux, y no guarda nada en caché. No está roto: le falta una línea.",
+          "visual": {
+            "type": "hook",
+            "text": "Recién instalado, Squid no guarda nada en caché",
+            "sub": "Y es un proxy caché"
+          }
+        },
+        {
+          "say": "Su gracia es doble: guardar lo que ya se pidió, para ahorrar ancho de banda, y filtrar las webs que no quieres que se visiten.",
+          "visual": {
+            "type": "list",
+            "title": "Qué hace un web proxy",
+            "items": [
+              "Se pone junto a los clientes, antes de salir de la red",
+              "**Cachea**: lo ya pedido sale de la caché",
+              "**Filtra**: bloquea sitios no autorizados"
+            ]
+          }
+        },
+        {
+          "say": "Pero por defecto escucha en el puerto 3128 y se limita a reenviar las peticiones al servidor remoto, sin quedarse copia.",
+          "visual": {
+            "type": "fact",
+            "big": "3128",
+            "label": "Puerto TCP en el que escucha Squid",
+            "sub": "Recién instalado solo reenvía: no cachea nada"
+          }
+        },
+        {
+          "say": "Su configuración está en squid punto conf, dentro de la carpeta squid3 en Debian y squid a secas en Red Hat.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Dato",
+              "Debian",
+              "Red Hat"
+            ],
+            "rows": [
+              [
+                "Carpeta",
+                "`/etc/squid3`",
+                "`/etc/squid`"
+              ],
+              [
+                "Fichero",
+                "`squid.conf`",
+                "`squid.conf`"
+              ],
+              [
+                "¿Arranca solo?",
+                "Sí",
+                "No: start y enable"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La línea que falta es cache dir: tipo de sistema de ficheros, carpeta, cien megas de espacio, y cuántas carpetas de primer y segundo nivel.",
+          "visual": {
+            "type": "anatomy",
+            "command": "cache_dir ufs /var/spool/squid3 100 16 256",
+            "parts": [
+              {
+                "token": "ufs",
+                "label": "tipo de sistema de ficheros"
+              },
+              {
+                "token": "/var/spool/squid3",
+                "label": "dónde se guarda la caché"
+              },
+              {
+                "token": "100",
+                "label": "espacio en MB"
+              },
+              {
+                "token": "16",
+                "label": "carpetas de primer nivel"
+              },
+              {
+                "token": "256",
+                "label": "máximo de carpetas de segundo nivel"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Trampa: que Squid esté escuchando no significa que cachee. El puerto lo fija http port; sin cache dir, solo reenvía.",
+          "visual": {
+            "type": "trap",
+            "text": "Squid escuchando en el 3128 no significa que cachee",
+            "why": "`http_port` fija el puerto; hasta que pones `cache_dir`, solo reenvía"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l11-q",
+        "q": "Tienes `cache_dir ufs /var/spool/squid3 100 16 256` y quieres dar a la caché el doble de espacio en disco sin tocar nada más. ¿Qué valor cambias?",
+        "options": [
+          "El `16`, a 32",
+          "El `256`, a 512",
+          "El `100`, a 200",
+          "`ufs`, por otro tipo"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El tercer parámetro (`100`) es el espacio total en disco para la caché, en MB.",
+        "whyNot": {
+          "0": "`16` es el número de carpetas de primer nivel, no el espacio.",
+          "1": "`256` es el máximo de carpetas de segundo nivel.",
+          "3": "`ufs` es el tipo de sistema de ficheros, no el tamaño."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l11"
+      }
+    },
+    {
+      "id": "cap09-l12",
+      "title": "Squid: acl nombra, http_access decide",
+      "concept": "Sabrás filtrar con acl y http_access, la acción por defecto de Squid y que auth_param configura la autenticación.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "La última regla de tu fichero de Squid decide, sin que lo escribas, qué pasa con todo lo que no encaja en ninguna.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu última regla de Squid decide lo que pasa con todo lo demás",
+            "sub": "Aunque no lo escribas"
+          }
+        },
+        {
+          "say": "Funciona en dos pasos. Con acl das nombre a un grupo, aquí tu subred de origen. Con http access decides si ese grupo entra o no.",
+          "visual": {
+            "type": "file",
+            "path": "squid.conf",
+            "lines": [
+              "acl ourhosts src 192.168.2.0/255.255.255.0",
+              "http_access allow ourhosts",
+              "http_access deny all"
+            ],
+            "highlight": [
+              0,
+              1
+            ],
+            "note": "`acl` nombre, tipo y valores; `http_access` allow o deny"
+          }
+        },
+        {
+          "say": "El tipo de la acl dice qué agrupas: direcciones de origen o destino, dominios, puertos, horarios o tipos de navegador.",
+          "visual": {
+            "type": "table",
+            "title": "Tipos de ACL",
+            "headers": [
+              "Tipo",
+              "Lista de…"
+            ],
+            "rows": [
+              [
+                "`src` / `dst`",
+                "IP de origen o destino"
+              ],
+              [
+                "`srcdomain` / `dstdomain`",
+                "Dominios"
+              ],
+              [
+                "`port` · `proto`",
+                "Puertos · protocolos"
+              ],
+              [
+                "`time`",
+                "Días u horas"
+              ],
+              [
+                "`browser`",
+                "Tipos de navegador"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Y la acción por defecto es la contraria a la última regla. Si acaba en allow, deniega; si acaba en deny, permite.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Última: allow",
+              "points": [
+                "Lo que no encaja",
+                "se **deniega**"
+              ]
+            },
+            "right": {
+              "title": "Última: deny",
+              "points": [
+                "Lo que no encaja",
+                "se **permite**"
+              ]
+            },
+            "verdict": "Por defecto, Squid hace lo contrario de la última `http_access`"
+          }
+        },
+        {
+          "say": "Para obligar a identificarse, auth param define el programa de autenticación y sus ajustes, y una acl con proxy auth lo exige.",
+          "visual": {
+            "type": "file",
+            "path": "squid.conf",
+            "lines": [
+              "auth_param basic /usr/lib/squid/pam_auth",
+              "auth_param basic credentialsttl 2 hours",
+              "acl ourhosts proxy_auth REQUIRED"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Si una ACL te deniega una web, recibes un error 403"
+          }
+        },
+        {
+          "say": "Trampa: mod auth es de Apache. En Squid, auth param autentica, acl agrupa y http access permite o deniega.",
+          "visual": {
+            "type": "trap",
+            "text": "En Squid: `auth_param` autentica, `acl` agrupa y `http_access` decide",
+            "why": "`mod_auth` es un módulo de Apache, no una directiva de Squid"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l12-q",
+        "q": "Tu `squid.conf` acaba en `http_access deny socialmedia`, sin ninguna línea `deny all` detrás. Un cliente pide una web que no está en ninguna ACL. ¿Qué hace Squid?",
+        "options": [
+          "La deniega, porque no está en ninguna ACL",
+          "La permite, lo contrario de la última regla",
+          "La deniega con un error 403 de acceso",
+          "Pide al cliente que se autentique"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Si una petición no encaja con ninguna regla, Squid aplica lo contrario de la última `http_access`. Como la última es `deny`, la permite.",
+        "whyNot": {
+          "0": "No estar en ninguna ACL no deniega por sí mismo: manda la acción por defecto.",
+          "2": "El 403 aparece cuando una regla te deniega; aquí la acción por defecto es permitir.",
+          "3": "Solo pide autenticación si se configura con `auth_param` y una ACL `proxy_auth`."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap09-l12"
+      }
+    },
+    {
+      "id": "cap09-l13",
+      "title": "Nginx: el proxy al revés",
+      "concept": "Sabrás que Nginx es un reverse proxy asíncrono y que su sección server define los ajustes básicos y location los de una ubicación.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Nginx y Squid son proxies, y hacen justo lo contrario. La diferencia está en a quién tienen delante.",
+          "visual": {
+            "type": "hook",
+            "text": "Nginx y Squid son proxies y hacen justo lo contrario",
+            "sub": "Depende de a quién tienen delante"
+          }
+        },
+        {
+          "say": "Squid se pone junto a los clientes, cachea y filtra. Nginx, como proxy inverso, se pone delante de los servidores y reparte las peticiones entre un grupo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Web proxy (Squid)",
+              "points": [
+                "Junto a los clientes",
+                "Muchos clientes hacia fuera",
+                "Cachea y filtra"
+              ]
+            },
+            "right": {
+              "title": "Reverse proxy",
+              "points": [
+                "Delante de los servidores",
+                "Un cliente, varios servidores",
+                "Balanceo de carga en un *pool*"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Además, Apache usa un hilo separado para cada cliente. Nginx los atiende con eventos asíncronos y gasta menos memoria por cliente.",
+          "visual": {
+            "type": "fact",
+            "big": "Asíncrono",
+            "label": "Eventos dentro del programa principal, sin un hilo por cliente",
+            "sub": "Menos memoria por cliente: más clientes en el mismo servidor"
+          }
+        },
+        {
+          "say": "Su configuración vive en nginx punto conf. La sección server reúne los ajustes básicos de todo el servidor; location, los de una ubicación concreta.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/nginx/sites-enabled/default",
+            "lines": [
+              "server {",
+              "  listen 80 default_server;",
+              "  root /usr/share/nginx/html;",
+              "  location / {",
+              "    try_files $uri $uri/ =404;",
+              "  }",
+              "}"
+            ],
+            "highlight": [
+              0,
+              3
+            ],
+            "note": "En `location` se definen los backend del proxy inverso"
+          }
+        },
+        {
+          "say": "Se parece mucho a Apache: listen es Listen, root es DocumentRoot, index es DirectoryIndex y location hace de Directory.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Nginx",
+              "Apache"
+            ],
+            "rows": [
+              [
+                "`listen`",
+                "`Listen`"
+              ],
+              [
+                "`root`",
+                "`DocumentRoot`"
+              ],
+              [
+                "`index`",
+                "`DirectoryIndex`"
+              ],
+              [
+                "sección `location`",
+                "`<Directory>`"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Trampa: root y listen son directivas, no secciones. Y ojo, Nginx también arranca en el puerto 80, como Apache.",
+          "visual": {
+            "type": "trap",
+            "text": "`root` y `listen` son directivas: la sección de ajustes básicos es `server`",
+            "why": "Nginx arranca en el puerto 80, como Apache: para uno o ponlos en puertos distintos"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap09-l13-q",
+        "q": "Instalas Nginx en una máquina que ya tiene Apache funcionando con la configuración por defecto, y Nginx no consigue arrancar. ¿Cuál es la causa que señala el libro?",
+        "options": [
+          "Nginx necesita el puerto 3128, que ocupa Apache",
+          "Falta el repositorio EPEL en la máquina",
+          "Apache bloquea la lectura de `nginx.conf`",
+          "Los dos servidores quieren el puerto 80"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Nginx arranca en el puerto 80, el mismo que Apache. Hay que parar uno de los dos o configurarlos en puertos distintos.",
+        "whyNot": {
+          "0": "El 3128 es el puerto de Squid, y Apache no lo usa.",
+          "1": "EPEL hace falta para **instalar** Nginx en Red Hat; si ya está instalado, no es el motivo.",
+          "2": "Apache no tiene nada que ver con el fichero de configuración de Nginx."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap09-l13"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap09-t01",
+      "q": "Un navegador pide un fichero a un servidor web y este contesta con un código de estado seguido de los datos. ¿Qué estándar regula ese intercambio?",
+      "options": [
+        "TLS",
+        "HTML",
+        "SSL",
+        "HTTP"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "HTTP (*Hypertext Transfer Protocol*) define las peticiones del cliente y las respuestas del servidor para transferir un fichero.",
+      "whyNot": {
+        "0": "TLS cifra la conexión; no define peticiones ni respuestas.",
+        "1": "HTML define el formato del documento, no cómo se transfiere.",
+        "2": "SSL es un protocolo de cifrado, el antecesor de TLS."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l01"
+    },
+    {
+      "id": "cap09-t02",
+      "q": "El autor de una página marca un título, una negrita y un enlace para que el navegador los muestre así. ¿Qué estándar define esas marcas?",
+      "options": [
+        "HTTP",
+        "HTML",
+        "TLS",
+        "SSL"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "HTML (*Hypertext Markup Language*) da formato al contenido mediante etiquetas de texto que el navegador interpreta.",
+      "whyNot": {
+        "0": "HTTP transporta la página, pero no define su formato.",
+        "2": "TLS solo cifra el tráfico.",
+        "3": "SSL solo cifra el tráfico."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l01"
+    },
+    {
+      "id": "cap09-t03",
+      "q": "Te conectas con telnet al puerto 80 y escribes `GET /badfile.html`, un fichero que no existe. ¿Qué código te devuelve el servidor?",
+      "options": [
+        "403",
+        "404",
+        "500",
+        "200"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "404 (*Not Found*) indica que el fichero pedido no existe en el servidor.",
+      "whyNot": {
+        "0": "403 indica falta de permiso; el fichero podría existir.",
+        "2": "500 indica un fallo interno del servidor.",
+        "3": "200 indica que la petición fue correcta."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l01"
+    },
+    {
+      "id": "cap09-t04",
+      "q": "Tienes que apagar Apache para mantenimiento sin cortar las descargas que están en curso. ¿Qué programa ofrece ese tipo de parada?",
+      "options": [
+        "`httpd`",
+        "`systemctl`",
+        "`apache2ctl`",
+        "`apache2`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`apache2ctl graceful-stop` para el servidor sin terminar las conexiones existentes.",
+      "whyNot": {
+        "0": "`httpd` es el propio servidor; según el libro no tiene parada ordenada.",
+        "1": "`systemctl` arranca y para el servicio, pero no hace una parada *graceful*.",
+        "3": "`apache2` es otro nombre del propio servidor, no la utilidad de control."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l02"
+    },
+    {
+      "id": "cap09-t05",
+      "q": "Antes de arrancar Apache quieres que te avise si has escrito mal alguna directiva. ¿Qué ejecutas?",
+      "options": [
+        "`apache2ctl fullstatus`",
+        "`systemctl start apache2`",
+        "`apache2ctl configtest`",
+        "`apache2ctl graceful`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`apache2ctl configtest` analiza los ficheros de configuración e informa de los errores de sintaxis.",
+      "whyNot": {
+        "0": "`fullstatus` da un informe del estado del servidor en marcha, no revisa la sintaxis.",
+        "1": "`systemctl start` arranca el servicio; no analiza la configuración.",
+        "3": "`graceful` reinicia el servidor; no comprueba nada antes."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l02"
+    },
+    {
+      "id": "cap09-t06",
+      "q": "Quieres que Apache cargue la configuración nueva y **siga funcionando**, sin echar a quien está descargando. ¿Qué comando de `apache2ctl` usas?",
+      "options": [
+        "`graceful-stop`",
+        "`restart`",
+        "`stop`",
+        "`graceful`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`graceful` reinicia el servidor sin terminar las conexiones existentes.",
+      "whyNot": {
+        "0": "`graceful-stop` también respeta las conexiones, pero **para** el servidor: no vuelve a arrancar.",
+        "1": "`restart` reinicia con la señal SIGHUP, pero no es el que conserva las conexiones.",
+        "2": "`stop` para el servidor y corta las conexiones activas."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap09-l02"
+    },
+    {
+      "id": "cap09-t07",
+      "q": "Instalas Apache en un CentOS con `yum`. ¿Qué **dos** afirmaciones son ciertas?",
+      "options": [
+        "El paquete se llama `httpd`",
+        "Queda en marcha nada más instalarlo",
+        "Hay que hacer `systemctl start` y `systemctl enable`",
+        "El paquete se llama `apache2`"
+      ],
+      "answer": [
+        0,
+        2
+      ],
+      "why": "En Red Hat y CentOS el paquete es `httpd` y no arranca solo: se arranca con `start` y se habilita para cada inicio con `enable`.",
+      "whyNot": {
+        "1": "Eso pasa en Debian; en Red Hat hay que arrancarlo a mano.",
+        "3": "`apache2` es el nombre del paquete en Debian y Ubuntu."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l02"
+    },
+    {
+      "id": "cap09-t08",
+      "q": "¿Qué directiva de Apache señala la carpeta cuyos ficheros pueden pedir los navegadores?",
+      "options": [
+        "`DocumentRoot`",
+        "`ServerRoot`",
+        "`Listen`",
+        "`DirectoryIndex`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`DocumentRoot` es la carpeta de datos que se comparte con los clientes (por defecto `/var/www/html`).",
+      "whyNot": {
+        "1": "`ServerRoot` indica dónde están los ficheros de configuración.",
+        "2": "`Listen` define la IP y el puerto de escucha.",
+        "3": "`DirectoryIndex` es el fichero por defecto cuando se pide una carpeta."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l03"
+    },
+    {
+      "id": "cap09-t09",
+      "q": "Administras un Ubuntu con Apache2. ¿Qué fichero abres para editar la configuración principal?",
+      "options": [
+        "`/etc/httpd/conf/httpd.conf`",
+        "`/etc/apache/apache.conf`",
+        "`/etc/apache2/apache2.conf`",
+        "`/etc/nginx/nginx.conf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En la familia Debian, Apache2 se configura en la carpeta `/etc/apache2` con el fichero `apache2.conf`.",
+      "whyNot": {
+        "0": "Es la ruta de la mayoría de distribuciones Red Hat.",
+        "1": "Es la de Apache 1.3.x en Debian.",
+        "3": "Es el fichero principal de Nginx."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l03"
+    },
+    {
+      "id": "cap09-t10",
+      "q": "Necesitas que ciertas directivas afecten solo a los ficheros de `/var/www/html/mydata`. ¿Qué bloque las envuelve?",
+      "options": [
+        "`<IfModule>`",
+        "`<VirtualHost>`",
+        "`<Directory>`",
+        "`<IfDefine>`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`<Directory ruta>` hace que sus directivas solo se apliquen cuando un cliente accede a esa carpeta.",
+      "whyNot": {
+        "0": "`<IfModule>` aplica directivas si un módulo está cargado.",
+        "1": "`<VirtualHost>` agrupa las directivas de un host virtual.",
+        "3": "`<IfDefine>` aplica directivas si está definida una variable."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l04"
+    },
+    {
+      "id": "cap09-t11",
+      "q": "Quieres añadir más datos a cada línea que Apache escribe en su log. ¿Qué directiva tocas?",
+      "options": [
+        "`ErrorLog`",
+        "`LogFormat`",
+        "`ErrorDocument`",
+        "`AccessFileName`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`LogFormat` define el formato de las entradas del log: qué información aparece en cada línea.",
+      "whyNot": {
+        "0": "`ErrorLog` define dónde está el log de errores, no qué contiene.",
+        "2": "`ErrorDocument` es la página que se envía al cliente cuando hay un error.",
+        "3": "`AccessFileName` es el nombre del fichero de restricciones de una carpeta (`.htaccess`)."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l05"
+    },
+    {
+      "id": "cap09-t12",
+      "q": "En un Debian, ¿qué fichero te dice qué páginas han pedido los visitantes de tu web?",
+      "options": [
+        "`access.log`",
+        "`apache2.conf`",
+        "`error.log`",
+        "`httpd.conf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`access.log` registra todas las peticiones de los clientes al servidor.",
+      "whyNot": {
+        "1": "Es el fichero de configuración de Apache2 en Debian.",
+        "2": "Guarda errores y avisos, no las peticiones.",
+        "3": "Es el fichero de configuración de Apache en Red Hat."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l05"
+    },
+    {
+      "id": "cap09-t13",
+      "q": "¿Dónde está normalmente el log de errores de Apache en una distribución de la familia Red Hat?",
+      "options": [
+        "`/var/log/httpd/error.log`",
+        "`/var/log/apache2/error.log`",
+        "`/var/log/httpd/error_log`",
+        "`/etc/httpd/conf/error_log`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En Red Hat la carpeta es `/var/log/httpd` y los nombres llevan guion bajo: `error_log` y `access_log`.",
+      "whyNot": {
+        "0": "La carpeta es la de Red Hat, pero el nombre con punto es el de Debian.",
+        "1": "Es la ruta de Debian.",
+        "3": "`/etc/httpd/conf` es la carpeta de configuración; los logs van en `/var/log`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap09-l05"
+    },
+    {
+      "id": "cap09-t14",
+      "q": "¿Qué directiva global hace que cada usuario del sistema pueda publicar su propia web?",
+      "options": [
+        "`UserDir`",
+        "`AuthUserFile`",
+        "`DocumentRoot`",
+        "`AllowOverride`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`UserDir` indica el nombre de la carpeta (por ejemplo `public_html`) que cada usuario crea en su HOME para publicar.",
+      "whyNot": {
+        "1": "`AuthUserFile` señala el fichero de usuarios y contraseñas.",
+        "2": "`DocumentRoot` es la carpeta general del servidor.",
+        "3": "`AllowOverride` hace que Apache tenga en cuenta los `.htaccess`."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l06"
+    },
+    {
+      "id": "cap09-t15",
+      "q": "Con `UserDir public_html`, ¿qué URL muestra el fichero `/home/rich/public_html/test.html`?",
+      "options": [
+        "`http://localhost/rich/test.html`",
+        "`http://localhost/public_html/rich/test.html`",
+        "`http://localhost/home/rich/test.html`",
+        "`http://localhost/~rich/test.html`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Se escribe la virgulilla seguida del nombre de usuario; la carpeta `public_html` no aparece en la URL.",
+      "whyNot": {
+        "0": "Sin la virgulilla, Apache buscaría la carpeta `rich` dentro del DocumentRoot.",
+        "1": "`public_html` no se escribe en la URL.",
+        "2": "La URL no reproduce la ruta del disco."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l06"
+    },
+    {
+      "id": "cap09-t16",
+      "q": "Dos dominios comparten la misma IP con *virtual hosting* por nombre. Dentro de cada bloque, ¿qué directiva indica el dominio de ese sitio?",
+      "options": [
+        "`DocumentRoot`",
+        "`NameVirtualHost`",
+        "`Listen`",
+        "`ServerName`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ServerName` define el nombre de dominio de cada host virtual.",
+      "whyNot": {
+        "0": "`DocumentRoot` define la carpeta que se sirve, no el dominio.",
+        "1": "`NameVirtualHost` define la IP común, pese a su nombre.",
+        "2": "`Listen` define IP y puerto de escucha; es la clave del método por IP."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l07"
+    },
+    {
+      "id": "cap09-t17",
+      "q": "Tu servidor tiene dos direcciones IP y cada web entra por una de ellas. ¿Qué directiva, escrita una vez por dirección, declara en qué IP escucha?",
+      "options": [
+        "`Listen`",
+        "`NameVirtualHost`",
+        "`ServerName`",
+        "`<VirtualHost>`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "En el método por IP se pone una línea `Listen` por cada dirección IP (y puerto) en que escucha el servidor.",
+      "whyNot": {
+        "1": "`NameVirtualHost` solo se usa en el método por nombre.",
+        "2": "`ServerName` define el dominio de un host, no una IP de escucha.",
+        "3": "`<VirtualHost>` es el bloque del sitio; no declara las IP de escucha."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l07"
+    },
+    {
+      "id": "cap09-t18",
+      "q": "Sobre el *virtual hosting* **por IP**, ¿qué **dos** afirmaciones son ciertas?",
+      "options": [
+        "Usa `NameVirtualHost` para fijar la IP común",
+        "Necesita varias IP: varias tarjetas o alias con `ifconfig`",
+        "Apache elige el sitio por el nombre que escribe el cliente",
+        "Permite tener dos programas Apache distintos, uno por IP"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "Por IP, el servidor escucha en varias direcciones (tarjetas o alias) y puede incluso ejecutar dos Apache distintos, cada uno con su IP y su configuración.",
+      "whyNot": {
+        "0": "`NameVirtualHost` es del método por nombre.",
+        "2": "Decidir por el nombre pedido es el método por nombre; por IP decide la dirección de entrada."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap09-l07"
+    },
+    {
+      "id": "cap09-t19",
+      "q": "¿Con qué utilidad añades el usuario rich al fichero de contraseñas que usa Apache para la autenticación básica?",
+      "options": [
+        "`mod_auth`",
+        "`httpd`",
+        "`htpasswd`",
+        "`apache2`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`htpasswd` crea un fichero de texto con el usuario y su contraseña cifrada.",
+      "whyNot": {
+        "0": "`mod_auth` es el módulo que usa ese fichero, pero no lo crea.",
+        "1": "`httpd` es el programa servidor.",
+        "3": "`apache2` es otro nombre del programa servidor."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l08"
+    },
+    {
+      "id": "cap09-t20",
+      "q": "Dentro del bloque `<Directory>` que proteges, ¿qué directiva indica dónde está el fichero creado con `htpasswd`?",
+      "options": [
+        "`AuthName`",
+        "`AuthUserFile`",
+        "`AuthType`",
+        "`Order`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`AuthUserFile` apunta al fichero de usuarios y contraseñas.",
+      "whyNot": {
+        "0": "`AuthName` es el título del cuadro que pide la identificación.",
+        "2": "`AuthType` es el tipo de autenticación (por ejemplo `Basic`).",
+        "3": "`Order` pertenece a la restricción por red, no a la autenticación."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l08"
+    },
+    {
+      "id": "cap09-t21",
+      "q": "Pones las directivas de autenticación en un `.htaccess` dentro de la carpeta. ¿Qué tiene que llevar el bloque `<Directory>` para que Apache lo lea?",
+      "options": [
+        "`Include`",
+        "`AuthGroupFile`",
+        "`Require valid-user`",
+        "`AllowOverride`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Para que Apache use el `.htaccess`, el bloque `<Directory>` debe contener `AllowOverride`.",
+      "whyNot": {
+        "0": "`Include` añade otros ficheros de configuración al principal, no activa los `.htaccess`.",
+        "1": "`AuthGroupFile` agrupa cuentas en grupos.",
+        "2": "`Require valid-user` es una de las directivas que irían dentro del `.htaccess`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l08"
+    },
+    {
+      "id": "cap09-t22",
+      "q": "Un bloque `<Directory>` contiene `Order Deny,Allow`, `Deny from All` y `Allow from 192.168.1.0/255.255.255.0`. ¿Quién puede entrar?",
+      "options": [
+        "Solo los clientes de la subred 192.168.1.0",
+        "Nadie, porque `Deny from All` lo bloquea todo",
+        "Todos menos la subred 192.168.1.0",
+        "Cualquiera con usuario en el fichero de `htpasswd`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`Order Deny,Allow` evalúa primero el `Deny` (todos bloqueados) y después el `Allow`, que deja pasar solo a esa subred.",
+      "whyNot": {
+        "1": "El `Allow` se evalúa después y abre la puerta a la subred.",
+        "2": "Es al revés: la subred es la única que entra.",
+        "3": "Este bloque filtra por IP con `mod_access`; no pide contraseña."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap09-l08"
+    },
+    {
+      "id": "cap09-t23",
+      "q": "¿Con qué método de programación dinámica Apache entrega el código a un intérprete que no forma parte de él?",
+      "options": [
+        "`mod_php`",
+        "`mod_auth`",
+        "CGI",
+        "`mod_perl`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Con CGI (*Common Gateway Interface*) Apache pasa el fichero a un intérprete externo y recoge su salida.",
+      "whyNot": {
+        "0": "`mod_php` procesa el código dentro de Apache.",
+        "1": "`mod_auth` es un módulo de autenticación.",
+        "3": "`mod_perl` procesa el código dentro de Apache."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l09"
+    },
+    {
+      "id": "cap09-t24",
+      "q": "Tras instalar el módulo de PHP, ¿qué directiva hace que Apache envíe los ficheros `.php` al proceso de PHP?",
+      "options": [
+        "`LoadModule`",
+        "`AddType`",
+        "`DirectoryIndex`",
+        "`AddHandler`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`AddHandler` indica cómo tratar los ficheros según su extensión y los redirige al proceso de PHP.",
+      "whyNot": {
+        "0": "`LoadModule` carga el módulo, pero no redirige ficheros.",
+        "1": "`AddType` declara el tipo de contenido de los `.php`.",
+        "2": "`DirectoryIndex` define los ficheros por defecto de una carpeta."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l09"
+    },
+    {
+      "id": "cap09-t25",
+      "q": "En la configuración SSL de Apache, ¿qué directiva indica dónde está el certificado firmado del servidor?",
+      "options": [
+        "`SSLCertificateKeyFile`",
+        "`SSLCertificateFile`",
+        "`SSLEngine`",
+        "`SSLCACertificateFile`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`SSLCertificateFile` apunta al certificado firmado (en el libro, `newcert.pem`).",
+      "whyNot": {
+        "0": "`SSLCertificateKeyFile` apunta a la clave (`server.key`).",
+        "2": "`SSLEngine` activa SSL, pero no apunta a ningún fichero.",
+        "3": "`SSLCACertificateFile` es el certificado de la CA para validar certificados de clientes."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap09-l10"
+    },
+    {
+      "id": "cap09-t26",
+      "q": "¿Qué comando crea la petición de firma de certificado (CSR) que se envía a la CA?",
+      "options": [
+        "`openssl genrsa -des3 -out server.key 2048`",
+        "`openssl rsa -in server.key -out newserver.key`",
+        "`CA.pl -signreq`",
+        "`openssl req -new -key server.key -out newreq.pem`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`openssl req -new` crea la CSR a partir de la clave y la guarda en `newreq.pem`.",
+      "whyNot": {
+        "0": "Crea la clave RSA de 2048 bits: es el paso anterior.",
+        "1": "Quita la frase de paso de la clave.",
+        "2": "Firma la CSR y produce `newcert.pem`: es el paso siguiente."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l10"
+    },
+    {
+      "id": "cap09-t27",
+      "q": "¿Qué **dos** funciones cumple un web proxy como Squid?",
+      "options": [
+        "Reparte las peticiones de un cliente entre varios servidores",
+        "Guarda en caché lo que piden muchos clientes de la red",
+        "Limita qué ficheros puede publicar un servidor web",
+        "Impide a los clientes visitar ciertos sitios web"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "Un web proxy cachea las peticiones de muchos clientes, para servir las repetidas desde la caché, y puede restringir los sitios a los que acceden.",
+      "whyNot": {
+        "0": "Eso es un reverse proxy (balanceo de carga), como Nginx.",
+        "2": "Eso lo decide `DocumentRoot` en el servidor, no un proxy."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t28",
+      "q": "Acabas de instalar Squid y no has tocado su configuración. ¿Qué hace?",
+      "options": [
+        "Guarda en caché todo lo que pasa por él",
+        "Bloquea todo hasta que definas una ACL",
+        "Escucha en el 3128 y reenvía, sin cachear",
+        "Escucha en el 80 y sirve `/var/www/html`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Por defecto Squid escucha en el puerto TCP 3128 y se limita a reenviar las peticiones, sin cachear las respuestas.",
+      "whyNot": {
+        "0": "Para cachear hay que configurar `cache_dir`.",
+        "1": "Por defecto no bloquea: reenvía.",
+        "3": "Eso es lo que hace un servidor web como Apache."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l11"
+    },
+    {
+      "id": "cap09-t29",
+      "q": "Quieres que Squid obligue a los clientes a identificarse. ¿Qué directiva define el programa de autenticación y sus ajustes?",
+      "options": [
+        "`auth_param`",
+        "`http_access`",
+        "`acl`",
+        "`mod_auth`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`auth_param` indica el programa que autentica a los usuarios y sus ajustes (procesos, texto, duración de las credenciales).",
+      "whyNot": {
+        "1": "`http_access` define reglas que permiten o deniegan a una ACL.",
+        "2": "`acl` agrupa entidades parecidas para gestionar su acceso.",
+        "3": "`mod_auth` es un módulo de Apache."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t30",
+      "q": "La **última** regla de tu `squid.conf` es `http_access allow ourhosts`. ¿Qué hace Squid con una petición que no encaja con ninguna regla?",
+      "options": [
+        "La permite",
+        "La deniega",
+        "La reenvía sin cachearla",
+        "Pide autenticación al cliente"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Por defecto Squid hace lo contrario de la última regla `http_access`: si es `allow`, deniega.",
+      "whyNot": {
+        "0": "Permitiría si la última regla fuera un `deny`.",
+        "2": "La caché no decide el acceso: primero se aplican las reglas.",
+        "3": "Solo pide autenticación si se configura con `auth_param` y una ACL `proxy_auth`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap09-l12"
+    },
+    {
+      "id": "cap09-t31",
+      "q": "En el fichero de configuración de Nginx, ¿qué sección reúne los ajustes básicos de todo el servidor?",
+      "options": [
+        "`location`",
+        "`listen`",
+        "`server`",
+        "`root`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "La sección `server` define los ajustes que se aplican a todo el servidor.",
+      "whyNot": {
+        "0": "`location` es la sección para una ubicación concreta.",
+        "1": "`listen` es una directiva (puerto y dirección), no una sección.",
+        "3": "`root` es una directiva: la carpeta de documentos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap09-l13"
+    },
+    {
+      "id": "cap09-t32",
+      "q": "¿Por qué Nginx puede atender a más clientes que Apache en el mismo servidor físico?",
+      "options": [
+        "Porque guarda todas las páginas en una caché",
+        "Porque usa eventos asíncronos y menos memoria por cliente",
+        "Porque crea un hilo de programa para cada cliente",
+        "Porque cifra las conexiones con TLS en vez de SSL"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Nginx no crea un hilo separado por cliente: usa eventos asíncronos dentro del programa principal y reduce la memoria por cliente.",
+      "whyNot": {
+        "0": "Cachear es el papel de un web proxy como Squid.",
+        "2": "Eso es lo que hace Apache, y por eso gasta más memoria por cliente.",
+        "3": "El cifrado no influye en cuántos clientes aguanta."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap09-l13"
+    }
+  ]
+}

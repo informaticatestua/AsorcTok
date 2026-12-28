@@ -1,0 +1,2225 @@
+{
+  "id": "cap07",
+  "order": 7,
+  "block": "servicios",
+  "short": "Cap. 7",
+  "title": "Correo electrónico",
+  "summary": "MTA, MDA y MUA; SMTP, POP3 e IMAP; sendmail y Postfix; alias y colas; procmail y Sieve; Courier y Dovecot.",
+  "lessons": [
+    {
+      "id": "cap07-l01",
+      "title": "Tres programas para una sola carta",
+      "concept": "Sabrás qué hacen el MTA, el MDA y el MUA y en qué orden tocan el mensaje.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu programa de correo no recibe ni un solo mensaje. Solo te enseña los que otro ya ha dejado en tu buzón.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu programa de correo no recibe ni un solo mensaje",
+            "sub": "Solo enseña lo que otro dejó en tu buzón"
+          }
+        },
+        {
+          "say": "En Linux el correo no es un único programa. Siguiendo la tradición de Unix, son varias piezas pequeñas que se pasan el mensaje.",
+          "visual": {
+            "type": "flow",
+            "title": "El viaje de un mensaje",
+            "steps": [
+              {
+                "label": "MUA de Ana",
+                "sub": "Escribe el mensaje"
+              },
+              {
+                "label": "MTA de Ana",
+                "sub": "Lo transporta por SMTP"
+              },
+              {
+                "label": "MTA de Luis",
+                "sub": "Lo recibe en su servidor"
+              },
+              {
+                "label": "MDA",
+                "sub": "Lo deja en el buzón local"
+              },
+              {
+                "label": "MUA de Luis",
+                "sub": "Lo muestra"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El MTA es el transportista: mueve el correo entre servidores, el que sale y el que entra. Sendmail y Postfix son MTA.",
+          "visual": {
+            "type": "table",
+            "title": "Los tres agentes",
+            "headers": [
+              "Agente",
+              "Qué hace",
+              "Ejemplos"
+            ],
+            "rows": [
+              [
+                "MTA",
+                "Transporta (SMTP)",
+                "sendmail, Postfix"
+              ],
+              [
+                "MDA",
+                "Entrega en local",
+                "binmail, procmail"
+              ],
+              [
+                "MUA",
+                "Muestra el buzón",
+                "mail, Thunderbird"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "El MDA es el cartero local: mete el mensaje en el buzón del usuario y, de paso, puede filtrarlo o contestar solo.",
+          "visual": {
+            "type": "list",
+            "title": "Extras de un MDA",
+            "items": [
+              "Filtrar el correo automáticamente",
+              "Responder solo: «estoy de vacaciones»",
+              "Arrancar un programa al llegar un mensaje"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el MUA no recibe correo. Recibir es cosa del MTA; el MUA solo enseña lo que ya está en el buzón.",
+          "visual": {
+            "type": "trap",
+            "text": "El MUA **no recibe** mensajes: solo muestra los que ya están en el buzón",
+            "why": "Transportar y recibir es del MTA; dejarlo en el buzón local, del MDA"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l01-q",
+        "q": "Un servidor recibe el correo de Internet con Postfix y luego procmail lo reparte en carpetas según el asunto. ¿Qué papel hace procmail?",
+        "options": [
+          "MTA: transporta el correo entre servidores",
+          "MUA: muestra el buzón al usuario",
+          "MDA: entrega y filtra en el buzón local",
+          "Servidor IMAP: da acceso remoto al buzón"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "procmail recibe del MTA el correo de los usuarios locales y decide dónde dejarlo según sus recetas: eso es un MDA (mail delivery agent).",
+        "whyNot": {
+          "0": "El transporte entre servidores ya lo ha hecho Postfix, que es el MTA.",
+          "1": "El MUA es el lector del usuario (mail, Thunderbird); procmail no muestra nada.",
+          "3": "Dar acceso remoto al buzón es trabajo de Courier o Dovecot, no de procmail."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l01"
+      }
+    },
+    {
+      "id": "cap07-l02",
+      "title": "mbox o maildir: uno o muchos ficheros",
+      "concept": "Sabrás distinguir el buzón mbox, un fichero por usuario, del maildir, un fichero por mensaje.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu buzón de correo no tiene nada de especial: en el disco es un simple fichero. O cientos de ellos.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu buzón de correo es un fichero. O cientos de ellos",
+            "sub": "Depende del estilo de buzón"
+          }
+        },
+        {
+          "say": "El estilo original es mbox: todos los mensajes de un usuario, uno detrás de otro, en un solo fichero. Maildir usa un directorio con un fichero por mensaje.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "mbox",
+              "points": [
+                "**Un fichero** por usuario",
+                "Mensajes uno tras otro",
+                "En `/var/spool/mail/usuario`",
+                "El método original"
+              ]
+            },
+            "right": {
+              "title": "maildir",
+              "points": [
+                "**Un directorio** por usuario",
+                "**Un fichero** por mensaje",
+                "Más rendimiento y seguridad",
+                "Más tolerancia a fallos"
+              ]
+            }
+          }
+        },
+        {
+          "say": "¿Por qué cambiar? Para leer un mensaje de un mbox hay que recorrer el fichero entero. Con muchos mensajes, se nota.",
+          "visual": {
+            "type": "fact",
+            "big": "1 fichero",
+            "label": "mbox: para leer un mensaje se recorre el fichero entero",
+            "sub": "Con muchos mensajes, el rendimiento cae"
+          }
+        },
+        {
+          "say": "Binmail, el comando mail de toda la vida, abre por defecto ese fichero único que el usuario tiene en el spool de correo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mail"
+              },
+              {
+                "out": "\"/var/spool/mail/rich\": 4 messages 4 new"
+              },
+              {
+                "note": "Un único fichero mbox con los 4 mensajes"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el examen te darán sendmail, Courier o Exim como estilos de buzón. Son programas. Los estilos son mbox y maildir.",
+          "visual": {
+            "type": "trap",
+            "text": "Sendmail, Courier y Exim **no son** estilos de buzón: son programas",
+            "why": "Los estilos son **mbox** (un fichero por usuario) y **maildir** (un fichero por mensaje)"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l02-q",
+        "q": "Tus usuarios tienen miles de mensajes, abrir el correo va lento y quieres más tolerancia a fallos. ¿Qué cambio de buzón encaja?",
+        "options": [
+          "Pasar de maildir a mbox",
+          "Mover los mbox a `$HOME/mail`",
+          "Pasar de mbox a maildir",
+          "Sustituir el buzón por Courier"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "maildir guarda cada mensaje en su propio fichero dentro de un directorio protegido: no hay que recorrer un fichero gigante y ofrece más rendimiento, seguridad y tolerancia a fallos.",
+        "whyNot": {
+          "0": "Es justo al revés: mbox, con todo en un fichero, es el que penaliza el rendimiento.",
+          "1": "En `$HOME/mail` siguen siendo ficheros mbox: el problema de rendimiento es el mismo.",
+          "3": "Courier es un programa (servidor POP3/IMAP), no un estilo de buzón."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l02"
+      }
+    },
+    {
+      "id": "cap07-l03",
+      "title": "Una conversación SMTP a mano",
+      "concept": "Sabrás qué órdenes manda el cliente en una sesión SMTP y qué códigos contesta el servidor.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Puedes mandar un correo sin ningún programa de correo, tecleando tú lo que diría el programa.",
+          "visual": {
+            "type": "hook",
+            "text": "Puedes enviar un correo sin ningún programa de correo",
+            "sub": "Solo con telnet y el puerto 25"
+          }
+        },
+        {
+          "say": "SMTP es el protocolo con el que hablan los MTA, en el puerto veinticinco. Es texto plano, así que lo puedes escribir con telnet.",
+          "visual": {
+            "type": "fact",
+            "big": "25",
+            "label": "Puerto TCP de **SMTP**, el protocolo entre MTA",
+            "sub": "Es texto: se prueba con `telnet localhost 25`"
+          }
+        },
+        {
+          "say": "El servidor saluda con un doscientos veinte. Tú te presentas con HELO y dices quién envía y quién recibe.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "telnet localhost 25"
+              },
+              {
+                "out": "220 myhost ESMTP Postfix (Ubuntu)"
+              },
+              {
+                "cmd": "HELO localhost"
+              },
+              {
+                "out": "250 myhost"
+              },
+              {
+                "cmd": "MAIL FROM:rich@localhost"
+              },
+              {
+                "cmd": "RCPT TO:rich"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con DATA, el servidor responde trescientos cincuenta y cuatro: adelante. Escribes el texto y terminas con un punto solo en una línea.",
+          "visual": {
+            "type": "flow",
+            "title": "Orden de la sesión",
+            "steps": [
+              {
+                "label": "HELO",
+                "sub": "Saludo del cliente"
+              },
+              {
+                "label": "MAIL FROM:",
+                "sub": "Quién envía"
+              },
+              {
+                "label": "RCPT TO:",
+                "sub": "Quién recibe (se puede repetir)"
+              },
+              {
+                "label": "DATA",
+                "sub": "354: escribe; acaba con `.` a solas"
+              },
+              {
+                "label": "QUIT",
+                "sub": "221: cierra el canal"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cada respuesta lleva un código de tres dígitos para el programa y un texto para ti. Doscientos cincuenta es el que más verás.",
+          "visual": {
+            "type": "table",
+            "title": "Códigos de respuesta",
+            "headers": [
+              "Código",
+              "Significa"
+            ],
+            "rows": [
+              [
+                "220",
+                "Servicio listo"
+              ],
+              [
+                "250",
+                "Acción completada"
+              ],
+              [
+                "354",
+                "Empieza el mensaje"
+              ],
+              [
+                "221",
+                "Cerrando el canal"
+              ],
+              [
+                "550",
+                "Buzón no disponible"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Ojo con quién manda: las órdenes de cuatro letras las envía el cliente. El servidor solo contesta con códigos.",
+          "visual": {
+            "type": "trap",
+            "text": "En SMTP el **cliente** manda órdenes de 4 letras; el **servidor** contesta con códigos",
+            "why": "Cada respuesta: código de 3 dígitos más un texto legible. `220`, `250`, `354`, `221`…"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l03-q",
+        "q": "En una sesión SMTP por telnet escribes `DATA`, el servidor responde `354` y tecleas el texto. ¿Cómo le indicas que el mensaje ha terminado?",
+        "options": [
+          "Escribiendo `QUIT`",
+          "Con una línea que solo tiene un punto",
+          "Dejando una línea en blanco",
+          "Escribiendo `RSET`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El propio `354` lo avisa: el mensaje termina con un punto solo en una línea. Entonces el servidor contesta `250 … queued` y lo pone en cola.",
+        "whyNot": {
+          "0": "`QUIT` cierra la sesión; el final del mensaje se marca antes, con el punto a solas.",
+          "2": "Una línea en blanco forma parte del texto; no marca el final.",
+          "3": "`RSET` reinicia la conexión SMTP; no cierra el mensaje."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l03"
+      }
+    },
+    {
+      "id": "cap07-l04",
+      "title": "EHLO y el SMTP cifrado",
+      "concept": "Sabrás que EHLO activa ESMTP y sus extensiones, como STARTTLS, y cómo Postfix ofrece u obliga TLS.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Cambia dos letras de sitio en el saludo y el servidor te cuenta de golpe todo lo que sabe hacer.",
+          "visual": {
+            "type": "hook",
+            "text": "Cambia dos letras del saludo y el servidor te lo cuenta todo",
+            "sub": "HELO frente a EHLO"
+          }
+        },
+        {
+          "say": "El SMTP extendido no sustituye al original: le añade órdenes opcionales. Como son opcionales, cliente y servidor negocian cuáles usar.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "HELO",
+              "points": [
+                "SMTP básico",
+                "El servidor no anuncia nada"
+              ]
+            },
+            "right": {
+              "title": "EHLO",
+              "points": [
+                "ESMTP: SMTP extendido",
+                "El servidor lista sus extensiones"
+              ]
+            },
+            "verdict": "`EHLO` = «sé ESMTP, dime qué extensiones tienes»"
+          }
+        },
+        {
+          "say": "Fíjate en el guion detrás del doscientos cincuenta: significa que quedan más líneas. La última lleva un espacio.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "EHLO localhost"
+              },
+              {
+                "out": "250-myhost"
+              },
+              {
+                "out": "250-SIZE 10240000"
+              },
+              {
+                "out": "250-STARTTLS"
+              },
+              {
+                "out": "250-ENHANCEDSTATUSCODES"
+              },
+              {
+                "out": "250 DSN"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Tres que destaca el libro: STARTTLS cifra la sesión, ETRN invierte los papeles y los códigos mejorados detallan la entrega.",
+          "visual": {
+            "type": "table",
+            "title": "Extensiones clave",
+            "headers": [
+              "Extensión",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "STARTTLS",
+                "Negocia sesión cifrada"
+              ],
+              [
+                "ETRN",
+                "Invierte los papeles"
+              ],
+              [
+                "Enhanced Status Codes",
+                "Códigos como 2.1.0"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "En Postfix, TLS viene desactivado. Con may lo ofreces pero dejas entrar sin cifrar; con encrypt, cifrar es obligatorio.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "may",
+              "points": [
+                "TLS disponible",
+                "Se puede conectar sin cifrar"
+              ]
+            },
+            "right": {
+              "title": "encrypt",
+              "points": [
+                "Cifrar es **obligatorio**",
+                "Para todos los hosts"
+              ]
+            },
+            "verdict": "Ambos son valores de `smtpd_tls_security_level` en `main.cf`"
+          }
+        },
+        {
+          "say": "La trampa: con HELO no hay extensiones. Si quieres STARTTLS, el saludo tiene que ser EHLO.",
+          "visual": {
+            "type": "trap",
+            "text": "Con `HELO` el servidor **no** anuncia extensiones: hace falta `EHLO`",
+            "why": "`EHLO` activa ESMTP; sin él no se negocia `STARTTLS` ni el resto de extensiones"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l04-q",
+        "q": "Quieres que tu cliente y el servidor SMTP dejen de hablar en texto plano dentro de la misma conexión. ¿Qué secuencia lo permite?",
+        "options": [
+          "`HELO` y después `STARTTLS`",
+          "`EHLO` y después `ETRN`",
+          "`HELO` y después `AUTH`",
+          "`EHLO` y después `STARTTLS`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Las extensiones solo existen si el cliente saluda con `EHLO`; entre ellas está `STARTTLS`, que negocia una sesión cifrada.",
+        "whyNot": {
+          "0": "Con `HELO` se habla SMTP básico: el servidor no anuncia extensiones y no hay `STARTTLS`.",
+          "1": "`ETRN` invierte los papeles para recibir los mensajes pendientes; no cifra nada.",
+          "2": "`AUTH` aparece en el capítulo como autenticación de POP3, y además `HELO` no abre las extensiones."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l04"
+      }
+    },
+    {
+      "id": "cap07-l05",
+      "title": "POP3 o IMAP: ¿dónde se queda tu correo?",
+      "concept": "Sabrás que POP3 (110) descarga el correo al equipo y que IMAP (143) lo deja en el servidor.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Lees el correo en casa y en el trabajo, y en cada ordenador te faltan los mensajes que leíste en el otro.",
+          "visual": {
+            "type": "hook",
+            "text": "Lees el correo en dos ordenadores y en cada uno faltan mensajes",
+            "sub": "La culpa es del protocolo"
+          }
+        },
+        {
+          "say": "Para recoger el correo hay dos protocolos. POP3, en el ciento diez, lo descarga a tu equipo. IMAP, en el ciento cuarenta y tres, lo deja en el servidor.",
+          "visual": {
+            "type": "table",
+            "title": "Tres protocolos, tres puertos",
+            "headers": [
+              "Protocolo",
+              "Puerto TCP",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "SMTP",
+                "25",
+                "Enviar y transferir"
+              ],
+              [
+                "POP3",
+                "110",
+                "Descargar el buzón"
+              ],
+              [
+                "IMAP",
+                "143",
+                "Leer en el servidor"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Con IMAP ves lo mismo desde cualquier sitio y tienes carpetas en el servidor. El precio lo paga el administrador: todo ese correo ocupa su disco.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "POP3",
+              "points": [
+                "Descarga y borra del servidor",
+                "Ahorra disco al servidor",
+                "Malo con varios equipos"
+              ]
+            },
+            "right": {
+              "title": "IMAP",
+              "points": [
+                "El buzón **se queda en el servidor**",
+                "Varios buzones: carpetas e `INBOX`",
+                "Gasta **disco del servidor**"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Un detalle de IMAP: cada orden lleva delante una etiqueta que inventa el cliente, y el servidor la repite para que se sepa a qué contesta.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "telnet localhost 143"
+              },
+              {
+                "out": "* OK [CAPABILITY IMAP4rev1 …] Courier-IMAP ready."
+              },
+              {
+                "cmd": "a001 LOGOUT"
+              },
+              {
+                "out": "* BYE Courier-IMAP server shutting down"
+              },
+              {
+                "out": "a001 OK LOGOUT completed"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para el examen: POP3 deja el correo en tu equipo e IMAP en el servidor. Por eso es IMAP el que llena el disco del servidor.",
+          "visual": {
+            "type": "trap",
+            "text": "**POP3** deja el correo en tu equipo; **IMAP**, en el servidor",
+            "why": "IMAP (143) consume disco del servidor; POP3 (110) normalmente descarga y borra"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l05-q",
+        "q": "Desde que los usuarios cambiaron la configuración de su cliente de correo, el disco del servidor no para de llenarse. ¿Qué protocolo han empezado a usar?",
+        "options": [
+          "POP3",
+          "SMTP",
+          "IMAP",
+          "ESMTP"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Con IMAP los mensajes y las carpetas se quedan en el servidor y el cliente trabaja sobre ellos allí: todo el correo ocupa el disco del servidor.",
+        "whyNot": {
+          "0": "POP3 normalmente descarga los mensajes y los borra del servidor: libera disco, no lo llena.",
+          "1": "SMTP sirve para enviar y transferir correo, no para leer el buzón.",
+          "3": "ESMTP es SMTP con extensiones: sigue siendo para enviar, no para acceder al buzón."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l05"
+      }
+    },
+    {
+      "id": "cap07-l06",
+      "title": "sendmail: la configuración que nadie escribe",
+      "concept": "Sabrás que sendmail.cf se genera con m4 a partir de un fichero de macros y cómo se arranca sendmail.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este fichero configura todo sendmail, y casi ningún administrador lo escribe a mano. Lo genera otro programa.",
+          "visual": {
+            "type": "hook",
+            "text": "Este fichero configura todo sendmail y casi nadie lo escribe",
+            "sub": "Lo genera otro programa"
+          }
+        },
+        {
+          "say": "Sendmail es un único programa, enorme y muy versátil. Su configuración está llena de reglas, y cada línea empieza por una letra que dice qué define.",
+          "visual": {
+            "type": "fact",
+            "big": "sendmail.cf",
+            "label": "Configuración de sendmail, en `/etc/mail`",
+            "sub": "Reglas, clases, macros y opciones: una letra al inicio de cada línea"
+          }
+        },
+        {
+          "say": "La solución es m4, un procesador de macros. Escribes un fichero corto marcando qué funciones quieres, como quien rellena un formulario.",
+          "visual": {
+            "type": "file",
+            "path": "myserver.mc",
+            "lines": [
+              "divert(-1)",
+              "divert(0)dnl",
+              "OSTYPE(`linux')dnl",
+              "FEATURE(`virtusertable')dnl",
+              "FEATURE(`local_procmail')dnl",
+              "MASQUERADE_AS(`ispnet1.net')dnl",
+              "MAILER(`smtp')dnl"
+            ],
+            "highlight": [
+              4
+            ],
+            "note": "Líneas acabadas en `dnl`; cadenas entre acento grave y apóstrofo"
+          }
+        },
+        {
+          "say": "m4 expande esas macros y escribe la configuración completa. Fíjate en que redirige tanto la entrada como la salida.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "m4 < myserver.mc > /etc/mail/sendmail.cf",
+                "root": true
+              },
+              {
+                "note": "Expande las macros y genera sendmail.cf"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Después lo arrancas como root. Con be de se queda como demonio, y con cu cinco eme revisa la cola de salida cada cinco minutos.",
+          "visual": {
+            "type": "anatomy",
+            "command": "sendmail -bd -q5m",
+            "parts": [
+              {
+                "token": "-bd",
+                "label": "se queda como demonio en segundo plano"
+              },
+              {
+                "token": "-q5m",
+                "label": "revisa la cola de salida cada 5 minutos"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ese cinco son minutos entre revisiones de la cola, no cinco mensajes. Y la de es de demonio, no de depuración.",
+          "visual": {
+            "type": "trap",
+            "text": "En `-q5m` el 5 son **minutos** entre revisiones de la cola",
+            "why": "La `d` de `-bd` es de *daemon*, no de *debug*. No envía ni borra 5 mensajes"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l06-q",
+        "q": "Añades a tu fichero de macros `myserver.mc` la línea que activa la tabla access, pero sendmail se comporta igual. ¿Qué paso te falta antes de reiniciarlo?",
+        "options": [
+          "Ejecutar `newaliases` para recargar la configuración",
+          "Regenerar `sendmail.cf` pasando el `.mc` por m4",
+          "Ejecutar `postmap` sobre el fichero `.mc`",
+          "Copiar el `.mc` dentro de `/etc/postfix`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "sendmail no lee el `.mc`: lee `sendmail.cf`. Hasta que no ejecutas `m4 < myserver.mc > /etc/mail/sendmail.cf`, el cambio no llega a la configuración real.",
+        "whyNot": {
+          "0": "`newaliases` solo regenera la base de datos de alias.",
+          "2": "`postmap` es de Postfix y crea tablas de consulta; no entiende macros de m4.",
+          "3": "`/etc/postfix` es la configuración de Postfix, otro MTA."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l06"
+      }
+    },
+    {
+      "id": "cap07-l07",
+      "title": "Postfix: una cuadrilla con un solo jefe",
+      "concept": "Sabrás que Postfix es modular y que el proceso master arranca y controla a todos los demás.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Postfix no es un programa. Es una cuadrilla de programas pequeños, y solo uno de ellos da las órdenes.",
+          "visual": {
+            "type": "hook",
+            "text": "Postfix no es un programa",
+            "sub": "Es una cuadrilla, y solo uno manda"
+          }
+        },
+        {
+          "say": "Sendmail es un único programa gigante. Postfix lo reparte en piezas que corren con una cuenta propia: si atacan una, no alcanzan todo el servidor.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "sendmail",
+              "points": [
+                "**Un solo programa** grande",
+                "Configuración enorme y compleja"
+              ]
+            },
+            "right": {
+              "title": "Postfix",
+              "points": [
+                "**Varios programas** pequeños",
+                "Corren con una cuenta propia",
+                "Configuración `parámetro = valor`"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Con Postfix en marcha verás casi siempre tres procesos. El jefe es master: siempre en segundo plano, arranca a los demás cuando hacen falta.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ps ax"
+              },
+              {
+                "out": " 232 … /usr/sbin/postfix/master"
+              },
+              {
+                "out": " 236 … qmgr"
+              },
+              {
+                "out": " 237 … pickup"
+              },
+              {
+                "note": "master manda; qmgr y pickup duran más"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Los demás se pasan el mensaje en cadena: pickup o smtpd lo recogen, cleanup lo encola, qmgr decide el destino y otro lo entrega.",
+          "visual": {
+            "type": "flow",
+            "title": "El recorrido de un mensaje",
+            "steps": [
+              {
+                "label": "pickup / smtpd",
+                "sub": "Recogen correo local o de fuera"
+              },
+              {
+                "label": "cleanup",
+                "sub": "Procesa cabeceras y encola"
+              },
+              {
+                "label": "qmgr",
+                "sub": "Gestor de colas: decide el destino"
+              },
+              {
+                "label": "local / smtp / pipe",
+                "sub": "Buzón, otro servidor o un programa"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: qmgr decide adónde va cada mensaje, pero no controla a los demás procesos. El principal es master.",
+          "visual": {
+            "type": "trap",
+            "text": "`qmgr` encamina mensajes, pero el proceso principal es `master`",
+            "why": "`pickup`, `cleanup`, `qmgr` y `smtp` manejan mensajes; `master` los arranca y controla"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l07-q",
+        "q": "Tras un fallo, `pickup` y `qmgr` desaparecen de `ps ax` y ningún programa de Postfix vuelve a arrancarse cuando llega correo. ¿Qué proceso ha caído?",
+        "options": [
+          "`qmgr`",
+          "`smtpd`",
+          "`cleanup`",
+          "`master`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`master` es el proceso principal: está siempre en segundo plano y es quien arranca los demás programas de Postfix cuando hacen falta. Sin él, nadie los lanza.",
+        "whyNot": {
+          "0": "`qmgr` gestiona las colas y decide el destino de cada mensaje, pero no arranca a los demás.",
+          "1": "`smtpd` solo recibe correo de hosts externos; lo arranca `master`.",
+          "2": "`cleanup` procesa cabeceras y encola; también depende de `master`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l07"
+      }
+    },
+    {
+      "id": "cap07-l08",
+      "title": "main.cf y master.cf no son lo mismo",
+      "concept": "Sabrás que master.cf decide los procesos de Postfix y main.cf cómo se procesa el correo.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Postfix tiene dos ficheros que se llaman casi igual, y confundirlos es el fallo más repetido del test.",
+          "visual": {
+            "type": "hook",
+            "text": "`main.cf` y `master.cf`: casi el mismo nombre, otro trabajo",
+            "sub": "El fallo más repetido del test"
+          }
+        },
+        {
+          "say": "Viven en el mismo directorio y son tres: main, master e install. El último solo guarda cómo se instaló.",
+          "visual": {
+            "type": "fact",
+            "big": "/etc/postfix",
+            "label": "Aquí están los **tres** ficheros de configuración",
+            "sub": "`main.cf`, `master.cf` e `install.cf`. Cualquiera los lee; solo root los cambia"
+          }
+        },
+        {
+          "say": "El de master es el fichero del jefe: una línea por programa, que decide cuándo arranca, cada cuánto se despierta y cuántas copias puede haber.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/postfix/master.cf",
+            "lines": [
+              "smtp     inet  n  -  -  -    -  smtpd",
+              "pickup   unix  n  -  -  60   1  pickup",
+              "cleanup  unix  n  -  -  -    0  cleanup",
+              "qmgr     unix  n  -  n  300  1  qmgr",
+              "smtp     unix  -  -  -  -    -  smtp"
+            ],
+            "highlight": [
+              1,
+              3
+            ],
+            "note": "Qué programas corren, cada cuánto despiertan y cuántas copias"
+          }
+        },
+        {
+          "say": "El de main decide cómo se procesa el correo, con líneas de parámetro igual a valor. Lo que no pongas toma su valor por defecto.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/postfix/main.cf",
+            "lines": [
+              "myhostname = mailserver.smallorg.org",
+              "mydomain = smallorg.org"
+            ],
+            "note": "Si no aparece un parámetro, vale su valor por defecto"
+          }
+        },
+        {
+          "say": "Los que más caen: mydestination, los dominios que acepta; relayhost, el servidor por el que sale todo; y mailbox command, a quién pasa el correo local.",
+          "visual": {
+            "type": "table",
+            "title": "Parámetros de main.cf",
+            "headers": [
+              "Parámetro",
+              "Qué decide"
+            ],
+            "rows": [
+              [
+                "mydestination",
+                "Dominios que acepta"
+              ],
+              [
+                "relayhost",
+                "Relevo del saliente"
+              ],
+              [
+                "myorigin",
+                "Dominio del saliente"
+              ],
+              [
+                "mailbox_command",
+                "Quién recibe lo local"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Quédate con esto: master decide los procesos, main decide el correo. El nombre del fichero te dice de quién es.",
+          "visual": {
+            "type": "trap",
+            "text": "`master.cf` = cuándo arrancan y paran los procesos; `main.cf` = cómo se procesa el correo",
+            "why": "`master.cf` es del programa `master`; `main.cf`, de lo principal: los mensajes"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l08-q",
+        "q": "Tu empresa compra un segundo dominio y quieres que Postfix acepte también el correo dirigido a él. ¿Qué tocas?",
+        "options": [
+          "El parámetro `mydestination` en `main.cf`",
+          "La línea de `smtpd` en `master.cf`",
+          "El parámetro `relayhost` en `main.cf`",
+          "El parámetro `mydomain` en `install.cf`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Aceptar correo para un dominio es una decisión sobre el procesamiento del correo, así que va en `main.cf`, y el parámetro que lista esos dominios es `mydestination`.",
+        "whyNot": {
+          "1": "`master.cf` decide qué procesos corren y cuándo, no para qué dominios se acepta correo.",
+          "2": "`relayhost` es el host de relevo para el correo saliente.",
+          "3": "`install.cf` solo guarda los parámetros de la instalación."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l08"
+      }
+    },
+    {
+      "id": "cap07-l09",
+      "title": "Alias, colas y la base de datos que falta",
+      "concept": "Sabrás que newaliases convierte /etc/aliases en base de datos, que mailq muestra la cola y dónde vive cada cosa.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Añades un alias nuevo, guardas el fichero, y Postfix sigue entregando como si nada. No has escrito nada mal.",
+          "visual": {
+            "type": "hook",
+            "text": "Editas los alias y Postfix sigue sin enterarse",
+            "sub": "Y no has escrito nada mal"
+          }
+        },
+        {
+          "say": "Un alias es un buzón falso que apunta a una cuenta real: el correo de webmaster le llega a Ana. Pero Postfix no lee esa lista de texto.",
+          "visual": {
+            "type": "flow",
+            "title": "Del texto a lo que lee Postfix",
+            "steps": [
+              {
+                "label": "/etc/aliases",
+                "sub": "Texto: alias y cuenta real"
+              },
+              {
+                "label": "newaliases",
+                "sub": "Lee el texto"
+              },
+              {
+                "label": "Base de datos binaria",
+                "sub": "Es la que consulta Postfix"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Consulta una base de datos binaria, más rápida. La genera newaliases, un comando que imita al de sendmail. Las demás tablas de consulta usan postmap.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "newaliases",
+              "points": [
+                "Solo para `/etc/aliases`",
+                "Emula el comando de sendmail"
+              ]
+            },
+            "right": {
+              "title": "postmap",
+              "points": [
+                "Tablas de consulta",
+                "`access`, `transport`, `virtual`…"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Y para saber cuántos mensajes esperan a salir, mailq, otro comando con nombre de sendmail.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "newaliases",
+                "root": true
+              },
+              {
+                "note": "Regenera la base de datos de alias"
+              },
+              {
+                "cmd": "mailq"
+              },
+              {
+                "note": "Lista los mensajes que esperan en la cola"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cuatro rutas que el test mezcla siempre: configuración, colas mientras se procesa, buzones ya entregados y el registro.",
+          "visual": {
+            "type": "table",
+            "title": "Dónde vive cada cosa",
+            "headers": [
+              "Ruta",
+              "Qué hay"
+            ],
+            "rows": [
+              [
+                "/etc/postfix",
+                "Configuración"
+              ],
+              [
+                "/var/spool/postfix",
+                "Colas: en proceso"
+              ],
+              [
+                "/var/spool/mail",
+                "Buzones: entregado"
+              ],
+              [
+                "/var/log/maillog",
+                "Registro del correo"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "La trampa: el spool de Postfix guarda el correo mientras se procesa. El correo ya entregado está en el spool de mail.",
+          "visual": {
+            "type": "trap",
+            "text": "`/var/spool/postfix` = mensajes en proceso; `/var/spool/mail` = ya entregados",
+            "why": "Postfix crea sus colas (`incoming`, `active`, `deferred`…) en su propio spool al arrancar"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l09-q",
+        "q": "Creas el alias `soporte` para que su correo llegue a la cuenta `luis`. Postfix sigue rechazando `soporte`. ¿Qué te has saltado?",
+        "options": [
+          "Ejecutar `postmap /etc/postfix/main.cf`",
+          "Ejecutar `mailq` para vaciar la cola",
+          "Añadir `soporte` en `master.cf`",
+          "Ejecutar `newaliases` tras editar `/etc/aliases`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Postfix consulta la base de datos binaria de alias, no el texto. `newaliases` lee `/etc/aliases` y la regenera; hasta entonces el alias nuevo no existe para Postfix.",
+        "whyNot": {
+          "0": "`postmap` es para tablas de consulta, y `main.cf` no es una tabla: es la configuración principal.",
+          "1": "`mailq` solo muestra los mensajes en cola; no vacía nada ni toca los alias.",
+          "2": "`master.cf` controla los procesos de Postfix; ahí no se definen alias."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l09"
+      }
+    },
+    {
+      "id": "cap07-l10",
+      "title": "procmail: recetas que copian o desvían",
+      "concept": "Sabrás enganchar procmail a Postfix, dónde van sus recetas y qué hace el flag c.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Una sola letra decide si esta receta te copia el correo o te lo quita de la bandeja.",
+          "visual": {
+            "type": "hook",
+            "text": "Una letra decide si esta receta copia tu correo o te lo quita",
+            "sub": "Las recetas de procmail"
+          }
+        },
+        {
+          "say": "Postfix sabe entregar solo, pero sin florituras. Para filtrar, le pasa el correo local a procmail con el parámetro mailbox command.",
+          "visual": {
+            "type": "flow",
+            "title": "Cómo llega el correo a procmail",
+            "steps": [
+              {
+                "label": "Postfix",
+                "sub": "Recibe correo para un usuario local"
+              },
+              {
+                "label": "mailbox_command",
+                "sub": "`/usr/bin/procmail -m /etc/procmailrc`"
+              },
+              {
+                "label": "procmail",
+                "sub": "Aplica las recetas (con `-m`, como el usuario)"
+              },
+              {
+                "label": "Buzón o carpeta",
+                "sub": "O reenvío, o a la basura"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Las recetas del administrador valen para todo el correo. Cada usuario puede tener las suyas en un fichero oculto de su carpeta personal.",
+          "visual": {
+            "type": "table",
+            "title": "Dónde van las recetas",
+            "headers": [
+              "Fichero",
+              "Lo escribe",
+              "Se aplica a"
+            ],
+            "rows": [
+              [
+                "/etc/procmailrc",
+                "El administrador",
+                "Todo el correo"
+              ],
+              [
+                "$HOME/.procmailrc",
+                "Cada usuario",
+                "Solo su correo"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Cada receta empieza por dos puntos y cero. Las condiciones van con asterisco, y la última línea es la acción.",
+          "visual": {
+            "type": "file",
+            "path": "$HOME/.procmailrc",
+            "lines": [
+              ":0",
+              "* ^Subject.*work",
+              "/dev/null",
+              "",
+              ":0 c",
+              "messages"
+            ],
+            "highlight": [
+              4
+            ],
+            "note": "Sin condiciones vale para todos; con `c`, trabaja sobre una copia"
+          }
+        },
+        {
+          "say": "El primer carácter de la acción decide qué pasa: reenviar, pasárselo a un programa, abrir un bloque o guardar en ese buzón.",
+          "visual": {
+            "type": "list",
+            "title": "Primer carácter de la acción",
+            "items": [
+              "`!` reenvía a otra dirección",
+              "`|` arranca un programa y le pasa el mensaje",
+              "`{` … `}` abre un bloque de recetas anidadas",
+              "Texto normal: guarda en el buzón con ese nombre"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la segunda receta no mueve el correo. Lo copia, y el original sigue hacia tu bandeja.",
+          "visual": {
+            "type": "trap",
+            "text": "`:0 c` + `messages` **copia** todo el correo; no lo mueve",
+            "why": "Sin `c`, la receta que coincide desvía el mensaje de la bandeja; con `c`, el original sigue"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l10-q",
+        "q": "Un usuario quiere que los mensajes de su jefe sigan llegando a su bandeja y que además se reenvíen a otra dirección. ¿Con qué empieza la receta de reenvío?",
+        "options": [
+          "`:0`",
+          "`:0 c`",
+          "`:0 B`",
+          "`:0 D`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Con el flag `c` la receta trabaja sobre una copia: la copia se reenvía con la acción `!` y el original continúa hacia la bandeja.",
+        "whyNot": {
+          "0": "Sin `c`, la receta que coincide desvía el mensaje: se reenviaría y dejaría de llegar a la bandeja.",
+          "2": "`B` hace que la condición busque en el cuerpo, no en la cabecera; no crea ninguna copia.",
+          "3": "`D` solo hace que se distingan mayúsculas y minúsculas; el mensaje seguiría desviándose."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap07-l10"
+      }
+    },
+    {
+      "id": "cap07-l11",
+      "title": "Sieve: filtrar con un lenguaje estándar",
+      "concept": "Sabrás que Sieve es un lenguaje de filtrado, no un programa, y cuáles son sus acciones base.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este filtro de correo no es ningún programa que puedas instalar. Y aun así lo entienden servidores distintos.",
+          "visual": {
+            "type": "hook",
+            "text": "Este filtro de correo no es un programa que instales",
+            "sub": "Y lo entienden servidores distintos"
+          }
+        },
+        {
+          "say": "Sieve es un lenguaje estándar de Internet para filtrar correo. Cualquier MTA o MDA puede implementarlo; Dovecot y Cyrus lo hacen.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "procmail",
+              "points": [
+                "Un **programa** (MDA)",
+                "Recetas con `:0`, `*` y acción",
+                "En `procmailrc`"
+              ]
+            },
+            "right": {
+              "title": "Sieve",
+              "points": [
+                "Un **lenguaje** estándar",
+                "`require`, `if` y acciones",
+                "Lo implementan Dovecot y Cyrus"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Con require cargas extensiones, con if pones la condición y con fileinto guardas el mensaje en otro buzón.",
+          "visual": {
+            "type": "file",
+            "path": "script Sieve",
+            "lines": [
+              "require [\"fileinto\"];",
+              "if header :is \"Sender\" \"guitar-list.org\" {",
+              "    fileinto \"guitars\";",
+              "} else {",
+              "    fileinto \"saved\";",
+              "}"
+            ],
+            "highlight": [
+              1
+            ]
+          }
+        },
+        {
+          "say": "Las acciones base son cuatro: guardar en el buzón por defecto, guardar en otro buzón, reenviar y descartar en silencio.",
+          "visual": {
+            "type": "table",
+            "title": "Acciones de Sieve",
+            "headers": [
+              "Acción",
+              "Qué hace"
+            ],
+            "rows": [
+              [
+                "keep",
+                "Buzón por defecto"
+              ],
+              [
+                "fileinto",
+                "A otro buzón"
+              ],
+              [
+                "redirect",
+                "Reenvía"
+              ],
+              [
+                "discard",
+                "Descarta en silencio"
+              ],
+              [
+                "reject",
+                "Rechaza y avisa (ext.)"
+              ]
+            ],
+            "highlightRow": 4
+          }
+        },
+        {
+          "say": "La trampa: reject no es de la base, es una extensión opcional. Y no calla como discard: devuelve un motivo al remitente.",
+          "visual": {
+            "type": "trap",
+            "text": "`reject` **no** es una acción base: es una extensión opcional",
+            "why": "Base: `keep`, `fileinto`, `redirect` y `discard`. `reject` devuelve un motivo; `discard` calla"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l11-q",
+        "q": "Quieres que el correo de cierto dominio desaparezca sin que el remitente reciba ningún aviso. ¿Qué acción de Sieve usas?",
+        "options": [
+          "`discard`",
+          "`reject`",
+          "`redirect`",
+          "`keep`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`discard` descarta el mensaje en silencio: nadie recibe aviso. Es una de las cuatro acciones base.",
+        "whyNot": {
+          "1": "`reject` rechaza el mensaje pero devuelve un motivo al remitente, justo lo que no quieres. Además es una extensión.",
+          "2": "`redirect` reenvía el mensaje a otra dirección; no lo hace desaparecer.",
+          "3": "`keep` lo guarda en el buzón por defecto del usuario."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l11"
+      }
+    },
+    {
+      "id": "cap07-l12",
+      "title": "Courier y Dovecot: leer el correo a distancia",
+      "concept": "Sabrás dónde se configuran Courier y Dovecot y qué parámetros limitan clientes y autenticación.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor recibe todo el correo, y aun así tus usuarios no pueden leer ni un mensaje desde su portátil.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu servidor recibe el correo y nadie puede leerlo desde fuera",
+            "sub": "Falta el servidor POP3 o IMAP"
+          }
+        },
+        {
+          "say": "El MTA solo transporta. Para leer el buzón a distancia hace falta un servidor POP3 o IMAP. El examen cubre dos: Courier y Dovecot.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Courier",
+              "points": [
+                "MTA completo, usado por POP3/IMAP",
+                "Configuración en `/etc/courier`",
+                "Parámetros en MAYÚSCULAS"
+              ]
+            },
+            "right": {
+              "title": "Dovecot",
+              "points": [
+                "Nació IMAP; también da POP3",
+                "`/etc/dovecot.conf` o `/etc/dovecot`",
+                "Parámetros en minúsculas"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En Courier, MAXDAEMONS fija cuántas copias del programa corren a la vez: el máximo de clientes. MAXPERIP limita las de un mismo cliente.",
+          "visual": {
+            "type": "table",
+            "title": "Parámetros de Courier",
+            "headers": [
+              "Parámetro",
+              "Qué fija"
+            ],
+            "rows": [
+              [
+                "MAXDAEMONS",
+                "Conexiones en total"
+              ],
+              [
+                "MAXPERIP",
+                "Conexiones por IP"
+              ],
+              [
+                "ADDRESS",
+                "Interfaz (0 = todas)"
+              ],
+              [
+                "PORT",
+                "Puerto TCP"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "En Dovecot, mechanisms lista los métodos de autenticación que admite el servidor. No lo confundas con protocols, que dice si ofrece POP3, IMAP o ambos.",
+          "visual": {
+            "type": "table",
+            "title": "Parámetros de Dovecot",
+            "headers": [
+              "Parámetro",
+              "Qué define"
+            ],
+            "rows": [
+              [
+                "mechanisms",
+                "Autenticación admitida"
+              ],
+              [
+                "protocols",
+                "POP3, IMAP…"
+              ],
+              [
+                "listen",
+                "IP donde escucha"
+              ],
+              [
+                "mail_location",
+                "Tipo y sitio del buzón"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Y Dovecot se maneja con doveadm: reload para y rearranca sus procesos, y who te dice quién está conectado.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "doveadm reload",
+                "root": true
+              },
+              {
+                "note": "Para y rearranca los procesos de Dovecot"
+              },
+              {
+                "cmd": "doveadm who",
+                "root": true
+              },
+              {
+                "note": "Usuarios conectados"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: según la distribución, Dovecot usa un único fichero de configuración o un directorio con varios. En el examen valen las dos.",
+          "visual": {
+            "type": "trap",
+            "text": "Dovecot: `/etc/dovecot.conf` **o** el directorio `/etc/dovecot`",
+            "why": "Algunas distribuciones (Ubuntu) crean `/etc/dovecot` con el `dovecot.conf` y un fichero por función"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap07-l12-q",
+        "q": "Tu servidor Courier deja de aceptar conexiones en cuanto hay muchos usuarios conectados, aunque cada uno abre una sola. ¿Qué parámetro subes?",
+        "options": [
+          "`MAXPERIP`",
+          "`PORT`",
+          "`mechanisms`",
+          "`MAXDAEMONS`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`MAXDAEMONS` fija cuántas copias del programa pueden correr a la vez y, con ello, el número máximo de conexiones de clientes en total.",
+        "whyNot": {
+          "0": "`MAXPERIP` limita las conexiones desde un mismo cliente; aquí cada usuario abre solo una.",
+          "1": "`PORT` es el puerto TCP donde escucha; no limita conexiones.",
+          "2": "`mechanisms` es un parámetro de Dovecot (métodos de autenticación), no de Courier."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap07-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap07-t01",
+      "q": "Un mensaje va de una empresa a otra. ¿Qué pieza del sistema de correo abre la conexión SMTP con el servidor del destinatario?",
+      "options": [
+        "El MUA del remitente",
+        "El MTA del remitente",
+        "El MDA del destinatario",
+        "El servidor IMAP del destinatario"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El MTA (mail transfer agent) gestiona el correo saliente: si el destino es otra máquina, abre una conexión SMTP con el MTA de esa máquina y le transfiere el mensaje.",
+      "whyNot": {
+        "0": "El MUA solo sirve para escribir y leer; no transporta mensajes entre servidores.",
+        "2": "El MDA actúa al final, entregando en el buzón local; no habla con otros servidores.",
+        "3": "IMAP sirve para consultar el buzón, no para transferir correo entre servidores."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap07-l01"
+    },
+    {
+      "id": "cap07-t02",
+      "q": "Tu MTA recibe correo para usuarios de la propia máquina y quieres que otro programa lo reparta en sus buzones aplicando reglas. ¿Cuál de estos es un MDA?",
+      "options": [
+        "Postfix",
+        "Dovecot",
+        "Sendmail",
+        "Courier",
+        "Procmail"
+      ],
+      "answer": [
+        4
+      ],
+      "why": "Procmail es un MDA (mail delivery agent): recibe del MTA el correo de los usuarios locales y lo entrega según sus recetas.",
+      "whyNot": {
+        "0": "Postfix es un MTA: transporta correo entre servidores.",
+        "1": "Dovecot es un servidor IMAP/POP3 para leer el buzón a distancia.",
+        "2": "Sendmail es un MTA.",
+        "3": "Courier se conoce como servidor POP3/IMAP, no como MDA."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l01"
+    },
+    {
+      "id": "cap07-t03",
+      "q": "¿Cuáles de estos programas son MUA? (Marca todas las correctas)",
+      "options": [
+        "Thunderbird",
+        "Postfix",
+        "KMail",
+        "procmail",
+        "Evolution"
+      ],
+      "answer": [
+        0,
+        2,
+        4
+      ],
+      "why": "Thunderbird, KMail y Evolution son clientes gráficos con los que el usuario lee su buzón: son MUA (mail user agent).",
+      "whyNot": {
+        "1": "Postfix es un MTA: transporta el correo entre servidores.",
+        "3": "procmail es un MDA: entrega el correo en los buzones locales."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap07-l01"
+    },
+    {
+      "id": "cap07-t04",
+      "q": "Un usuario tiene 300 mensajes y todos están guardados, uno detrás de otro, en un solo fichero. ¿Qué estilo de buzón usa el servidor?",
+      "options": [
+        "maildir",
+        "mbox",
+        "Exim",
+        "Courier"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "mbox guarda todos los mensajes de un usuario en un único fichero, por ejemplo en `/var/spool/mail`. Es el método original.",
+      "whyNot": {
+        "0": "maildir hace lo contrario: un fichero distinto por mensaje dentro de un directorio.",
+        "2": "Exim es un programa (un MTA), no un estilo de buzón.",
+        "3": "Courier es un programa (servidor POP3/IMAP), no un estilo de buzón."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l02"
+    },
+    {
+      "id": "cap07-t05",
+      "q": "Al listar el buzón de una usuaria ves un directorio con un fichero por cada mensaje recibido. ¿Qué estilo de buzón es?",
+      "options": [
+        "mbox",
+        "Sendmail",
+        "maildir",
+        "Exim"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "maildir crea un directorio por usuario y guarda cada mensaje como un fichero independiente: más rendimiento, seguridad y tolerancia a fallos.",
+      "whyNot": {
+        "0": "mbox mete todos los mensajes en un único fichero.",
+        "1": "Sendmail es un programa (MTA), no un estilo de buzón.",
+        "3": "Exim es un programa (MTA), no un estilo de buzón."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l02"
+    },
+    {
+      "id": "cap07-t06",
+      "q": "¿En qué orden manda el cliente estas órdenes para enviar un mensaje por SMTP?",
+      "options": [
+        "`HELO`, `RCPT TO:`, `MAIL FROM:`, `DATA`",
+        "`MAIL FROM:`, `HELO`, `DATA`, `RCPT TO:`",
+        "`HELO`, `DATA`, `MAIL FROM:`, `RCPT TO:`",
+        "`HELO`, `MAIL FROM:`, `RCPT TO:`, `DATA`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Primero el saludo (`HELO`), después quién envía (`MAIL FROM:`), quién recibe (`RCPT TO:`, repetible) y por último `DATA` para escribir el texto.",
+      "whyNot": {
+        "0": "El remitente (`MAIL`) se identifica antes que los destinatarios (`RCPT`).",
+        "1": "La sesión empieza siempre con el saludo `HELO`.",
+        "2": "`DATA` marca el inicio del texto: va al final, cuando ya se sabe quién envía y quién recibe."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t07",
+      "q": "Haces `telnet servidor 25` y recibes `220 myhost ESMTP Postfix (Ubuntu)`. ¿Qué te dice el `220`?",
+      "options": [
+        "Acción completada",
+        "Cerrando el canal",
+        "Empieza a escribir el mensaje",
+        "Servicio listo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "220 es el código de servicio listo: el banner con el que el servidor SMTP indica que acepta la conexión, seguido de su nombre y su software.",
+      "whyNot": {
+        "0": "Acción completada es `250`, la respuesta a `HELO`, `MAIL`, `RCPT`…",
+        "1": "Cerrando el canal es `221`, la respuesta a `QUIT`.",
+        "2": "Empieza a escribir el mensaje es `354`, la respuesta a `DATA`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap07-l03"
+    },
+    {
+      "id": "cap07-t08",
+      "q": "¿Con qué orden pide un cliente usar SMTP extendido (ESMTP) y que el servidor le liste sus extensiones?",
+      "options": [
+        "`HELO`",
+        "`ETRN`",
+        "`EHLO`",
+        "`EXPN`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En ESMTP el saludo `HELO` se cambia por `EHLO`. Al recibirlo, el servidor devuelve la lista de extensiones que soporta (SIZE, STARTTLS, DSN…).",
+      "whyNot": {
+        "0": "`HELO` es el saludo del SMTP básico: con él no se anuncian extensiones.",
+        "1": "`ETRN` es una de las extensiones (invertir papeles), no el saludo.",
+        "3": "`EXPN` es una orden básica que consulta listas y alias."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap07-l04"
+    },
+    {
+      "id": "cap07-t09",
+      "q": "Un auditor detecta que el correo viaja en texto plano entre tu cliente y el servidor SMTP. ¿Qué extensión ESMTP negocia una sesión cifrada?",
+      "options": [
+        "`STARTTLS`",
+        "`ETRN`",
+        "`VRFY`",
+        "`PIPELINING`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`STARTTLS` hace que cliente y servidor negocien una sesión cifrada en lugar de hablar en texto plano.",
+      "whyNot": {
+        "1": "`ETRN` invierte los papeles para que el servidor entregue al cliente los mensajes nuevos; no cifra.",
+        "2": "`VRFY` verifica un nombre de usuario en el sistema.",
+        "3": "`PIPELINING` aparece en la lista de extensiones, pero no es la que cifra la sesión."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap07-l04"
+    },
+    {
+      "id": "cap07-t10",
+      "q": "Pones `smtpd_tls_security_level = may` en `main.cf` y un cliente sigue enviando correo sin cifrar. ¿Qué valor obliga a todos a cifrar?",
+      "options": [
+        "`high`",
+        "`encrypt`",
+        "`TLSv1`",
+        "`may`, pero con certificado"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con `encrypt` el cifrado TLS es obligatorio. `may` solo lo ofrece: se sigue permitiendo conectar sin cifrar.",
+      "whyNot": {
+        "0": "`high` es el valor de otro parámetro, `smtpd_tls_mandatory_ciphers`: qué cifrados se aceptan.",
+        "2": "`TLSv1` es el valor de `smtpd_tls_mandatory_protocols`: la versión exigida.",
+        "3": "El certificado hace falta para ofrecer TLS, pero con `may` cifrar sigue siendo opcional."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap07-l04"
+    },
+    {
+      "id": "cap07-t11",
+      "q": "¿Qué asociación de protocolos de correo y puertos TCP es la correcta?",
+      "options": [
+        "SMTP 25 · POP3 110 · IMAP 143",
+        "SMTP 25 · POP3 143 · IMAP 110",
+        "SMTP 110 · POP3 25 · IMAP 143",
+        "SMTP 143 · POP3 110 · IMAP 25"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "SMTP escucha en el 25, POP3 en el 110 e IMAP en el 143. Los tres se pueden probar con `telnet localhost <puerto>`.",
+      "whyNot": {
+        "1": "POP3 e IMAP están intercambiados: POP3 es el 110 e IMAP el 143.",
+        "2": "SMTP y POP3 están intercambiados: SMTP es el 25.",
+        "3": "SMTP e IMAP están intercambiados: IMAP es el 143."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap07-l05"
+    },
+    {
+      "id": "cap07-t12",
+      "q": "Una usuaria lee el correo en el PC de casa y en el del trabajo y quiere ver en los dos los mismos mensajes y carpetas. ¿Qué protocolo le conviene?",
+      "options": [
+        "POP3",
+        "SMTP",
+        "MIME",
+        "IMAP"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Con IMAP el buzón se queda en el servidor y el cliente trabaja sobre él: se ve lo mismo desde cualquier equipo, con varios buzones (carpetas).",
+      "whyNot": {
+        "0": "POP3 normalmente descarga los mensajes y los borra del servidor: el correo quedaría repartido entre los dos PC.",
+        "1": "SMTP sirve para enviar y transferir correo, no para leer el buzón.",
+        "2": "MIME es un formato de mensaje (versiones en texto y HTML), no un protocolo de acceso."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap07-l05"
+    },
+    {
+      "id": "cap07-t13",
+      "q": "¿Qué hace el comando `sendmail -bd -q5m`, ejecutado como root?",
+      "options": [
+        "Arranca sendmail como demonio y revisa la cola de salida cada 5 minutos",
+        "Envía los 5 primeros mensajes de la cola y termina",
+        "Borra de la cola los mensajes con más de 5 minutos",
+        "Arranca sendmail en modo depuración durante 5 minutos"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-bd` lo deja como proceso en segundo plano (demonio) y `-q5m` le dice que mire la cola de correo saliente cada 5 minutos.",
+      "whyNot": {
+        "1": "El 5 de `-q5m` son minutos entre revisiones, no un número de mensajes.",
+        "2": "`-q` revisa la cola para enviar lo pendiente; no borra nada.",
+        "3": "La `d` de `-bd` es de daemon, no de debug."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap07-l06"
+    },
+    {
+      "id": "cap07-t14",
+      "q": "Un compañero asegura que el «jefe» de Postfix es `qmgr`. ¿Cómo se llama en realidad el proceso principal, el que controla a los demás?",
+      "options": [
+        "`qmgr`",
+        "`pickup`",
+        "`master`",
+        "`cleanup`",
+        "`smtp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`master` está siempre en segundo plano, controla el funcionamiento general y arranca los demás programas de Postfix cuando hacen falta.",
+      "whyNot": {
+        "0": "`qmgr` es el gestor de colas: encamina mensajes, pero no controla a los demás.",
+        "1": "`pickup` recoge el correo nuevo de la cola maildrop.",
+        "3": "`cleanup` procesa cabeceras y coloca el mensaje en la cola.",
+        "4": "`smtp` envía mensajes a hosts externos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l07"
+    },
+    {
+      "id": "cap07-t15",
+      "q": "Acabas de instalar Postfix y quieres revisar su configuración. ¿En qué directorio están sus ficheros de configuración?",
+      "options": [
+        "`/var/spool/postfix`",
+        "`/etc/mail`",
+        "`/var/spool/mail`",
+        "`/etc/postfix`",
+        "`/var/log`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Postfix guarda sus tres ficheros de configuración (`main.cf`, `master.cf` e `install.cf`) en `/etc/postfix`.",
+      "whyNot": {
+        "0": "`/var/spool/postfix` contiene las colas: los mensajes mientras se procesan.",
+        "1": "`/etc/mail` es de sendmail; Postfix no lo usa.",
+        "2": "`/var/spool/mail` contiene los buzones con el correo ya entregado.",
+        "4": "`/var/log` guarda los registros, no la configuración."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l08"
+    },
+    {
+      "id": "cap07-t16",
+      "q": "Quieres cambiar cada cuánto se despierta `pickup` y cuántas copias de él pueden correr. ¿Qué fichero de Postfix editas?",
+      "options": [
+        "`main.cf`",
+        "`install.cf`",
+        "`master.cf`",
+        "`/etc/aliases`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`master.cf` es el fichero del programa `master`: una línea por programa con los parámetros que deciden cuándo arranca y se para cada proceso.",
+      "whyNot": {
+        "0": "`main.cf` controla cómo se procesan los mensajes, no los procesos. Es la confusión clásica.",
+        "1": "`install.cf` solo guarda los parámetros de la instalación.",
+        "3": "`/etc/aliases` es la lista de alias, no configuración de procesos."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l08"
+    },
+    {
+      "id": "cap07-t17",
+      "q": "Necesitas que todo el correo saliente de tu Postfix pase por el servidor SMTP de tu proveedor. ¿Qué cambias?",
+      "options": [
+        "`relayhost` en `main.cf`",
+        "`relayhost` en `master.cf`",
+        "`mydestination` en `main.cf`",
+        "`mailbox_command` en `main.cf`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El procesamiento del correo se controla en `main.cf`, y `relayhost` es el host SMTP de relevo al que se manda todo el correo saliente.",
+      "whyNot": {
+        "1": "`master.cf` controla los procesos de Postfix, no cómo se encamina el correo.",
+        "2": "`mydestination` lista los dominios para los que Postfix acepta correo entrante.",
+        "3": "`mailbox_command` decide a qué programa se pasa el correo local entrante."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l08"
+    },
+    {
+      "id": "cap07-t18",
+      "q": "Un mensaje está a medio procesar dentro de Postfix y todavía no ha llegado a ningún buzón. ¿En qué directorio está?",
+      "options": [
+        "`/var/spool/mail`",
+        "`/etc/postfix`",
+        "`/var/spool/postfix`",
+        "`/etc/mail`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En `/var/spool/postfix` están los directorios de cola (`incoming`, `active`, `deferred`…) donde Postfix guarda los mensajes mientras los procesa.",
+      "whyNot": {
+        "0": "`/var/spool/mail` guarda los buzones con el correo ya entregado.",
+        "1": "`/etc/postfix` contiene la configuración.",
+        "3": "`/etc/mail` es de sendmail; Postfix no lo usa."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t19",
+      "q": "Sospechas que el correo saliente se está atascando. ¿Qué comando de emulación de sendmail te muestra los mensajes que esperan a ser entregados?",
+      "options": [
+        "`mailq`",
+        "`newaliases`",
+        "`pickup`",
+        "`master`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`mailq` lista los mensajes de la cola de salida, es decir, los que esperan a ser entregados. Postfix lo trae con el mismo nombre que en sendmail.",
+      "whyNot": {
+        "1": "`newaliases` regenera la base de datos de alias; no mira la cola.",
+        "2": "`pickup` es un programa interno de Postfix, no un comando de consulta.",
+        "3": "`master` es el proceso principal de Postfix, no un comando que uses tú."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t20",
+      "q": "Has editado la lista de alias en texto. ¿Qué comando de emulación de sendmail genera el fichero binario que Postfix consulta?",
+      "options": [
+        "`mailq`",
+        "`smtp`",
+        "`postconf`",
+        "`newaliases`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`newaliases` lee los alias en texto y genera la base de datos binaria que Postfix consulta al repartir el correo.",
+      "whyNot": {
+        "0": "`mailq` muestra los mensajes en cola.",
+        "1": "`smtp` es el programa interno que envía correo a otros servidores.",
+        "2": "`postconf` muestra y modifica parámetros de `main.cf`; no es un comando de emulación de sendmail."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t21",
+      "q": "¿De qué fichero de texto lee `newaliases` los alias para crear su base de datos?",
+      "options": [
+        "`/etc/postfix/main.cf`",
+        "`/etc/postfix/master.cf`",
+        "`/etc/aliases`",
+        "`/etc/postfix/install.cf`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`/etc/aliases` contiene los alias y las cuentas reales a las que apuntan; `newaliases` lo lee y genera el fichero binario.",
+      "whyNot": {
+        "0": "`main.cf` es la configuración del procesamiento del correo; no define alias.",
+        "1": "`master.cf` controla los procesos de Postfix; no define alias.",
+        "3": "`install.cf` guarda los parámetros de instalación."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t22",
+      "q": "Arrancas Postfix con `postfix start` y quieres comprobar que aparece `daemon started`. ¿Qué fichero miras?",
+      "options": [
+        "`/var/log/maillog`",
+        "`/var/log/messages`",
+        "`/var/spool/postfix`",
+        "`/var/spool/mail`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El registro del correo suele ser `/var/log/maillog`; ahí aparecen líneas como `postfix/master[864]: daemon started`.",
+      "whyNot": {
+        "1": "`/var/log/messages` es el registro general del sistema; Postfix no escribe ahí.",
+        "2": "`/var/spool/postfix` contiene las colas, no un registro.",
+        "3": "`/var/spool/mail` contiene los buzones mbox."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t23",
+      "q": "Has escrito la tabla de consulta `transport` de Postfix en texto. ¿Qué comando crea el fichero binario que Postfix consulta realmente?",
+      "options": [
+        "`newaliases`",
+        "`postconf`",
+        "`postmap`",
+        "`postcat`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Las tablas de consulta (access, canonical, relocated, transport, virtual) son texto; `postmap` genera su base de datos binaria, más rápida de consultar.",
+      "whyNot": {
+        "0": "`newaliases` solo convierte `/etc/aliases`. Hace algo parecido, pero para otro fichero.",
+        "1": "`postconf` muestra y modifica parámetros de `main.cf`.",
+        "3": "`postcat` muestra el contenido de los ficheros de la cola."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap07-l09"
+    },
+    {
+      "id": "cap07-t24",
+      "q": "Una usuaria quiere filtrar su propio correo con procmail sin afectar al de nadie más. ¿Dónde escribe sus recetas?",
+      "options": [
+        "`/etc/procmailrc`",
+        "`$HOME/.procmailrc`",
+        "`/users/.procmailrc`",
+        "`/etc/aliases`",
+        "`/etc/postfix`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Cada usuario puede tener un fichero oculto `.procmailrc` en su directorio personal, con recetas que solo afectan a su correo.",
+      "whyNot": {
+        "0": "`/etc/procmailrc` tiene las recetas globales, para el correo de todos.",
+        "2": "`/users` no es el directorio personal de nadie: el fichero tiene que estar en su `$HOME`.",
+        "3": "`/etc/aliases` define alias, no recetas.",
+        "4": "`/etc/postfix` es la configuración de Postfix, no de procmail."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l10"
+    },
+    {
+      "id": "cap07-t25",
+      "q": "El administrador quiere guardar copia de todo el correo entrante, de todos los usuarios. ¿En qué fichero pone la receta?",
+      "options": [
+        "`$HOME/.procmailrc`",
+        "`/etc/aliases`",
+        "`/users/.procmailrc`",
+        "`/etc/procmailrc`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Las recetas de `/etc/procmailrc` se aplican a todos los mensajes entrantes. Guardar copia de todo el correo es su uso típico.",
+      "whyNot": {
+        "0": "`$HOME/.procmailrc` solo afecta al correo de ese usuario.",
+        "1": "`/etc/aliases` son alias, no recetas.",
+        "2": "`/users/.procmailrc` no es una ubicación válida."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l10"
+    },
+    {
+      "id": "cap07-t26",
+      "q": "Una receta de procmail tiene dos líneas: `:0 c` y `messages`. ¿Qué hace con el correo entrante?",
+      "options": [
+        "Mueve todos los mensajes a `messages`",
+        "Reenvía todos los mensajes a una cuenta alias",
+        "Rechaza todos los mensajes entrantes",
+        "Copia todos los mensajes a `messages`",
+        "Borra todos los mensajes entrantes"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Sin condiciones, la receta vale para todos los mensajes, y el flag `c` hace que trabaje sobre una copia, que se guarda en `messages`. El original sigue hacia el buzón.",
+      "whyNot": {
+        "0": "Sería mover si faltara la `c`. Con `c` el original no se desvía.",
+        "1": "Para reenviar, la acción empezaría por `!` seguido de una dirección.",
+        "2": "La receta no rechaza nada: su acción es guardar en `messages`.",
+        "4": "Para tirarlos, la acción sería `/dev/null`."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap07-l10"
+    },
+    {
+      "id": "cap07-t27",
+      "q": "¿Qué parámetro de `main.cf` cambias para que Postfix pase todo el correo local entrante a procmail?",
+      "options": [
+        "`mydestination`",
+        "`relayhost`",
+        "`myhostname`",
+        "`mailbox_command`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mailbox_command` indica el programa al que Postfix entrega todo el correo local: `mailbox_command = /usr/bin/procmail -m /etc/procmailrc`.",
+      "whyNot": {
+        "0": "`mydestination` lista los dominios para los que Postfix acepta correo.",
+        "1": "`relayhost` es el host de relevo del correo saliente.",
+        "2": "`myhostname` es el nombre con el que se identifica el servidor."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l10"
+    },
+    {
+      "id": "cap07-t28",
+      "q": "¿Cuáles de estas son acciones base de Sieve, y no extensiones? (Marca todas las correctas)",
+      "options": [
+        "`keep`",
+        "`reject`",
+        "`fileinto`",
+        "`discard`"
+      ],
+      "answer": [
+        0,
+        2,
+        3
+      ],
+      "why": "Las acciones base de Sieve son cuatro: `keep`, `fileinto`, `redirect` y `discard`.",
+      "whyNot": {
+        "1": "`reject` se añadió como extensión opcional: rechaza el mensaje y devuelve un motivo al remitente."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap07-l11"
+    },
+    {
+      "id": "cap07-t29",
+      "q": "Instalas `courier-imap` y `courier-pop` junto a sendmail. ¿Dónde buscas sus ficheros de configuración?",
+      "options": [
+        "`/var/spool/mail`",
+        "`/etc/courier`",
+        "`/etc/mail`",
+        "`/var/spool/postfix`",
+        "`/var/log`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Courier guarda su configuración en `/etc/courier`: `authdaemonrc` para la autenticación, e `imapd` y `pop3d` para cada servidor.",
+      "whyNot": {
+        "0": "`/var/spool/mail` guarda buzones, no configuración.",
+        "2": "`/etc/mail` es de sendmail.",
+        "3": "`/var/spool/postfix` son las colas de Postfix.",
+        "4": "`/var/log` guarda registros."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t30",
+      "q": "¿Qué parámetro de Courier determina cuántos clientes remotos pueden estar conectados a la vez en total?",
+      "options": [
+        "`MAXPERIP`",
+        "`MAILDIRPATH`",
+        "`ADDRESS`",
+        "`MAXDAEMONS`",
+        "`PORT`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`MAXDAEMONS` fija cuántas copias del programa pueden ejecutarse a la vez y, con ello, el máximo de conexiones de clientes.",
+      "whyNot": {
+        "0": "`MAXPERIP` limita las conexiones desde un mismo cliente, no el total.",
+        "1": "`MAILDIRPATH` es el directorio donde se guardan los mensajes.",
+        "2": "`ADDRESS` es la interfaz donde escucha (0 = todas).",
+        "4": "`PORT` es el puerto TCP donde escucha."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t31",
+      "q": "¿Dónde puede estar la configuración de Dovecot según la distribución? (Marca todas las correctas)",
+      "options": [
+        "`/etc/postfix`",
+        "`/etc/dovecot`",
+        "`/var/spool/mail`",
+        "`dovecot.conf`",
+        "`/var/spool/postfix`"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "Unas distribuciones usan un único fichero `dovecot.conf`; otras (Ubuntu) crean el directorio `/etc/dovecot` con ese fichero y un subdirectorio con un fichero por función. Valen las dos.",
+      "whyNot": {
+        "0": "`/etc/postfix` es la configuración de Postfix.",
+        "2": "`/var/spool/mail` son los buzones mbox.",
+        "4": "`/var/spool/postfix` son las colas de Postfix."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap07-l12"
+    },
+    {
+      "id": "cap07-t32",
+      "q": "Quieres que Dovecot deje de aceptar un método de autenticación inseguro. ¿Qué parámetro revisas?",
+      "options": [
+        "`protocols`",
+        "`mechanisms`",
+        "`listen`",
+        "`mail_location`",
+        "`login_max_connections`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mechanisms` define los métodos de autenticación que soporta el servidor.",
+      "whyNot": {
+        "0": "`protocols` define qué protocolos ofrece (POP3, IMAP).",
+        "2": "`listen` es la dirección IP (y el puerto) donde escucha.",
+        "3": "`mail_location` es el tipo y la ubicación de los buzones.",
+        "4": "`login_max_connections` es el número máximo de conexiones."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap07-l12"
+    }
+  ]
+}

@@ -1,0 +1,1445 @@
+{
+  "id": "cap12",
+  "order": 12,
+  "block": "seguridad",
+  "short": "Cap. 12",
+  "title": "Seguridad del sistema",
+  "summary": "Escaneo de puertos, OpenVAS, fail2ban y Snort, NAT, iptables (cadenas, tablas, políticas, reglas), SSH con claves y OpenVPN.",
+  "lessons": [
+    {
+      "id": "cap12-l01",
+      "title": "Cada puerto abierto es una puerta",
+      "concept": "Sabrás qué es un vector de ataque, dónde se documentan los puertos y cómo probar uno con telnet.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor no tiene ni un fallo conocido y aun así está expuesto. Le basta con escuchar en un puerto que no usas.",
+          "visual": { "type": "hook", "text": "Tu servidor no tiene ningún fallo y aun así está expuesto", "sub": "Le basta con un puerto abierto de más" }
+        },
+        {
+          "say": "Cada programa que escucha en un puerto es un camino de entrada: un vector de ataque. La defensa es tener los mínimos.",
+          "visual": { "type": "fact", "big": "Vector", "label": "**Attack vector**: cualquier camino por el que entra un atacante", "sub": "Se reducen quitando las aplicaciones de red que no usas" }
+        },
+        {
+          "say": "¿Qué puerto usa cada servicio? Lo documenta el fichero services: el correo en el veinticinco, telnet en el veintitrés y SSH en el veintidós.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/services",
+            "lines": ["ssh       22/tcp", "telnet    23/tcp", "smtp      25/tcp", "http      80/tcp"],
+            "highlight": [2],
+            "note": "netstat y nmap sacan de aquí el nombre de cada puerto"
+          }
+        },
+        {
+          "say": "Para probar un puerto concreto basta telnet: primero la dirección y después el puerto. Si conecta, hay alguien escuchando.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "telnet localhost 25" },
+              { "out": "Trying 127.0.0.1..." },
+              { "out": "Connected to localhost." },
+              { "out": "220 ubuntu02 ESMTP Postfix (Ubuntu)" }
+            ]
+          }
+        },
+        {
+          "say": "Fíjate en la última línea: te dice qué programa es y qué sistema usa. Justo lo que busca un atacante.",
+          "visual": {
+            "type": "list",
+            "title": "Lo que te cuenta el puerto 25",
+            "items": ["Está **abierto**: hay alguien escuchando", "El programa: **Postfix**", "El sistema: **Ubuntu**"]
+          }
+        },
+        {
+          "say": "La trampa: ni dirección con dos puntos, ni el puerto delante. Y telnet no está atado al veintitrés: ese es solo su puerto por defecto.",
+          "visual": { "type": "trap", "text": "`telnet localhost:25` y `telnet 25 localhost` no sirven", "why": "El puerto va como **segundo parámetro**, tras un espacio. Y puede ser cualquier puerto TCP, no solo el 23" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l01-q",
+        "q": "Instalaste Apache para una prueba y ya no lo usas, pero sigue arrancando con el sistema. Según el capítulo, ¿qué deberías hacer?",
+        "options": [
+          "Añadir su puerto a `/etc/services`",
+          "Comprobarlo cada día con `telnet localhost 80`",
+          "Quitar la aplicación, porque es un vector de ataque",
+          "Dejarlo: si no lo usas, nadie puede atacarlo"
+        ],
+        "answer": [2],
+        "why": "Una aplicación de red que no se usa es una puerta innecesaria; si además no se parchea, se puede entrar por una vulnerabilidad conocida. La forma de reducir vectores de ataque es quitarla.",
+        "whyNot": {
+          "0": "`/etc/services` solo documenta qué puerto usa cada servicio; no cierra ni protege nada.",
+          "1": "Telnet te confirma que el puerto está abierto, pero el vector de ataque sigue ahí.",
+          "3": "Que tú no lo uses no impide que un atacante se conecte a su puerto."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l01"
+      }
+    },
+    {
+      "id": "cap12-l02",
+      "title": "netstat mira dentro, nc mira a los vecinos",
+      "concept": "Sabrás cuándo usar netstat (puertos del sistema local) y cuándo nc con la opción -z (un rango en cualquier host).",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Revisar tus sesenta y cinco mil puertos con telnet te llevaría días. Hay dos atajos, y no ven lo mismo.",
+          "visual": { "type": "hook", "text": "Probar tus 65 535 puertos con telnet te llevaría días", "sub": "Hay dos atajos, y no ven lo mismo" }
+        },
+        {
+          "say": "Netstat lista de golpe los puertos de tu propia máquina. Con estas dos opciones, solo los TCP que están escuchando.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "netstat --tcp --listening" },
+              { "out": "tcp   0  0 localhost:smtp  *:*     LISTEN" },
+              { "out": "tcp   0  0 *:http          *:*     LISTEN" },
+              { "out": "tcp6  0  0 [::]:3128       [::]:*  LISTEN" }
+            ]
+          }
+        },
+        {
+          "say": "En la dirección local sale el nombre del puerto, tomado del fichero services. Si el puerto no está ahí, verás el número.",
+          "visual": {
+            "type": "list",
+            "items": ["`localhost:smtp`: correo, solo desde la propia máquina", "`*:http`: web, desde cualquier sitio", "`[::]:3128`: no está en `/etc/services`, sale el número"]
+          }
+        },
+        {
+          "say": "Netcat va más allá: con la opción zeta escanea un rango de puertos, y en cualquier equipo de tu red. Con la uve te dice cuál responde.",
+          "visual": {
+            "type": "anatomy",
+            "command": "nc -vz localhost 20-30",
+            "parts": [
+              { "token": "-v", "label": "detalle: qué puerto concreto responde" },
+              { "token": "z", "label": "escanea una lista o un rango de puertos" },
+              { "token": "localhost", "label": "el host: puede ser cualquiera de la red" },
+              { "token": "20-30", "label": "el rango que se prueba" }
+            ]
+          }
+        },
+        {
+          "say": "Resumiendo: netstat solo ve tu máquina, también sus conexiones abiertas. Netcat prueba puertos en otros equipos.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "netstat", "points": ["Solo el **sistema local**", "Con `--listening`: puertos a la escucha", "Sin él: conexiones abiertas ahora"] },
+            "right": { "title": "nc -z", "points": ["**Cualquier host** de la red", "Escanea una lista o un rango", "Sin `-v` solo da un código de salida"] }
+          }
+        },
+        {
+          "say": "Ojo en Red Hat: su netcat es el que viene con el paquete nmap, y no tiene la opción zeta. Para escanear, instala el de OpenBSD.",
+          "visual": { "type": "trap", "text": "En Red Hat, `nc -z` no existe: su netcat es el del paquete **nmap**", "why": "Solo la versión de **OpenBSD** tiene `-z`; en Red Hat hay que instalarla a mano" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l02-q",
+        "q": "Desde tu portátil quieres saber cuáles de los puertos 20 a 30 tiene abiertos el servidor 10.0.0.5, viendo cuál responde. ¿Qué ejecutas?",
+        "options": [
+          "`netstat --tcp --listening 10.0.0.5`",
+          "`nc -l 10.0.0.5 20-30`",
+          "`telnet 10.0.0.5 20-30`",
+          "`nc -vz 10.0.0.5 20-30`"
+        ],
+        "answer": [3],
+        "why": "`nc -z` escanea un rango de puertos en cualquier host de la red, y `-v` muestra qué puerto concreto ha respondido.",
+        "whyNot": {
+          "0": "`netstat` solo informa de los puertos del sistema local; no puede mirar otro equipo.",
+          "1": "`-l` pone a netcat a escuchar (hace de servidor); no escanea nada.",
+          "2": "`telnet` prueba un único puerto: el segundo parámetro es un puerto, no un rango."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l02"
+      }
+    },
+    {
+      "id": "cap12-l03",
+      "title": "nmap: el inspector que saca tu huella",
+      "concept": "Sabrás qué escanea nmap con -sT, -sU y -p, y que -A saca la huella del sistema remoto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este programa adivina qué sistema operativo tienes sin llegar a entrar. Le basta con ver cómo responden tus puertos.",
+          "visual": { "type": "hook", "text": "Este escáner adivina tu sistema operativo sin entrar en él", "sub": "Le basta con ver cómo responden tus puertos" }
+        },
+        {
+          "say": "Nmap nació para escanear puertos, también en servidores remotos. Aquí revisa todos los TCP de la máquina y lista solo los abiertos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "nmap -sT -p 1-65535 localhost" },
+              { "out": "Not shown: 65530 closed ports" },
+              { "out": "PORT     STATE SERVICE" },
+              { "out": "25/tcp   open  smtp" },
+              { "out": "80/tcp   open  http" },
+              { "out": "631/tcp  open  ipp" }
+            ]
+          }
+        },
+        {
+          "say": "Cuatro opciones para el examen: una para TCP, otra para UDP, otra para el rango de puertos y la A para la huella.",
+          "visual": {
+            "type": "table",
+            "headers": ["Opción", "Qué hace"],
+            "rows": [["-sT", "escanea TCP"], ["-sU", "escanea UDP (root)"], ["-p 1-65535", "rango de puertos"], ["-A", "huella (fingerprint)"]],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "El escaneo UDP exige ser root. Sin sudo, nmap se niega y termina sin escanear nada.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "nmap -sU -p 630-640 localhost" },
+              { "note": "«requires root privileges»: no escanea" },
+              { "cmd": "sudo nmap -sU -p 630-640 localhost" }
+            ]
+          }
+        },
+        {
+          "say": "Con la huella, nmap mira cómo contestan tus servicios y deduce sistema y versiones. Hasta señala posibles problemas de seguridad.",
+          "visual": { "type": "fact", "big": "-A", "label": "Fingerprint: deduce el sistema operativo y las aplicaciones", "sub": "nmap también imita ataques: half-open, barridos SYN, null scans" }
+        },
+        {
+          "say": "La trampa: ese te y ese u solo eligen protocolo; la huella es la A. Y avisa antes de escanear servidores ajenos: su IDS saltará.",
+          "visual": { "type": "trap", "text": "`-sT` y `-sU` eligen protocolo y `-p` el rango; la huella es `-A`", "why": "Y el escaneo es intrusivo: puede disparar el IDS del servidor escaneado. Avisa antes a sus administradores" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l03-q",
+        "q": "Un auditor necesita saber qué sistema operativo y qué versiones de servicios tiene el host 10.0.0.8. ¿Qué ejecuta?",
+        "options": [
+          "`sudo nmap -A 10.0.0.8`",
+          "`nmap -sT 10.0.0.8`",
+          "`nmap -p 1-65535 10.0.0.8`",
+          "`nc -vz 10.0.0.8 1-65535`"
+        ],
+        "answer": [0],
+        "why": "`-A` hace que nmap analice cómo responden las aplicaciones abiertas y cree una huella del sistema remoto, de la que deduce el sistema operativo y los programas.",
+        "whyNot": {
+          "1": "`-sT` solo escanea los puertos TCP: dice cuáles están abiertos, no qué sistema hay detrás.",
+          "2": "`-p` solo fija el rango de puertos que se escanea.",
+          "3": "`nc -z` dice qué puertos responden, pero no identifica el sistema operativo."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l03"
+      }
+    },
+    {
+      "id": "cap12-l04",
+      "title": "OpenVAS ataca para avisarte",
+      "concept": "Sabrás que OpenVAS simula ataques conocidos con sus NVT y qué fuentes te avisan de vulnerabilidades nuevas.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este programa ataca tu propio servidor, y encima se lo pides tú. Quieres saber si los ataques conocidos funcionarían.",
+          "visual": { "type": "hook", "text": "Este programa ataca tu servidor, y eres tú quien se lo pide", "sub": "Para saber si un atacante podría entrar" }
+        },
+        {
+          "say": "Nmap cuenta las puertas abiertas. OpenVAS es el cerrajero que intenta forzarlas con las técnicas que usan los atacantes.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "nmap", "points": ["Escáner de **puertos**", "Te dice qué está abierto"] },
+            "right": { "title": "OpenVAS", "points": ["Escáner de **vulnerabilidades**", "Prueba ataques conocidos"] }
+          }
+        },
+        {
+          "say": "Esas pruebas se llaman NVT y simulan vectores de ataque conocidos. OpenVAS las actualiza cada día, así que prueba ataques recientes.",
+          "visual": { "type": "fact", "big": "NVT", "label": "Network Vulnerability Tests: simulan ataques conocidos", "sub": "Se actualizan **a diario**" }
+        },
+        {
+          "say": "Tras instalarlo, ejecutas su script de setup: actualiza las pruebas, crea el administrador y la configuración. Después lo manejas desde la web.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Instalar", "sub": "Debian: `openvas-server` · Red Hat: Atomicorp" },
+              { "label": "openvas-setup", "sub": "definiciones, admin, `/etc/openvas`, arranque" },
+              { "label": "Interfaz web", "sub": "`localhost:9392`, usuario `admin`" }
+            ]
+          }
+        },
+        {
+          "say": "Y para estar al día, tres fuentes: US-CERT con boletines y alertas, el instituto SANS con artículos, y la lista Bugtraq, que lo cuenta todo.",
+          "visual": {
+            "type": "table",
+            "headers": ["Fuente", "Qué publica"],
+            "rows": [["US-CERT", "boletines y alertas"], ["SANS Institute", "artículos (no al día)"], ["Bugtraq", "full disclosure"]]
+          }
+        },
+        {
+          "say": "La trampa: las NVT de OpenVAS simulan ataques. La NVD, de US-CERT, es la base de datos que define vulnerabilidades.",
+          "visual": { "type": "trap", "text": "**NVT** (OpenVAS) simula ataques; **NVD** (US-CERT) no simula nada", "why": "La NVD es la base de datos que **define** vulnerabilidades; los boletines de US-CERT la resumen" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l04-q",
+        "q": "Acabas de instalar el paquete `openvas-server` en un Debian, pero aún no tienes cuenta de administrador para entrar en la interfaz web. ¿Qué te falta?",
+        "options": [
+          "Añadir el repositorio de Atomicorp",
+          "Ejecutar el script `openvas-setup`",
+          "Descargar la NVD de US-CERT",
+          "Ejecutar el script `build-ca`"
+        ],
+        "answer": [1],
+        "why": "`openvas-setup` actualiza las definiciones de vulnerabilidades, crea la cuenta de administrador, genera la configuración en `/etc/openvas` y añade el servidor al arranque.",
+        "whyNot": {
+          "0": "El repositorio de Atomicorp solo hace falta en Red Hat, y el paquete ya está instalado.",
+          "2": "La NVD es la base de datos de US-CERT; no crea cuentas ni configura OpenVAS.",
+          "3": "`build-ca` es un script de OpenVPN que crea el certificado de la CA."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l04"
+      }
+    },
+    {
+      "id": "cap12-l05",
+      "title": "fail2ban: el portero que lee los logs",
+      "concept": "Sabrás qué hace un IDS y que fail2ban vigila los logs, bloquea IP y se configura en jail.conf.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "No puedes cerrar el puerto de tu servidor web: es su trabajo. Y aun así puedes frenar a quien intenta colarse por él.",
+          "visual": { "type": "hook", "text": "No puedes cerrar el puerto de tu web, pero sí frenar a quien la ataca", "sub": "Hace falta alguien que vigile" }
+        },
+        {
+          "say": "Para eso está el IDS, el sistema de detección de intrusos. Como una alarma: no detiene al ladrón, pero te avisa en cuanto actúa.",
+          "visual": { "type": "fact", "big": "IDS", "label": "Intrusion Detection System: detecta un ataque en marcha y **avisa**", "sub": "Compara lo que pasa con reglas de mal comportamiento" }
+        },
+        {
+          "say": "Fail2ban es un IDS que lee los logs del sistema y de las aplicaciones, buscando fallos repetidos desde el mismo equipo.",
+          "visual": {
+            "type": "list",
+            "title": "Lo que lee fail2ban",
+            "items": ["`/var/log/auth.log`: logins fallidos", "`/var/log/pwdfail`: logins fallidos", "`/var/log/apache/error.log`: errores de Apache"]
+          }
+        },
+        {
+          "say": "Si ve, por ejemplo, tres logins fallidos seguidos, bloquea la IP de ese cliente. Y puede soltarla pasado un tiempo, por si era un despiste.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "Lee los logs", "sub": "del sistema y de las aplicaciones" },
+              { "label": "Detecta un patrón", "sub": "p. ej. tres logins fallidos seguidos" },
+              { "label": "Bloquea la IP", "sub": "de ese host" },
+              { "label": "La libera después", "sub": "por los falsos positivos" }
+            ]
+          }
+        },
+        {
+          "say": "Todo eso se define en jail.conf: qué aplicaciones vigilar, dónde están sus logs y qué acción tomar.",
+          "visual": { "type": "fact", "big": "jail.conf", "label": "`/etc/fail2ban/jail.conf`: qué vigilar, dónde mirar y qué hacer", "sub": "Es el fichero con las reglas de fail2ban" }
+        },
+        {
+          "say": "La trampa: auth punto log o pwdfail son lo que fail2ban lee, no lo que lo configura. Sus reglas están en jail.conf.",
+          "visual": { "type": "trap", "text": "`auth.log` y `pwdfail` no configuran fail2ban: son logs que **lee**", "why": "Sus reglas están en `/etc/fail2ban/jail.conf`" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l05-q",
+        "q": "Una usuaria se equivoca tres veces seguidas con su contraseña y, desde ese momento, su equipo no puede ni conectar con el servidor. ¿Qué ha pasado probablemente?",
+        "options": [
+          "Snort, en modo sniffer, ha descartado sus paquetes",
+          "fail2ban ha tomado el fallo por un ataque y ha bloqueado su IP",
+          "OpenVAS ha lanzado un NVT contra su equipo",
+          "La política de la cadena INPUT ha cambiado sola a DROP"
+        ],
+        "answer": [1],
+        "why": "fail2ban lee los logs de logins fallidos y bloquea la IP del host que acumula demasiados. Es un falso positivo; por eso se puede configurar para que el bloqueo se libere pasado un tiempo.",
+        "whyNot": {
+          "0": "En modo sniffer Snort solo muestra los paquetes en pantalla; no bloquea a nadie.",
+          "2": "Los NVT simulan ataques contra los sistemas que escanea OpenVAS; no bloquean clientes.",
+          "3": "La política de una cadena solo cambia si alguien ejecuta `iptables -P`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l05"
+      }
+    },
+    {
+      "id": "cap12-l06",
+      "title": "Snort vigila la carretera, no el edificio",
+      "concept": "Sabrás que Snort es un NIDS, dónde colocarlo, sus tres modos y cómo se lee una regla.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Enchufas Snort al switch como un servidor más y apenas detecta nada. No está roto: está mal colocado.",
+          "visual": { "type": "hook", "text": "Enchufas Snort al switch como un servidor más y no ve casi nada", "sub": "No está roto: está mal colocado" }
+        },
+        {
+          "say": "Snort no lee logs: es un NIDS, un detector de intrusos de red. Analiza los paquetes en tiempo real. HOME NET es tu red local.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "fail2ban", "points": ["Lee los **logs** del servidor", "`/etc/fail2ban/jail.conf`"] },
+            "right": { "title": "Snort", "points": ["**NIDS**: mira el tráfico de red", "`/etc/snort/snort.conf`", "`HOME_NET`: la red **local** vigilada"] }
+          }
+        },
+        {
+          "say": "Solo analiza lo que ve. Por eso se conecta donde pasa todo el tráfico, por ejemplo en un puerto espejo del que va al router.",
+          "visual": { "type": "fact", "big": "span", "label": "Función del switch: un puerto hace de **espejo** de otro", "sub": "Así Snort ve todo lo que entra y sale de la red local" }
+        },
+        {
+          "say": "Tiene tres modos: sniffer vuelca los paquetes en pantalla, packet logger los guarda en un fichero y NIDS solo informa de intrusiones.",
+          "visual": {
+            "type": "table",
+            "headers": ["Modo", "Qué hace"],
+            "rows": [["Sniffer", "paquetes en pantalla"], ["Packet logger", "todos a un fichero"], ["NIDS", "solo las intrusiones"]]
+          }
+        },
+        {
+          "say": "Una regla se lee de izquierda a derecha: acción, protocolo, origen, flecha y destino. La flecha marca el sentido del tráfico.",
+          "visual": {
+            "type": "anatomy",
+            "command": "alert icmp any any -> 192.168.1.0/24 any",
+            "parts": [
+              { "token": "alert", "label": "acción: enviar una alerta (o `log`)" },
+              { "token": "icmp", "label": "protocolo" },
+              { "token": "any any", "label": "origen: cualquier IP y puerto" },
+              { "token": "->", "label": "un solo sentido: de izquierda a derecha" },
+              { "token": "192.168.1.0/24", "label": "destino: tu red" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la flecha doble vigila los dos sentidos. Si solo quieres de una dirección a otra, flecha simple, del origen al destino.",
+          "visual": { "type": "trap", "text": "`<>` vigila **los dos** sentidos; `->` solo de izquierda a derecha", "why": "De 10.0.0.1 a 10.0.0.2 es `10.0.0.1 -> 10.0.0.2`; con `<-` el sentido se invierte" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l06-q",
+        "q": "Dejas `HOME_NET` con su valor por defecto en `snort.conf`. ¿Qué direcciones locales vigila Snort?",
+        "options": [
+          "Ninguna hasta que la definas",
+          "Solo la IP del propio servidor Snort",
+          "Todas: su valor por defecto es `any`",
+          "Las que figuren en `EXTERNAL_NET`"
+        ],
+        "answer": [2],
+        "why": "`HOME_NET` define las direcciones locales que Snort debe vigilar, y por defecto vale `any`, es decir, todas.",
+        "whyNot": {
+          "0": "Tiene valor por defecto, `any`, así que vigila desde el principio.",
+          "1": "`HOME_NET` es la red local que se vigila, no la dirección del propio host.",
+          "3": "`EXTERNAL_NET` define los hosts externos que se vigilan, no los locales."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l06"
+      }
+    },
+    {
+      "id": "cap12-l07",
+      "title": "IP privadas y NAT: salir sin dejar entrar",
+      "concept": "Sabrás los rangos privados de IPv4, el prefijo link local de IPv6 y cómo NAT y la redirección de puertos dan salida y entrada.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Nadie de Internet puede llegar a la dirección de tu portátil. Y aun así navega. ¿Cómo le vuelven las respuestas?",
+          "visual": { "type": "hook", "text": "Tu portátil tiene una IP inalcanzable desde Internet, y aun así navega", "sub": "¿Cómo le llegan las respuestas?" }
+        },
+        {
+          "say": "IPv4 reserva tres rangos privados, que no se enrutan fuera de la red local. En IPv6, las link local empiezan por fe ochenta.",
+          "visual": {
+            "type": "table",
+            "headers": ["Tipo", "Rango"],
+            "rows": [["IPv4 privada", "10.0.0.0/8"], ["IPv4 privada", "172.16.0.0/12"], ["IPv4 privada", "192.168.0.0/16"], ["IPv6 link local", "empieza por fe80"]]
+          }
+        },
+        {
+          "say": "La clave es NAT. Los clientes salen por el servidor NAT, que cambia su dirección privada por una pública y apunta cada conexión.",
+          "visual": {
+            "type": "flow",
+            "title": "Cómo trabaja NAT",
+            "steps": [
+              { "label": "El cliente envía", "sub": "al NAT, su router por defecto" },
+              { "label": "NAT traduce", "sub": "IP privada → su IP pública" },
+              { "label": "Anota la conexión", "sub": "en una tabla dinámica" },
+              { "label": "Vuelve la respuesta", "sub": "y la reenvía a la IP privada" }
+            ]
+          }
+        },
+        {
+          "say": "Para Internet, toda tu red parece un solo equipo. Los de fuera responden, pero no pueden iniciar conexiones.",
+          "visual": { "type": "fact", "big": "1 IP", "label": "Toda la red local aparece ante Internet como **un único host**", "sub": "Desde fuera se responde, pero no se inicia ninguna conexión" }
+        },
+        {
+          "say": "¿Y si tu web está dentro? Con la redirección de puertos, el NAT acepta ese tráfico y lo reenvía al servidor interno.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "NAT", "points": ["Los clientes **salen**", "Desde fuera no se inicia nada"] },
+            "right": { "title": "Redirección", "points": ["Desde fuera se **llega** a un servidor interno", "El NAT hace de proxy y reenvía"] },
+            "verdict": "Redirige lo mínimo: abre hosts internos a Internet"
+          }
+        },
+        {
+          "say": "La trampa: son tres rangos. Y el de ciento setenta y dos acaba en el treinta y uno: el treinta y dos ya no es privado.",
+          "visual": { "type": "trap", "text": "IPv4 tiene **tres** rangos privados, y el segundo acaba en 172.31", "why": "10.x.x.x · 172.16 a 172.31 · 192.168.x.x. Una dirección como 172.32.0.1 ya no es privada" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l07-q",
+        "q": "Tu servidor web 192.168.1.10 está detrás del servidor NAT y los clientes de Internet no consiguen llegar a él. ¿Qué configuras?",
+        "options": [
+          "Una dirección link local `fe80` en el servidor web",
+          "La política DROP en la cadena INPUT del NAT",
+          "Un IDS como fail2ban en el servidor web",
+          "Una redirección de puertos en el NAT hacia 192.168.1.10"
+        ],
+        "answer": [3],
+        "why": "Con la redirección de puertos, el servidor NAT acepta el tráfico externo como proxy del host interno y lo reenvía a él. Hay que usarla lo mínimo posible.",
+        "whyNot": {
+          "0": "Una dirección link local solo funciona dentro de la red local: desde fuera no se puede enrutar hacia ella.",
+          "1": "DROP en INPUT descartaría el tráfico entrante: justo lo contrario de lo que buscas.",
+          "2": "Un IDS detecta ataques, pero no da acceso desde fuera."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l07"
+      }
+    },
+    {
+      "id": "cap12-l08",
+      "title": "Cinco cadenas y tres tablas",
+      "concept": "Sabrás el recorrido de un paquete por las cinco cadenas del kernel y qué hace cada una de las tres tablas.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Cada paquete que entra en tu Linux atraviesa controles del kernel antes de llegar a un programa. Son cinco cadenas.",
+          "visual": { "type": "hook", "text": "Cada paquete que entra en tu Linux pasa controles que no ves", "sub": "Son cinco, y se llaman cadenas" }
+        },
+        {
+          "say": "Todo entra por PREROUTING. Si el paquete es para ti, pasa a INPUT; si es para otro, a FORWARD. Lo que tú envías sale por OUTPUT y POSTROUTING.",
+          "visual": {
+            "type": "flow",
+            "title": "Las 5 cadenas",
+            "steps": [
+              { "label": "PREROUTING", "sub": "acaba de llegar, aún sin decidir destino" },
+              { "label": "INPUT", "sub": "si es para esta máquina" },
+              { "label": "FORWARD", "sub": "si hay que reenviarlo a otro equipo" },
+              { "label": "OUTPUT", "sub": "lo que genera la propia máquina" },
+              { "label": "POSTROUTING", "sub": "lo que se envía a sistemas remotos" }
+            ]
+          }
+        },
+        {
+          "say": "En las cadenas están las tablas con las reglas. Tres: filter deja pasar o bloquea, mangle cambia el paquete y nat cambia direcciones.",
+          "visual": {
+            "type": "table",
+            "headers": ["Tabla", "Para qué"],
+            "rows": [["FILTER", "dejar pasar o bloquear"], ["MANGLE", "cambiar el paquete"], ["NAT", "cambiar direcciones"]],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "El firewall es la tabla filter, y la puedes usar en tres cadenas. Tres puntos del recorrido donde bloquear.",
+          "visual": {
+            "type": "list",
+            "title": "Dónde actúa la tabla FILTER",
+            "items": ["`INPUT`: lo que llega para esta máquina", "`OUTPUT`: lo que sale de ella", "`FORWARD`: lo que reenvía a otro equipo"]
+          }
+        },
+        {
+          "say": "Ojo: para reenviar, Linux tiene que hacer de router, y eso viene apagado. Se activa en el kernel con sysctl.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "sysctl -w net.ipv4.ip_forward=1", "root": true },
+              { "cmd": "cat /proc/sys/net/ipv4/ip_forward" },
+              { "out": "1" },
+              { "note": "En IPv6: net.ipv6.conf.all.forwarding=1" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no mezcles cadenas y tablas. FORWARD es una cadena, una etapa del recorrido. NAT es una tabla.",
+          "visual": { "type": "trap", "text": "FORWARD es una **cadena**; NAT es una **tabla**", "why": "Cadenas (5): PREROUTING, INPUT, FORWARD, OUTPUT, POSTROUTING. Tablas (3): FILTER, MANGLE, NAT" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l08-q",
+        "q": "Tu Linux tiene dos tarjetas de red y hace de router. Un paquete de un equipo de la red A va a otro de la red B. Además de PREROUTING y POSTROUTING, ¿por qué cadena pasa?",
+        "options": [
+          "INPUT",
+          "FORWARD",
+          "OUTPUT",
+          "NAT"
+        ],
+        "answer": [1],
+        "why": "El paquete no es para la propia máquina: hay que reenviarlo a otro equipo, y eso lo trata la cadena FORWARD.",
+        "whyNot": {
+          "0": "INPUT trata los paquetes destinados a la propia máquina, y este va a otro equipo.",
+          "2": "OUTPUT trata los paquetes que genera la propia máquina.",
+          "3": "NAT no es una cadena, sino una de las tres tablas."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l08"
+      }
+    },
+    {
+      "id": "cap12-l09",
+      "title": "DROP calla, REJECT avisa",
+      "concept": "Sabrás qué hace cada política (ACCEPT, DROP, REJECT, LOG) y que la de por defecto se cambia con -P.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "DROP y REJECT bloquean el mismo paquete. Pero quien lo envió nota la diferencia, y el examen también.",
+          "visual": { "type": "hook", "text": "DROP y REJECT bloquean igual, pero el remitente nota la diferencia", "sub": "Y el examen también" }
+        },
+        {
+          "say": "Cada cadena tiene una política: lo que pasa con un paquete cuando ninguna regla le afecta. De entrada, aceptarlo todo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iptables -L", "root": true },
+              { "out": "Chain INPUT (policy ACCEPT)" },
+              { "out": "Chain FORWARD (policy ACCEPT)" },
+              { "out": "Chain OUTPUT (policy ACCEPT)" }
+            ]
+          }
+        },
+        {
+          "say": "Accept lo deja pasar. Drop lo tira en silencio. Reject lo tira y avisa al remitente. Log lo apunta en el registro y lo deja seguir.",
+          "visual": {
+            "type": "table",
+            "headers": ["Política", "¿Pasa?", "Aviso al origen"],
+            "rows": [["ACCEPT", "sí", "—"], ["DROP", "no", "ninguno"], ["REJECT", "no", "sí (ICMP)"], ["LOG", "sí, y se registra", "—"]],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "La política se cambia con la opción pe mayúscula. Este comando pone a drop la cadena de salida, en la tabla filter.",
+          "visual": {
+            "type": "anatomy",
+            "command": "iptables -t filter -P OUTPUT DROP",
+            "parts": [
+              { "token": "-t filter", "label": "la tabla" },
+              { "token": "-P", "label": "política por defecto" },
+              { "token": "OUTPUT", "label": "la cadena" },
+              { "token": "DROP", "label": "el objetivo" }
+            ]
+          }
+        },
+        {
+          "say": "Resultado: no sale ni un ping. Para volver a la normalidad, devuelves la política a accept.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ping 192.168.1.254" },
+              { "out": "ping: sendmsg: Operation not permitted" },
+              { "cmd": "iptables -t filter -P OUTPUT ACCEPT", "root": true }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la jota también lleva drop o reject, pero es la acción de una regla concreta. La política por defecto es la pe.",
+          "visual": { "type": "trap", "text": "`-j` no fija la política: es la acción de **una regla**", "why": "La política por defecto de una cadena se cambia con `-P`" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l09-q",
+        "q": "Quieres que, si nada encaja, el tráfico que llega se descarte pero el equipo que lo envió reciba un aviso y no se quede esperando. ¿Qué ejecutas?",
+        "options": [
+          "`iptables -P INPUT DROP`",
+          "`iptables -P INPUT REJECT`",
+          "`iptables -P INPUT LOG`",
+          "`iptables -j INPUT REJECT`"
+        ],
+        "answer": [1],
+        "why": "REJECT descarta el paquete y envía al origen un aviso de rechazo; con `-P` se fija como política por defecto de la cadena.",
+        "whyNot": {
+          "0": "DROP también descarta, pero en silencio: el remitente no recibe ningún aviso.",
+          "2": "LOG registra el paquete y lo deja pasar a la siguiente cadena.",
+          "3": "`-j` indica la acción de una regla, no la política por defecto de la cadena."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l09"
+      }
+    },
+    {
+      "id": "cap12-l10",
+      "title": "Tus reglas mueren al reiniciar",
+      "concept": "Sabrás escribir una regla con iptables y guardarla, porque el kernel la olvida al reiniciar.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Escribes tus reglas, el firewall funciona, reinicias… y han desaparecido todas. No es un fallo: el kernel no las guarda.",
+          "visual": { "type": "hook", "text": "Si reinicias ahora, tu firewall se queda sin reglas", "sub": "No es un fallo: el kernel no las guarda" }
+        },
+        {
+          "say": "No hay fichero que editar: se le habla al kernel con iptables. La A añade, la ese elige el origen y la jota, la acción.",
+          "visual": {
+            "type": "anatomy",
+            "command": "iptables -A INPUT -s 10.0.1.25 -j REJECT",
+            "parts": [
+              { "token": "-A", "label": "añade una regla" },
+              { "token": "INPUT", "label": "a esta cadena" },
+              { "token": "-s 10.0.1.25", "label": "paquetes con este origen" },
+              { "token": "-j REJECT", "label": "acción: rechazar avisando" }
+            ]
+          }
+        },
+        {
+          "say": "Para bloquear un solo puerto, indicas el protocolo con la pe minúscula y el puerto de destino. La efe vacía la cadena.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iptables -A OUTPUT -p tcp --dport 1234 -j DROP", "root": true },
+              { "note": "--sport sería el puerto de origen" },
+              { "cmd": "iptables -F OUTPUT", "root": true },
+              { "note": "-F vacía la cadena: todo vuelve a pasar" }
+            ]
+          }
+        },
+        {
+          "say": "Otras que caen: la i inserta en una posición concreta, la de borra una regla y la ele lista.",
+          "visual": {
+            "type": "table",
+            "headers": ["Opción", "Qué hace"],
+            "rows": [["-A", "añade una regla"], ["-I cadena índice", "inserta en un sitio"], ["-D", "borra una regla"], ["-F", "vacía la cadena"], ["-L", "lista las reglas"]]
+          }
+        },
+        {
+          "say": "Como el kernel olvida al reiniciar, guardas las reglas en un fichero con iptables save y las recuperas con iptables restore. O con un script de arranque.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "iptables-save > myrules.txt", "root": true },
+              { "note": "guarda las reglas actuales" },
+              { "cmd": "iptables-restore < myrules.txt", "root": true },
+              { "note": "las vuelve a cargar" }
+            ]
+          }
+        },
+        {
+          "say": "Y la trampa: iptables solo afecta al tráfico IPv4. Las cadenas de IPv6 van aparte y se manejan con ip6tables.",
+          "visual": { "type": "trap", "text": "`iptables` no toca el tráfico **IPv6**", "why": "El kernel procesa IPv6 aparte, y sus cadenas se manejan con `ip6tables`" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l10-q",
+        "q": "Has montado el firewall con varios comandos `iptables` y mañana hay que reiniciar el servidor. ¿Qué haces hoy para no perderlo?",
+        "options": [
+          "Nada: el kernel guarda las reglas al apagarse",
+          "Copiarlas al fichero de configuración de iptables en `/etc`",
+          "Ejecutar `iptables-save > reglas.txt` y restaurarlo al arrancar",
+          "Ejecutar `iptables-restore > reglas.txt`"
+        ],
+        "answer": [2],
+        "why": "Las reglas viven en el kernel y se pierden al reiniciar. `iptables-save` las vuelca a un fichero y `iptables-restore < reglas.txt`, ejecutado en el arranque, las recupera.",
+        "whyNot": {
+          "0": "Es justo al revés: los cambios en las cadenas no son persistentes.",
+          "1": "No existe un fichero de configuración que defina las reglas: se le hablan al kernel con `iptables`.",
+          "3": "`iptables-restore` lee las reglas de un fichero con `<`; no las guarda."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l10"
+      }
+    },
+    {
+      "id": "cap12-l11",
+      "title": "OpenSSH: una letra separa servidor y cliente",
+      "concept": "Sabrás distinguir sshd de ssh, las opciones clave de la configuración del servidor y cómo conectarte.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Una sola letra separa el servidor SSH del cliente. Si la confundes, acabarás editando el fichero equivocado.",
+          "visual": { "type": "hook", "text": "Una sola letra separa el servidor SSH del cliente", "sub": "Confúndela y editarás el fichero equivocado" }
+        },
+        {
+          "say": "OpenSSH trae los dos. Sshd, con de de demonio, es el servidor que escucha. Ssh es el cliente. Y sus ficheros siguen la misma regla.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "sshd", "points": ["El **servidor**: escucha conexiones", "Se configura en `sshd_conf`"] },
+            "right": { "title": "ssh", "points": ["El **cliente**: con él te conectas", "Se configura en `ssh_conf`"] },
+            "verdict": "Con «d» de daemon = servidor. Todo está en `/etc/ssh`"
+          }
+        },
+        {
+          "say": "El servidor se configura con líneas de opción y valor. Aquí root no puede entrar y solo se permite a dos usuarios.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/ssh/sshd_conf",
+            "lines": ["Protocol 2", "PasswordAuthentication yes", "PubkeyAuthentication yes", "PermitRootLogin no", "AllowUsers rich barbara"],
+            "highlight": [3, 4],
+            "note": "Formato `opción valor`. El libro también lo llama `sshd_config`"
+          }
+        },
+        {
+          "say": "Las que caen: una permite contraseña, otra certificado, dos listas de usuarios permitidos y prohibidos, y la de root.",
+          "visual": {
+            "type": "table",
+            "headers": ["Opción", "Controla"],
+            "rows": [["PasswordAuthentication", "entrar con contraseña"], ["PubkeyAuthentication", "entrar con certificado"], ["AllowUsers / DenyUsers", "quién sí / quién no"], ["PermitRootLogin", "si entra root"]]
+          }
+        },
+        {
+          "say": "Para conectarte, ssh y la dirección entra con tu mismo usuario. Para otro usuario, se pone delante con una arroba.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ssh 192.168.1.77" },
+              { "note": "entra con tu mismo usuario" },
+              { "cmd": "ssh rich@192.168.1.77" },
+              { "note": "entra como rich" },
+              { "note": "La primera vez aceptas el certificado del host" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: cambias la configuración y no cambia nada. Hay que reiniciar el servidor OpenSSH para que tenga efecto.",
+          "visual": { "type": "trap", "text": "Cambias `sshd_conf` y no pasa nada: falta **reiniciar** el servidor", "why": "Los cambios solo tienen efecto al reiniciar OpenSSH. Y si tocas `ssh_conf`, estás configurando el cliente" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l11-q",
+        "q": "Quieres que solo ana y luis puedan entrar por SSH en tu servidor. ¿Qué haces?",
+        "options": [
+          "Añadir `AllowUsers ana luis` a `ssh_conf` y reiniciar",
+          "Añadir `AllowUsers ana luis` a `sshd_conf` y reiniciar el servidor",
+          "Añadir `DenyUsers ana luis` a `sshd_conf` y reiniciar el servidor",
+          "Añadir `PermitRootLogin ana luis` a `sshd_conf`"
+        ],
+        "answer": [1],
+        "why": "`AllowUsers` lleva la lista, separada por espacios, de las cuentas que sí pueden entrar. Es una opción del servidor, así que va en `sshd_conf`, y hay que reiniciar OpenSSH para que tenga efecto.",
+        "whyNot": {
+          "0": "`ssh_conf` es la configuración del cliente; el servidor no la lee.",
+          "2": "`DenyUsers` haría lo contrario: impedir la entrada justo a esos dos.",
+          "3": "`PermitRootLogin` solo decide si root puede entrar; vale `yes` o `no`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l11"
+      }
+    },
+    {
+      "id": "cap12-l12",
+      "title": "Entrar sin contraseña es más seguro",
+      "concept": "Sabrás los tres pasos para entrar por SSH con un par de claves: ssh-keygen, authorized_keys y conectar.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Entras en tu servidor sin escribir ninguna contraseña. Y no es un descuido: así es más seguro.",
+          "visual": { "type": "hook", "text": "Entras en tu servidor sin teclear contraseña, y es más seguro", "sub": "El truco: un par de claves" }
+        },
+        {
+          "say": "Primero generas el par de claves en el cliente con ssh keygen. Salen dos ficheros: la clave privada y la pública.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "ssh-keygen -q -t rsa -f ~/.ssh/id_rsa -C '' -N ''" },
+              { "note": "crea id_rsa (privada) e id_rsa.pub (pública)" }
+            ]
+          }
+        },
+        {
+          "say": "Piensa en un candado y su llave. La pública es el candado: lo repartes. La privada es la llave: no sale de tu equipo.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "id_rsa", "points": ["Clave **privada**", "**Nunca** sale de tu equipo"] },
+            "right": { "title": "id_rsa.pub", "points": ["Clave **pública**", "Se copia al servidor"] }
+          }
+        },
+        {
+          "say": "En el servidor añades la pública al fichero authorized keys de tu usuario. Con doble mayor que, para no borrar las claves que ya había.",
+          "visual": {
+            "type": "terminal",
+            "title": "En el servidor",
+            "lines": [
+              { "cmd": "cat id_rsa.pub >> ~/.ssh/authorized_keys" },
+              { "note": ">> añade al final; > machacaría las demás" }
+            ]
+          }
+        },
+        {
+          "say": "Al conectar, OpenSSH compara tu clave privada con la pública del servidor. Si hacen pareja, entras directo. Con varios clientes, una pública por cliente.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              { "label": "ssh-keygen", "sub": "en el cliente: par de claves" },
+              { "label": "authorized_keys", "sub": "en el servidor: añades la pública" },
+              { "label": "ssh", "sub": "privada y pública hacen pareja: entras" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: lo que viaja al servidor es la pública, la que acaba en punto pub. La privada nunca sale de tu equipo.",
+          "visual": { "type": "trap", "text": "Al servidor se copia `id_rsa.pub`, nunca `id_rsa`", "why": "La privada se queda en el cliente; el servidor solo guarda públicas en `authorized_keys`" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l12-q",
+        "q": "Ya entras sin contraseña desde tu portátil y ahora quieres hacer lo mismo desde el sobremesa, al mismo servidor y usuario. ¿Qué haces?",
+        "options": [
+          "Generar un par en el sobremesa y añadir su `id_rsa.pub` al mismo `authorized_keys`",
+          "Copiar el `id_rsa` del portátil al sobremesa",
+          "Ejecutar `cat id_rsa.pub > ~/.ssh/authorized_keys` con la clave del sobremesa",
+          "Añadir el `id_rsa` del sobremesa al `authorized_keys` del servidor"
+        ],
+        "answer": [0],
+        "why": "Con varios clientes, cada uno genera su propio par y se añade cada clave pública al mismo `authorized_keys` del servidor.",
+        "whyNot": {
+          "1": "La clave privada nunca debe salir del equipo en el que se generó.",
+          "2": "Con un solo `>` se machaca el fichero y el portátil perdería el acceso; hay que añadir con `>>`.",
+          "3": "`id_rsa` es la clave privada; al servidor solo se lleva la pública, `id_rsa.pub`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l12"
+      }
+    },
+    {
+      "id": "cap12-l13",
+      "title": "OpenVPN: un pasillo blindado entre dos redes",
+      "concept": "Sabrás para qué sirve una VPN, los dos métodos de cifrado de OpenVPN y cómo se configura y arranca el túnel.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Dos oficinas en ciudades distintas, con Internet en medio. Y sus equipos se hablan como en el mismo edificio.",
+          "visual": { "type": "hook", "text": "Dos oficinas en ciudades distintas, y sus equipos se ven como vecinos", "sub": "Con Internet en medio" }
+        },
+        {
+          "say": "SSH va bien para una sesión rápida. Para unir dos redes mucho tiempo, una VPN: un túnel cifrado por el que pasa cualquier tráfico.",
+          "visual": {
+            "type": "compare",
+            "left": { "title": "OpenSSH", "points": ["Un cliente contra un servidor", "Conexiones rápidas"] },
+            "right": { "title": "OpenVPN", "points": ["Une **dos redes** a largo plazo", "Pasa **cualquier** tráfico", "Aparece como interfaz `tun0`"] }
+          }
+        },
+        {
+          "say": "Dos métodos de cifrado. Clave estática: los dos extremos comparten el mismo fichero. Clave pública: cada uno su par, con una autoridad de certificación.",
+          "visual": {
+            "type": "table",
+            "headers": ["Método", "Claves", "Se crean con"],
+            "rows": [["Clave estática", "la misma en ambos", "openvpn --genkey"], ["Clave pública", "par propio + CA", "build-ca, build-key…"]]
+          }
+        },
+        {
+          "say": "En el fichero del servidor van las opciones: el dispositivo del túnel, las direcciones de los dos extremos y la clave compartida.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/openvpn/server.conf",
+            "lines": ["dev tun", "ifconfig 192.168.1.10 10.0.1.1", "keepalive 10 60", "ping-timer-rem", "persist-tun", "persist-key", "secret secret.key"],
+            "highlight": [0, 1, 6],
+            "note": "En `client.conf`: línea `remote` y las IP de `ifconfig` al revés"
+          }
+        },
+        {
+          "say": "Generas la clave estática y arrancas openvpn con su fichero, primero en el servidor y luego en el cliente. Si conecta, aparece tun cero.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              { "cmd": "openvpn --genkey --secret secret.key" },
+              { "cmd": "openvpn server.conf", "root": true },
+              { "note": "en el cliente: openvpn client.conf" },
+              { "note": "si conecta, aparece el dispositivo tun0" }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: en la línea de comandos cada opción lleva doble guion delante. En los ficheros de configuración se escriben sin guiones.",
+          "visual": { "type": "trap", "text": "En la línea de comandos las opciones llevan `--`; en el fichero, no", "why": "`--secret secret.key` en el comando equivale a `secret secret.key` en `server.conf`" }
+        }
+      ],
+      "check": {
+        "id": "cap12-l13-q",
+        "q": "Has copiado tu `server.conf` como punto de partida para el `client.conf` del otro extremo. ¿Qué tienes que cambiar?",
+        "options": [
+          "Cambiar `dev tun` por `dev tun0` y dejar el resto",
+          "Poner en `secret` una clave distinta de la del servidor",
+          "Quitar la línea `ifconfig`, que solo usa el servidor",
+          "Añadir `remote` con el servidor e invertir las IP de `ifconfig`"
+        ],
+        "answer": [3],
+        "why": "El cliente necesita saber a qué servidor conectarse (`remote`), y en `ifconfig` lo local de uno es lo remoto del otro, así que las dos IP van al revés.",
+        "whyNot": {
+          "0": "`dev tun` es igual en los dos extremos; `tun0` es el nombre del dispositivo que se crea.",
+          "1": "Con clave estática, los dos extremos usan el mismo fichero de clave.",
+          "2": "Los dos extremos necesitan `ifconfig` con las direcciones del túnel."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap12-l13"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap12-t01",
+      "q": "¿Qué nombre general recibe cualquier camino por el que un atacante puede llegar a acceder a tu sistema?",
+      "options": ["Puerto abierto", "Comunicación no segura", "Vector de ataque", "Aplicación expuesta"],
+      "answer": [2],
+      "why": "Un vector de ataque (*attack vector*) es cualquier camino que permite acceder al sistema. Cuantas más aplicaciones escuchan en puertos, más vectores.",
+      "whyNot": {
+        "0": "Un puerto abierto es solo un tipo concreto de vulnerabilidad, no el nombre general.",
+        "1": "Una comunicación en texto plano es otro tipo concreto, no el nombre general.",
+        "3": "Una aplicación expuesta también es solo un caso concreto de vector de ataque."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l01"
+    },
+    {
+      "id": "cap12-t02",
+      "q": "¿En qué fichero se documenta qué puerto y qué protocolo usa cada aplicación estándar, como `smtp` en el 25/tcp?",
+      "options": ["`/proc/sys/net/ipv4`", "`/etc/services`", "`/etc/ssh/sshd_conf`", "`/etc/openvpn/server.conf`"],
+      "answer": [1],
+      "why": "`/etc/services` relaciona cada servicio con su puerto y protocolo; `netstat` y `nmap` lo usan para mostrar el nombre en lugar del número.",
+      "whyNot": {
+        "0": "Es una carpeta con ajustes de IPv4 del kernel, como `ip_forward`.",
+        "2": "Es la configuración del servidor OpenSSH.",
+        "3": "Es la configuración del extremo servidor de OpenVPN."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l01"
+    },
+    {
+      "id": "cap12-t03",
+      "q": "Quieres comprobar con telnet si el servidor 10.0.0.4 tiene algo escuchando en el puerto TCP 8080. ¿Qué escribes?",
+      "options": ["`telnet 8080 10.0.0.4`", "`telnet 10.0.0.4:8080`", "`telnet 10.0.0.4`, porque solo usa el 23", "`telnet 10.0.0.4 8080`"],
+      "answer": [3],
+      "why": "En telnet el puerto va como segundo parámetro, separado de la dirección por un espacio.",
+      "whyNot": {
+        "0": "El orden está al revés: primero la dirección y después el puerto.",
+        "1": "Telnet no separa dirección y puerto con dos puntos.",
+        "2": "El 23 es su puerto por defecto, pero puedes indicar cualquier puerto TCP."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l01"
+    },
+    {
+      "id": "cap12-t04",
+      "q": "¿Con qué comando ves de una vez todos los puertos TCP que están esperando conexiones entrantes en tu propio servidor?",
+      "options": ["`netstat`", "`telnet`", "`ssh`", "`iptables`"],
+      "answer": [0],
+      "why": "`netstat --tcp --listening` lista los puertos TCP del sistema local que están a la escucha.",
+      "whyNot": {
+        "1": "`telnet` solo prueba un puerto cada vez.",
+        "2": "`ssh` sirve para abrir una sesión remota, no para listar puertos.",
+        "3": "`iptables` gestiona el procesado de paquetes del kernel (el firewall), no lista puertos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l02"
+    },
+    {
+      "id": "cap12-t05",
+      "q": "¿Qué opción de netcat (`nc`) hace que pruebe una lista o un rango de puertos buscando los que escuchan?",
+      "options": ["`-l`", "`-6`", "`-v`", "`-z`"],
+      "answer": [3],
+      "why": "`-z` escanea los puertos indicados, por ejemplo `nc -vz localhost 20-30`.",
+      "whyNot": {
+        "0": "`-l` pone a netcat a escuchar, como un servidor.",
+        "1": "`-6` le indica que use direcciones IPv6.",
+        "2": "`-v` solo da más detalle, para ver qué puerto concreto está abierto."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l02"
+    },
+    {
+      "id": "cap12-t06",
+      "q": "¿Qué opción de nmap le pide crear la huella (fingerprint) del sistema remoto para deducir su sistema operativo y sus aplicaciones?",
+      "options": ["`-sU`", "`-A`", "`-p`", "`-sT`"],
+      "answer": [1],
+      "why": "Con `-A`, nmap analiza cómo responden las aplicaciones abiertas y deduce el sistema operativo y los programas.",
+      "whyNot": {
+        "0": "`-sU` escanea puertos UDP.",
+        "2": "`-p` indica el rango de puertos.",
+        "3": "`-sT` escanea puertos TCP."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l03"
+    },
+    {
+      "id": "cap12-t07",
+      "q": "Un usuario sin privilegios ejecuta `nmap -sU -p 630-640 localhost` y nmap termina sin escanear. ¿Por qué?",
+      "options": ["Porque `-p` no admite rangos", "Porque nmap solo escanea TCP", "Porque el escaneo UDP necesita root", "Porque falta la versión de OpenBSD"],
+      "answer": [2],
+      "why": "`-sU` pide un escaneo UDP, y nmap exige privilegios de root para ese tipo de escaneo. Con `sudo` funciona.",
+      "whyNot": {
+        "0": "`-p` sirve justo para indicar rangos, como `1-65535`.",
+        "1": "nmap escanea TCP con `-sT` y UDP con `-sU`.",
+        "3": "Las dos versiones (OpenBSD y la del paquete nmap) son de netcat y afectan a `-z`, no a nmap."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l03"
+    },
+    {
+      "id": "cap12-t08",
+      "q": "¿Qué parte de OpenVAS es la que reproduce ataques conocidos contra el sistema escaneado?",
+      "options": ["La interfaz web de Greenbone", "Los Network Vulnerability Tests (NVT)", "La National Vulnerability Database (NVD)", "El script `openvas-setup`"],
+      "answer": [1],
+      "why": "Los NVT simulan vectores de ataque conocidos, y OpenVAS los actualiza a diario.",
+      "whyNot": {
+        "0": "La interfaz web solo sirve para manejar OpenVAS y ver informes.",
+        "2": "La NVD es la base de datos de US-CERT que define vulnerabilidades; no las simula.",
+        "3": "El script deja OpenVAS configurado tras instalarlo; no ataca nada."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l04"
+    },
+    {
+      "id": "cap12-t09",
+      "q": "¿Qué fuente de seguridad es una lista de correo de *full disclosure*, que cuenta la vulnerabilidad y también cómo la explotan los atacantes?",
+      "options": ["US-CERT", "SANS Institute", "Bugtraq", "Greenbone Networks"],
+      "answer": [2],
+      "why": "Bugtraq es la lista de correo de SecurityFocus. Su idea es que, publicándolo todo, los fabricantes arreglan antes los fallos.",
+      "whyNot": {
+        "0": "US-CERT publica boletines semanales, alertas técnicas, actividad actual y consejos.",
+        "1": "El SANS Institute publica artículos de investigación, que no están al día.",
+        "3": "Greenbone Networks creó la interfaz web de OpenVAS y le da soporte."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l04"
+    },
+    {
+      "id": "cap12-t10",
+      "q": "¿Qué tipo de software te avisa en cuanto detecta que alguien está atacando tu sistema?",
+      "options": ["Un sistema de detección de intrusos (IDS)", "Un escáner de puertos", "Una VPN", "Un escáner de vulnerabilidades"],
+      "answer": [0],
+      "why": "Un IDS compara lo que ocurre con reglas de mal comportamiento y avisa cuando detecta un ataque en marcha.",
+      "whyNot": {
+        "1": "Un escáner de puertos dice qué vectores hay abiertos, no cuándo te atacan.",
+        "2": "Una VPN da una conexión cifrada, pero no avisa de ataques.",
+        "3": "Un escáner como OpenVAS simula ataques para probarte; no avisa de los reales."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l05"
+    },
+    {
+      "id": "cap12-t11",
+      "q": "Quieres cambiar cuántos fallos de login seguidos hacen que fail2ban bloquee una IP. ¿Qué fichero editas?",
+      "options": ["`/var/log/auth.log`", "`/var/log/pwdfail`", "`/etc/fail2ban/jail.conf`", "`/var/log/apache/error.log`"],
+      "answer": [2],
+      "why": "`jail.conf` define qué aplicaciones vigila fail2ban, dónde están sus logs y qué acción toma ante un problema.",
+      "whyNot": {
+        "0": "Es un log de logins fallidos que fail2ban lee, no su configuración.",
+        "1": "También es un log que fail2ban lee.",
+        "3": "Es el log de errores de Apache, otro fichero que fail2ban vigila."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l05"
+    },
+    {
+      "id": "cap12-t12",
+      "q": "¿Cuáles de estas aplicaciones son sistemas de detección de intrusos? (Marca todas las correctas)",
+      "options": ["fail2ban", "nmap", "Snort", "OpenVAS"],
+      "answer": [0, 2],
+      "why": "El capítulo presenta dos IDS: fail2ban, que vigila los logs, y Snort, que vigila el tráfico de red (NIDS).",
+      "whyNot": {
+        "1": "nmap es un escáner de puertos: no vigila si te están atacando.",
+        "3": "OpenVAS es un escáner de vulnerabilidades: simula ataques, no detecta los reales."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l05"
+    },
+    {
+      "id": "cap12-t13",
+      "q": "¿Cuál de estas aplicaciones analiza en tiempo real el tráfico de la red buscando intrusiones, es decir, es un NIDS?",
+      "options": ["OpenVAS", "OpenSSH", "OpenVPN", "Snort"],
+      "answer": [3],
+      "why": "Snort es un *Network Intrusion Detection System*: no vigila la actividad del servidor, sino los paquetes de la red.",
+      "whyNot": {
+        "0": "OpenVAS busca vulnerabilidades, pero no vigila los paquetes de la red.",
+        "1": "OpenSSH da un canal cifrado entre cliente y servidor.",
+        "2": "OpenVPN crea un túnel cifrado entre dos redes."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l06"
+    },
+    {
+      "id": "cap12-t14",
+      "q": "Quieres ver en el terminal, en directo, un resumen de cada paquete que recibe Snort. ¿En qué modo lo arrancas?",
+      "options": ["Packet logger", "Sniffer", "NIDS", "Línea de comandos"],
+      "answer": [1],
+      "why": "El modo sniffer vuelca los paquetes en la pantalla del terminal.",
+      "whyNot": {
+        "0": "El modo packet logger guarda todos los paquetes en un fichero de log.",
+        "2": "El modo NIDS solo informa de los intentos de intrusión.",
+        "3": "No es uno de los tres modos de Snort."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l06"
+    },
+    {
+      "id": "cap12-t15",
+      "q": "En `snort.conf`, ¿qué indica la variable `HOME_NET`?",
+      "options": ["Las direcciones remotas que se vigilan", "Las direcciones locales que se vigilan", "La dirección IP del propio host", "La carpeta de configuración de Snort"],
+      "answer": [1],
+      "why": "`HOME_NET` son las direcciones de tu red local que Snort vigila; por defecto vale `any`.",
+      "whyNot": {
+        "0": "Los hosts externos se definen en `EXTERNAL_NET`.",
+        "2": "No es la dirección del host, sino la red local que se vigila.",
+        "3": "La carpeta es `/etc/snort` y no se define con una variable."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l06"
+    },
+    {
+      "id": "cap12-t16",
+      "q": "En una regla de Snort, ¿qué direcciones vigilan solo el tráfico que va de 172.16.0.5 a 172.16.0.9?",
+      "options": ["`172.16.0.5 <> 172.16.0.9`", "`172.16.0.9 -> 172.16.0.5`", "`172.16.0.5 -> 172.16.0.9`", "`172.16.0.5 <- 172.16.0.9`"],
+      "answer": [2],
+      "why": "La flecha marca el sentido: `origen -> destino`. De la .5 a la .9 es `172.16.0.5 -> 172.16.0.9`.",
+      "whyNot": {
+        "0": "`<>` es bidireccional: vigila los dos sentidos, no solo uno.",
+        "1": "Ahí la flecha va de la .9 a la .5: el sentido contrario.",
+        "3": "`<-` apunta hacia la .5, así que también es el sentido contrario."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap12-l06"
+    },
+    {
+      "id": "cap12-t17",
+      "q": "¿Cuántos rangos de direcciones reserva IPv4 para redes privadas?",
+      "options": ["Dos", "Cuatro", "Tres", "Ninguno"],
+      "answer": [2],
+      "why": "Tres: 10.0.0.0–10.255.255.255, 172.16.0.0–172.31.255.255 y 192.168.0.0–192.168.255.255.",
+      "whyNot": {
+        "0": "Son tres; no te olvides del de 172.16 a 172.31.",
+        "1": "Solo hay tres rangos privados reservados.",
+        "3": "IPv4 sí reserva rangos privados: tres."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l07"
+    },
+    {
+      "id": "cap12-t18",
+      "q": "Ves una dirección IPv6 que el sistema se ha asignado solo al arrancar. ¿Por qué valor empieza, al ser link local?",
+      "options": ["`ff02`", "`fe80`", "`ff05`", "`aabb`"],
+      "answer": [1],
+      "why": "Las direcciones link local de IPv6 empiezan por `fe80` y el resto suele incluir la MAC, para que sean únicas en la red.",
+      "whyNot": {
+        "0": "Según el libro, `ff02` es la dirección multicast de los routers.",
+        "2": "Según el libro, `ff05` es la dirección multicast de los servidores DHCP.",
+        "3": "`aabb` no es un valor reservado."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l07"
+    },
+    {
+      "id": "cap12-t19",
+      "q": "Los equipos de tu oficina usan direcciones 192.168.x.x y tienen que navegar por Internet. ¿Qué lo hace posible?",
+      "options": ["SSH", "Un IDS", "Telnet", "NAT"],
+      "answer": [3],
+      "why": "NAT traduce las direcciones privadas de los clientes a una dirección pública y recuerda cada conexión para devolver las respuestas.",
+      "whyNot": {
+        "0": "SSH cifra una conexión, pero no traduce direcciones.",
+        "1": "Un IDS detecta ataques; no da conectividad.",
+        "2": "Telnet es comunicación en texto plano; no traduce direcciones."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l07"
+    },
+    {
+      "id": "cap12-t20",
+      "q": "¿Cuál de estas direcciones IPv4 NO es privada?",
+      "options": ["172.32.0.1", "10.250.3.1", "172.31.255.1", "192.168.200.5"],
+      "answer": [0],
+      "why": "El rango privado de 172 va de 172.16.0.0 a 172.31.255.255, así que 172.32.0.1 queda fuera.",
+      "whyNot": {
+        "1": "Está dentro de 10.0.0.0–10.255.255.255.",
+        "2": "172.31 es el último valor del rango privado de 172: todavía es privada.",
+        "3": "Está dentro de 192.168.0.0–192.168.255.255."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l07"
+    },
+    {
+      "id": "cap12-t21",
+      "q": "¿Qué afirmaciones sobre NAT son correctas? (Marca todas las correctas)",
+      "options": ["Toda la red local aparece ante Internet como una única dirección", "Los hosts remotos pueden iniciar conexiones hacia cualquier cliente local", "El servidor NAT guarda una tabla dinámica de conexiones activas", "Los clientes internos usan el servidor NAT como router por defecto"],
+      "answer": [0, 2, 3],
+      "why": "NAT traduce todas las direcciones privadas a una pública, recibe el tráfico de los clientes como router por defecto y anota cada conexión para devolver las respuestas.",
+      "whyNot": {
+        "1": "Es justo lo que NAT impide: desde fuera solo se responde. Para lo contrario hace falta la redirección de puertos."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l07"
+    },
+    {
+      "id": "cap12-t22",
+      "q": "¿Cuál de estos nombres NO es una tabla de iptables, sino una cadena?",
+      "options": ["MANGLE", "FILTER", "NAT", "FORWARD"],
+      "answer": [3],
+      "why": "FORWARD es una de las cinco cadenas. Las tres tablas son FILTER, MANGLE y NAT.",
+      "whyNot": {
+        "0": "MANGLE es la tabla que cambia características de los paquetes.",
+        "1": "FILTER es la tabla que deja pasar o bloquea paquetes.",
+        "2": "NAT es la tabla que cambia las direcciones de los paquetes."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l08"
+    },
+    {
+      "id": "cap12-t23",
+      "q": "¿Cómo compruebas si el reenvío de paquetes IPv4 está activado en el kernel?",
+      "options": ["`iptables -L FORWARD`", "`cat /proc/sys/net/ipv4/ip_forward`", "`cat /proc/sys/net/ipv6/conf/all/forwarding`", "`netstat --tcp`"],
+      "answer": [1],
+      "why": "Ese fichero de `/proc` muestra el valor del kernel: 1 significa activado. Se activa con `sysctl -w net.ipv4.ip_forward=1`.",
+      "whyNot": {
+        "0": "Lista las reglas de la cadena FORWARD, pero el reenvío se activa aparte, en el kernel.",
+        "2": "Ese es el valor del reenvío IPv6, no el de IPv4.",
+        "3": "Muestra las conexiones TCP abiertas, no ajustes del kernel."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l08"
+    },
+    {
+      "id": "cap12-t24",
+      "q": "¿Qué objetivo de iptables descarta el paquete y además avisa al origen de que ha sido rechazado?",
+      "options": ["DROP", "LOG", "ACCEPT", "REJECT"],
+      "answer": [3],
+      "why": "REJECT no deja pasar el paquete y envía un aviso de rechazo (ICMP) al remitente.",
+      "whyNot": {
+        "0": "DROP también descarta, pero en silencio.",
+        "1": "LOG registra el paquete y lo deja pasar.",
+        "2": "ACCEPT deja pasar el paquete."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l09"
+    },
+    {
+      "id": "cap12-t25",
+      "q": "Quieres que todo lo que llegue a la cadena INPUT sin encajar en ninguna regla se descarte. ¿Qué opción de iptables usas?",
+      "options": ["`-P`", "`-j`", "`-F`", "`-L`"],
+      "answer": [0],
+      "why": "`-P cadena objetivo` fija la política por defecto, la que se aplica cuando ninguna regla coincide: `iptables -P INPUT DROP`.",
+      "whyNot": {
+        "1": "`-j` es la acción de una regla concreta, no la política por defecto.",
+        "2": "`-F` vacía las reglas de la cadena.",
+        "3": "`-L` solo lista las cadenas y sus reglas."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l09"
+    },
+    {
+      "id": "cap12-t26",
+      "q": "¿Con qué comando de Linux se crean las reglas del cortafuegos en el kernel?",
+      "options": ["`nmap`", "`iptables`", "`netstat`", "`nc`"],
+      "answer": [1],
+      "why": "No hay fichero que editar: las reglas se le pasan al kernel con `iptables`, como root.",
+      "whyNot": {
+        "0": "`nmap` escanea puertos; no crea reglas.",
+        "2": "`netstat` solo muestra puertos y conexiones.",
+        "3": "`nc` sirve para comunicarse por red y escanear puertos."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap12-l10"
+    },
+    {
+      "id": "cap12-t27",
+      "q": "Quieres añadir a la cadena INPUT una regla que rechace el tráfico de 10.0.1.25. ¿Qué opción de iptables añade la regla?",
+      "options": ["`-L`", "`-j`", "`-A`", "`-F`"],
+      "answer": [2],
+      "why": "`-A cadena regla` añade una regla nueva: `iptables -A INPUT -s 10.0.1.25 -j REJECT`.",
+      "whyNot": {
+        "0": "`-L` lista las reglas que ya existen.",
+        "1": "`-j` indica la acción dentro de la regla, pero no la añade.",
+        "3": "`-F` borra todas las reglas de la cadena."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap12-l10"
+    },
+    {
+      "id": "cap12-t28",
+      "q": "Reinicias el servidor y tu firewall vuelve a estar vacío. Tenías guardadas las reglas en `myrules.txt`. ¿Qué ejecutas para recuperarlas?",
+      "options": ["`iptables-save > myrules.txt`", "`iptables -A INPUT myrules.txt`", "`ip6tables-restore myrules.txt`", "`iptables-restore < myrules.txt`"],
+      "answer": [3],
+      "why": "`iptables-restore` lee las reglas del fichero que le pasas con `<` y las vuelve a cargar en el kernel.",
+      "whyNot": {
+        "0": "`iptables-save` hace lo contrario: guarda las reglas actuales, y aquí sobrescribiría el fichero con unas cadenas vacías.",
+        "1": "`-A` añade una regla escrita en la línea de comandos; no lee ficheros.",
+        "2": "`ip6tables` es para las cadenas de IPv6, no para las reglas de `iptables`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l10"
+    },
+    {
+      "id": "cap12-t29",
+      "q": "¿Qué opción del servidor OpenSSH permite que los usuarios entren con un par de claves en lugar de con contraseña?",
+      "options": ["`PasswordAuthentication`", "`PubkeyAuthentication`", "`PermitRootLogin`", "`X11Forwarding`"],
+      "answer": [1],
+      "why": "`PubkeyAuthentication yes` permite autenticarse con certificado (par de claves). Tras cambiarla hay que reiniciar el servidor.",
+      "whyNot": {
+        "0": "`PasswordAuthentication` permite entrar con contraseña.",
+        "2": "`PermitRootLogin` decide si root puede entrar por SSH.",
+        "3": "`X11Forwarding` permite pasar aplicaciones gráficas por el túnel."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l11"
+    },
+    {
+      "id": "cap12-t30",
+      "q": "Estás en el cliente como `barbara` y quieres abrir una sesión SSH en 192.168.1.77 con la cuenta `rich`. ¿Qué escribes?",
+      "options": ["`ssh rich@192.168.1.77`", "`ssh 192.168.1.77 rich`", "`ssh rich:192.168.1.77`", "`ssh 192.168.1.77`"],
+      "answer": [0],
+      "why": "El usuario va delante del servidor, unido con una arroba, como en un correo electrónico.",
+      "whyNot": {
+        "1": "El usuario no va como segundo parámetro detrás de la dirección.",
+        "2": "Los dos puntos se usan en `scp` para separar el host de la ruta.",
+        "3": "Sin usuario, entra con tu misma cuenta del cliente: `barbara`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l11"
+    },
+    {
+      "id": "cap12-t31",
+      "q": "Para entrar por SSH sin contraseña, ¿qué afirmaciones son correctas? (Marca todas las correctas)",
+      "options": ["El par de claves se genera en el cliente con `ssh-keygen`", "La clave privada `id_rsa` se copia al servidor", "La clave pública se añade a `~/.ssh/authorized_keys` en el servidor", "Al conectar, se compara la clave privada del cliente con la pública del servidor"],
+      "answer": [0, 2, 3],
+      "why": "Se genera el par en el cliente, se añade la pública a `authorized_keys` del usuario en el servidor y, al conectar, OpenSSH comprueba que privada y pública hacen pareja.",
+      "whyNot": {
+        "1": "La privada nunca sale del cliente; al servidor solo se lleva `id_rsa.pub`."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap12-l12"
+    },
+    {
+      "id": "cap12-t32",
+      "q": "Quieres montar una VPN con OpenVPN de la forma más sencilla, sin autoridad de certificación. ¿Qué haces?",
+      "options": ["Crear la CA con `build-ca` y las claves con `build-key`", "Generar un par de claves en cada extremo con `ssh-keygen`", "Generar una clave con `openvpn --genkey --secret secret.key` y usarla en los dos extremos", "Calcular el primo grande con `build-dh`"],
+      "answer": [2],
+      "why": "Con clave estática, los dos extremos comparten el mismo fichero de clave, que se indica con la opción `secret`. Es el método más sencillo.",
+      "whyNot": {
+        "0": "Eso es el método de clave pública, que necesita una CA.",
+        "1": "`ssh-keygen` es de OpenSSH, no de OpenVPN.",
+        "3": "`build-dh` forma parte del método de clave pública."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap12-l13"
+    }
+  ]
+}

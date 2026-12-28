@@ -1,0 +1,2108 @@
+{
+  "id": "cap05",
+  "order": 5,
+  "block": "almacenamiento",
+  "short": "Cap. 5",
+  "title": "RAID, LVM e iSCSI",
+  "summary": "Niveles RAID y mdadm, hdparm y sdparm, iSCSI con iscsiadm y LVM: PV, VG, LV, extents y snapshots.",
+  "lessons": [
+    {
+      "id": "cap05-l01",
+      "title": "Striping, mirroring y paridad",
+      "concept": "Sabrás qué hacen striping, mirroring y paridad, las tres piezas con las que se construye cada nivel RAID.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Tienes cuatro discos en RAID, borras un fichero sin querer, y desaparece de los cuatro a la vez.",
+          "visual": {
+            "type": "hook",
+            "text": "Borras un fichero y desaparece de los cuatro discos",
+            "sub": "Un RAID no es una copia de seguridad"
+          }
+        },
+        {
+          "say": "RAID junta varias particiones de discos físicos en un solo disco virtual. Tú ves uno, pero por debajo trabajan varios en equipo.",
+          "visual": {
+            "type": "fact",
+            "big": "RAID",
+            "label": "Redundant Array of Independent Disks",
+            "sub": "Varias particiones → **una** unidad virtual, como `/dev/md0`"
+          }
+        },
+        {
+          "say": "Primer truco, striping: trocea cada fichero y reparte los trozos entre discos, así lee y escribe en paralelo. Segundo, mirroring: escribe lo mismo en dos discos.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Striping",
+              "points": [
+                "Trocea el fichero en **chunks**",
+                "Reparte los trozos entre discos",
+                "Más rápido, pero sin copia"
+              ]
+            },
+            "right": {
+              "title": "Mirroring",
+              "points": [
+                "Escribe lo mismo en **dos** discos",
+                "Original y copia al instante",
+                "Protege, pero pagas el doble"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Tercer truco, la paridad: un checksum calculado con los datos. Si muere un disco, con los discos buenos y la paridad se reconstruye lo perdido.",
+          "visual": {
+            "type": "flow",
+            "title": "Paridad",
+            "steps": [
+              {
+                "label": "Se calcula un checksum",
+                "sub": "Una fórmula aplicada a los datos"
+              },
+              {
+                "label": "Se guarda con los datos",
+                "sub": "Repartida o en un disco dedicado"
+              },
+              {
+                "label": "Muere un disco"
+              },
+              {
+                "label": "Se reconstruye",
+                "sub": "Discos buenos + paridad"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: si borras o estropeas un fichero, el RAID lo aplica en todos los discos al instante. Las copias de seguridad siguen haciendo falta.",
+          "visual": {
+            "type": "trap",
+            "text": "Un RAID **no sustituye** a las copias de seguridad",
+            "why": "Te protege de un disco que muere, no de un borrado: el borrado se aplica en todos los discos a la vez"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l01-q",
+        "q": "Un compañero monta un RAID 1 en el servidor «y así ya no hacen falta backups». Al día siguiente, un usuario borra por error una carpeta. ¿Qué pasa?",
+        "options": [
+          "El RAID la recupera desde el disco espejo",
+          "El borrado se aplica también en el disco espejo",
+          "La paridad permite reconstruir la carpeta",
+          "Se pierde solo en el disco que la tenía"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Mirroring escribe lo mismo en los dos discos, también los borrados. RAID protege de que muera un disco, no de un error humano: por eso no sustituye a las copias de seguridad.",
+        "whyNot": {
+          "0": "El espejo recibe la misma orden de borrado al instante: no guarda versiones antiguas.",
+          "2": "La paridad reconstruye un disco que muere, no deshace un borrado; además, RAID 1 no usa paridad.",
+          "3": "En un espejo los dos discos tienen siempre lo mismo: el borrado llega a ambos."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l01"
+      }
+    },
+    {
+      "id": "cap05-l02",
+      "title": "Niveles RAID: quién aguanta un fallo",
+      "concept": "Sabrás qué combina cada nivel RAID (0, 1, 10, 5 y 6) y cuáles son tolerantes a fallos.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "El RAID cero lleva la palabra RAID en el nombre, y si se te muere un solo disco lo pierdes todo.",
+          "visual": {
+            "type": "hook",
+            "text": "RAID 0 se llama RAID y no aguanta ni un fallo",
+            "sub": "Muere un disco y pierdes el array entero"
+          }
+        },
+        {
+          "say": "Cero solo trocea. Uno hace espejo. Diez junta los dos. Cinco reparte datos y paridad. Seis escribe cada paridad dos veces, en discos distintos.",
+          "visual": {
+            "type": "table",
+            "title": "Niveles RAID",
+            "headers": [
+              "Nivel",
+              "Truco",
+              "Mín. discos",
+              "¿Tolera fallos?"
+            ],
+            "rows": [
+              [
+                "RAID 0",
+                "striping",
+                "2",
+                "No"
+              ],
+              [
+                "RAID 1",
+                "mirroring",
+                "2",
+                "Sí"
+              ],
+              [
+                "RAID 10",
+                "mirroring + striping",
+                "4",
+                "Sí"
+              ],
+              [
+                "RAID 5",
+                "striping + paridad",
+                "3",
+                "Sí, 1 disco"
+              ],
+              [
+                "RAID 6",
+                "doble paridad",
+                "4",
+                "Sí, 2 discos"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Por eso el seis aguanta dos discos caídos y el cinco solo uno: si falla otro mientras se reconstruye, el cinco lo pierde todo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "RAID 5",
+              "points": [
+                "disk striping with parity",
+                "Mínimo **3** discos",
+                "Aguanta **1** disco caído"
+              ]
+            },
+            "right": {
+              "title": "RAID 6",
+              "points": [
+                "disk striping with **double** parity",
+                "Mínimo **4** discos",
+                "Aguanta **2** discos caídos"
+              ]
+            },
+            "verdict": "«Double parity» es RAID 6; «mirroring and striping» es RAID 10"
+          }
+        },
+        {
+          "say": "Resultado: toleran fallos el uno, el diez, el cinco y el seis. El único que no es el cero, que se usa para cosas como la swap.",
+          "visual": {
+            "type": "list",
+            "title": "Tolerantes a fallos",
+            "items": [
+              "RAID 1 · espejo",
+              "RAID 10 · espejo + franjas",
+              "RAID 5 · paridad",
+              "RAID 6 · doble paridad"
+            ]
+          }
+        },
+        {
+          "say": "Y una trampa más: mdadm ni siquiera vigila un RAID cero. Si lo intentas, te llega al momento un aviso de dispositivo desaparecido.",
+          "visual": {
+            "type": "trap",
+            "text": "`mdadm --monitor` no vigila un RAID 0",
+            "why": "Sin tolerancia a fallos queda fuera del modo monitor: recibes al instante un evento `DeviceDisappeared`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l02-q",
+        "q": "Necesitas un array que siga funcionando aunque fallen dos discos a la vez. ¿Qué nivel eliges?",
+        "options": [
+          "RAID 0",
+          "RAID 5",
+          "RAID 4",
+          "RAID 6"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "RAID 6 es striping con doble paridad: cada trozo de paridad se escribe dos veces en discos distintos, así que aguanta la caída de dos discos.",
+        "whyNot": {
+          "0": "Solo hace striping: con un único disco caído ya pierdes todo el array.",
+          "1": "Tiene paridad simple: aguanta un disco; si cae otro durante la reconstrucción, se pierde todo.",
+          "2": "Usa un disco de paridad dedicado; si muere ese disco no hay regeneración, y no aguanta dos fallos."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l02"
+      }
+    },
+    {
+      "id": "cap05-l03",
+      "title": "mdadm -C: crear el array",
+      "concept": "Sabrás crear un RAID software con mdadm en modo create y qué significa cada opción.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Mdadm hace todo el RAID software con un solo programa. El truco está en la primera opción que le pasas: decide en qué modo trabaja.",
+          "visual": {
+            "type": "hook",
+            "text": "Con `mdadm`, la primera opción decide todo lo demás",
+            "sub": "Un solo programa, un modo por tarea"
+          }
+        },
+        {
+          "say": "Cada tarea tiene su modo: crear, ensamblar uno que ya existe, vigilar, cambiar tamaño o forma, gestionar miembros y el cajón de sastre, misc.",
+          "visual": {
+            "type": "table",
+            "title": "Modos de mdadm",
+            "headers": [
+              "Opción",
+              "Modo"
+            ],
+            "rows": [
+              [
+                "`-C` · `--create`",
+                "Crear un array nuevo"
+              ],
+              [
+                "`-A` · `--assemble`",
+                "Ensamblar existente"
+              ],
+              [
+                "`-F` · `--monitor`",
+                "Vigilar (= `--follow`)"
+              ],
+              [
+                "`-G` · `--grow`",
+                "Cambiar tamaño o forma"
+              ],
+              [
+                "`--manage` · `--misc`",
+                "Miembros · el resto"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Con la ce mayúscula creas. Luego van el nombre del array, el nivel con la ele, el número de discos activos con la ene y las particiones miembro.",
+          "visual": {
+            "type": "anatomy",
+            "command": "mdadm -C /dev/md0 -l 6 -n 4 /dev/sdf1 …",
+            "parts": [
+              {
+                "token": "-C",
+                "label": "modo create: array nuevo"
+              },
+              {
+                "token": "/dev/md0",
+                "label": "fichero de dispositivo del array"
+              },
+              {
+                "token": "-l 6",
+                "label": "nivel 6 (`--level=6`)"
+              },
+              {
+                "token": "-n 4",
+                "label": "4 discos activos (`--raid-devices=4`)"
+              },
+              {
+                "token": "/dev/sdf1 …",
+                "label": "las particiones miembro"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Primero se particiona, con tipo fd. Después, mdadm escribe un superbloque en cada miembro, con metadatos versión uno punto dos por defecto, y arranca el array.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "note": "Antes: particiones de tipo `fd` (0xFD)"
+              },
+              {
+                "cmd": "mdadm -C /dev/md0 -l 6 -n 4 \\",
+                "root": true
+              },
+              {
+                "out": "> /dev/sdf1 /dev/sdg1 /dev/sdh1 /dev/sdi1"
+              },
+              {
+                "out": "mdadm: Defaulting to version 1.2 metadata"
+              },
+              {
+                "out": "mdadm: array /dev/md0 started."
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el examen te cuelan un modo delete o una opción make. No existen: para crear es la ce mayúscula, y la efe mayúscula es para vigilar.",
+          "visual": {
+            "type": "trap",
+            "text": "«Delete mode» y `--make` no existen en `mdadm`",
+            "why": "Se crea con `-C`/`--create`; `-F` es follow/monitor; `--grow` y `--misc` existen, pero no crean"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l03-q",
+        "q": "Tus cuatro particiones ya llevan el superbloque md de un array que creaste el mes pasado, y quieres volver a ponerlo en marcha sin destruirlo. ¿Qué modo usas?",
+        "options": [
+          "`--assemble` (`-A`)",
+          "`--create` (`-C`)",
+          "`--grow` (`-G`)",
+          "`--monitor` (`-F`)"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Si los miembros ya tienen superbloque, no se crea el array: se ensambla con `--assemble`/`-A`, que lo activa a partir de esos superbloques.",
+        "whyNot": {
+          "1": "Create escribe superbloques nuevos: es para arrays que aún no existen.",
+          "2": "Grow agranda, encoge o cambia la forma de un array que ya está activo.",
+          "3": "Monitor vigila arrays y avisa de eventos; no pone ninguno en marcha."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l03"
+      }
+    },
+    {
+      "id": "cap05-l04",
+      "title": "/proc/mdstat: el estado del RAID",
+      "concept": "Sabrás comprobar el soporte y el estado del RAID en /proc/mdstat, y cómo se guarda la configuración en mdadm.conf.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Hay un fichero que no está en ningún disco y que te dice, en este momento, cómo está cada RAID de tu máquina.",
+          "visual": {
+            "type": "hook",
+            "text": "Este fichero no está en el disco y sabe cómo va tu RAID",
+            "sub": "Lo publica el kernel, al momento"
+          }
+        },
+        {
+          "say": "Primero, ¿tu sistema admite RAID? Cargas el módulo del nivel seis y miras la línea Personalities: ahí salen los niveles disponibles.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "modprobe raid6",
+                "root": true
+              },
+              {
+                "cmd": "cat /proc/mdstat",
+                "root": true
+              },
+              {
+                "out": "Personalities: [raid6] [raid5] [raid4]"
+              },
+              {
+                "out": "unused devices: <none>"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con el array creado, el mismo fichero lo enseña activo, con su nivel, sus cuatro miembros, el superbloque uno punto dos y chunks de quinientos doce kilobytes.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cat /proc/mdstat",
+                "root": true
+              },
+              {
+                "out": "md0: active raid6 sdi1[3] sdh1[2] sdg1[1] sdf1[0]"
+              },
+              {
+                "out": "2093056 blocks super 1.2 level 6, 512k chunk"
+              },
+              {
+                "note": "Activo · nivel 6 · 4 miembros · chunk de 512 KiB"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El estado está ahí; la configuración, en mdadm.conf. No se crea sola ni se escribe a mano: rediriges al fichero la salida de un escaneo del array.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/mdadm.conf",
+            "lines": [
+              "ARRAY /dev/md0 level=raid6 num-devices=4",
+              "   metadata=1.2 name=localhost.localdomain:0",
+              "   UUID=38edfd0d:45092996:954[...]"
+            ],
+            "highlight": [
+              0
+            ],
+            "note": "Con `mdadm --verbose --detail --scan /dev/md0 >> …`"
+          }
+        },
+        {
+          "say": "La trampa del test: el estado actual del array está en mdstat. Mdadm.conf es configuración, y según la distribución vive en una ruta u otra.",
+          "visual": {
+            "type": "trap",
+            "text": "Estado actual → `/proc/mdstat`. `mdadm.conf` es **configuración**",
+            "why": "`mdadm.conf` va en `/etc/mdadm.conf` o `/etc/mdadm/mdadm.conf` según la distro; `/dev/md0` es el array"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l04-q",
+        "q": "Acabas de instalar `mdadm` y ejecutar `modprobe raid6`. Quieres saber qué niveles RAID admite ya el kernel, pero `/etc/mdadm.conf` no existe. ¿Qué haces?",
+        "options": [
+          "Lo creas a mano copiando un ejemplo del manual",
+          "Ejecutas `mdadm --create` para que lo genere",
+          "Miras la línea `Personalities` de `/proc/mdstat`",
+          "Miras el fichero de dispositivo `/dev/md0`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`/proc/mdstat` lo publica el kernel: su existencia ya indica soporte RAID, y la línea `Personalities` enumera los niveles cargados. Que falte `mdadm.conf` es normal: no se crea solo.",
+        "whyNot": {
+          "0": "Ese fichero es configuración de arrays, no informa de lo que admite el kernel; y no se escribe a mano.",
+          "1": "Crear un array no genera `mdadm.conf`: ni se crea solo ni `mdadm` lo actualiza.",
+          "3": "`/dev/md0` es el dispositivo de un array; ni siquiera existe hasta que creas uno."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l04"
+      }
+    },
+    {
+      "id": "cap05-l05",
+      "title": "--detail o --examine",
+      "concept": "Sabrás cuándo preguntar al array con --detail y cuándo a un disco con --examine, por ejemplo antes de añadir un repuesto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tienes una partición suelta y quieres saber a qué RAID pertenece. Si se lo preguntas a un array, solo te enteras si aciertas de array.",
+          "visual": {
+            "type": "hook",
+            "text": "¿A qué RAID pertenece este disco? Al array no le preguntes",
+            "sub": "Se le pregunta al propio disco"
+          }
+        },
+        {
+          "say": "Detail recibe un array y te cuenta su estado. Examine recibe un disco o una partición, lee su superbloque y te dice a qué array pertenece.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "--detail",
+              "points": [
+                "Le pasas el **array**: `/dev/md0`",
+                "Nivel, estado, miembros, repuestos",
+                "Solo ves los discos de **ese** array"
+              ]
+            },
+            "right": {
+              "title": "--examine",
+              "points": [
+                "Le pasas un **disco**: `/dev/sdc1`",
+                "Lee su superbloque md",
+                "Dice a qué array pertenece"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Si el disco no es de nadie, examine lo dice claro: no encuentra superbloque. Ese disco está libre para usarlo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mdadm --misc --examine /dev/sde1",
+                "root": true
+              },
+              {
+                "out": "mdadm: No md superblock detected on /dev/sde1."
+              }
+            ]
+          }
+        },
+        {
+          "say": "Por eso es el primer paso para añadir un repuesto: compruebas que está libre y, en modo manage, lo añades en caliente. Si falla un miembro, entra solo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mdadm --manage --add /dev/md0 /dev/sde1",
+                "root": true
+              },
+              {
+                "out": "mdadm: added /dev/sde1"
+              },
+              {
+                "cmd": "mdadm --misc --detail /dev/md0 | grep Spare",
+                "root": true
+              },
+              {
+                "out": "Spare Devices : 1"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: detail sobre md cero solo te sirve si ya sabes que el disco está ahí. Para preguntar por un disco, examine sobre ese disco.",
+          "visual": {
+            "type": "trap",
+            "text": "¿A qué array pertenece `/dev/sdc1`? → `--examine /dev/sdc1`",
+            "why": "`--detail /dev/md0` solo lo confirma si ya sabías que estaba en `md0`; si está en otro array, no lo verás"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l05-q",
+        "q": "Vas a añadir `/dev/sdk1` como repuesto a `/dev/md0`, pero no recuerdas si ya la usaste en otro array. ¿Qué compruebas primero?",
+        "options": [
+          "`mdadm --detail /dev/md0`",
+          "`mdadm --manage --add /dev/md0 /dev/sdk1`",
+          "`cat /etc/mdadm.conf`",
+          "`mdadm --examine /dev/sdk1`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`--examine` lee el superbloque md de la propia partición: si pertenece a algún array te dice a cuál; si no, responde «No md superblock detected».",
+        "whyNot": {
+          "0": "Solo enseña los miembros de `md0`; si `sdk1` está en otro array, no lo verás.",
+          "1": "Eso ya la añade: es justo lo que querías comprobar antes de hacer.",
+          "2": "`mdadm` no actualiza ese fichero automáticamente: puede estar desfasado o no existir."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l05"
+      }
+    },
+    {
+      "id": "cap05-l06",
+      "title": "Eliminar un array: parar y borrar superbloques",
+      "concept": "Sabrás los dos pasos para eliminar un array RAID: pararlo y borrar el superbloque de cada miembro.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Para eliminar un RAID no hace falta borrar ni un byte de datos. Basta con quitarle a cada disco una ficha diminuta.",
+          "visual": {
+            "type": "hook",
+            "text": "Eliminar un RAID sin borrar ni un byte de datos",
+            "sub": "Basta con quitar una ficha de cada disco"
+          }
+        },
+        {
+          "say": "Esa ficha es el superbloque md: mdadm lo escribe en todos los miembros al crear el array. Mientras exista, el disco sigue diciendo que es de ese array.",
+          "visual": {
+            "type": "fact",
+            "big": "superbloque",
+            "label": "La ficha que `mdadm` escribe en **cada** miembro",
+            "sub": "Mientras exista, el disco «pertenece» a su array"
+          }
+        },
+        {
+          "say": "Primero copias lo que quieras salvar. Después paras el array en modo manage, borras el superbloque de cada miembro y actualizas mdadm.conf.",
+          "visual": {
+            "type": "flow",
+            "title": "Eliminar un array",
+            "steps": [
+              {
+                "label": "Copia lo que quieras"
+              },
+              {
+                "label": "Parar el array",
+                "sub": "`mdadm --manage --stop /dev/md0`"
+              },
+              {
+                "label": "Borrar superbloques",
+                "sub": "`mdadm --zero-superblock` en cada miembro"
+              },
+              {
+                "label": "Actualizar mdadm.conf",
+                "sub": "Ese array ya no existe"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Los superbloques se borran de uno en uno o de varios a la vez. Sin superbloque, las particiones quedan libres para otro array u otro uso.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mdadm --manage --stop /dev/md0",
+                "root": true
+              },
+              {
+                "out": "mdadm: stopped /dev/md0"
+              },
+              {
+                "cmd": "mdadm --zero-superblock /dev/sde1",
+                "root": true
+              },
+              {
+                "cmd": "mdadm --zero-superblock /dev/sdf1 /dev/sdg1 /dev/sdh1",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el test te ofrecen borrar los datos, encoger el array o monitorizarlo. Nada de eso: parar el array, borrar superbloques, y listo.",
+          "visual": {
+            "type": "trap",
+            "text": "Para eliminar un array **no** hay que borrar los datos de los discos",
+            "why": "Basta con pararlo (`--stop`) y borrar los superbloques (`--zero-superblock`); encogerlo o vigilarlo no sirve"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l06-q",
+        "q": "Paraste `/dev/md1` para reutilizar sus tres particiones, pero al reiniciar el sistema vuelve a ensamblarlo con ellas. ¿Qué te faltó?",
+        "options": [
+          "Borrar el superbloque md de cada partición",
+          "Desmontar el array antes de pararlo",
+          "Encogerlo con `--grow` hasta dejarlo vacío",
+          "Vigilarlo con `mdadm --monitor`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Mientras cada miembro conserve su superbloque md, el kernel y `mdadm` lo reconocen como parte del array. `--zero-superblock` borra esa ficha y deja la partición libre.",
+        "whyNot": {
+          "1": "Desmontar es previo, pero no impide que el array se reconozca de nuevo al arrancar.",
+          "2": "Grow cambia tamaño o forma de un array vivo; no sirve para eliminarlo.",
+          "3": "Monitor solo avisa de eventos; no cambia nada en los discos."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap05-l06"
+      }
+    },
+    {
+      "id": "cap05-l07",
+      "title": "hdparm y sdparm",
+      "concept": "Sabrás en qué discos sirve hdparm, qué muestran sus opciones -I y -W, y qué hace sdparm sin opciones.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "A sdparm lo llaman el hdparm de los discos SCSI. Pues no lo es, y en el test esa confusión cuesta puntos.",
+          "visual": {
+            "type": "hook",
+            "text": "Le llaman «el hdparm de SCSI» y no lo es",
+            "sub": "Dos herramientas, dos formas de trabajar"
+          }
+        },
+        {
+          "say": "Hdparm nació para discos PATA y unidades ópticas ATAPI. También maneja SATA, e incluso algunos SCSI, si admiten la traducción de comandos SAT.",
+          "visual": {
+            "type": "list",
+            "title": "Dónde funciona `hdparm`",
+            "items": [
+              "PATA",
+              "ATAPI (unidades ópticas)",
+              "SATA",
+              "SCSI, solo si admite **SAT**, y con algunas opciones"
+            ]
+          }
+        },
+        {
+          "say": "Con la i mayúscula lee la información del propio disco, más precisa que la minúscula. La uve doble sola muestra la caché de escritura; con un valor, la cambia.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "hdparm -I /dev/sde",
+                "root": true
+              },
+              {
+                "note": "`-I`: del propio disco · `-i`: lo visto al arrancar"
+              },
+              {
+                "cmd": "hdparm -W /dev/sde",
+                "root": true
+              },
+              {
+                "out": "write-caching =  1 (on)"
+              },
+              {
+                "cmd": "hdparm -W 0 /dev/sda",
+                "root": true
+              },
+              {
+                "note": "Con parámetro, la cambia: aquí la apaga"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Sdparm es otra cosa: lee las tablas VPD del disco SCSI, puede pararle el giro, y sin ninguna opción te enseña los parámetros de modo comunes.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "hdparm",
+              "points": [
+                "PATA, ATAPI, SATA (SCSI con SAT)",
+                "`-I`, `-W`, `-t` y `-T` (pruebas)",
+                "Sin valor muestra; con valor cambia"
+              ]
+            },
+            "right": {
+              "title": "sdparm",
+              "points": [
+                "Discos **SCSI**: tablas **VPD**",
+                "Sin opciones: parámetros de modo comunes",
+                "Puede parar el giro o tocar la caché"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: la opción all suena a todo, pero muestra los campos reconocidos. Y un comando show no existe. Los comunes salen sin opciones.",
+          "visual": {
+            "type": "trap",
+            "text": "`sdparm --all` no da los parámetros de modo comunes",
+            "why": "Esos salen **sin opciones**; `--all` muestra los campos reconocidos y `--command show` no existe"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l07-q",
+        "q": "Quieres saber si la caché de escritura del disco SATA `/dev/sdb` está activada, sin cambiar nada. ¿Qué ejecutas?",
+        "options": [
+          "`hdparm -W 0 /dev/sdb`",
+          "`hdparm -W /dev/sdb`",
+          "`sdparm --command show /dev/sdb`",
+          "`hdparm -T /dev/sdb`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Muchas opciones de `hdparm` solas muestran el ajuste y con un valor lo cambian: `-W` sin parámetro enseña `write-caching = 1 (on)` u `0 (off)`.",
+        "whyNot": {
+          "0": "Con el parámetro 0 no consulta: apaga la caché de escritura.",
+          "2": "`show` no es un comando válido de `sdparm`.",
+          "3": "`-T` mide la velocidad de lectura de caché; no dice si la caché de escritura está activa."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l07"
+      }
+    },
+    {
+      "id": "cap05-l08",
+      "title": "iSCSI: target, initiator e IQN",
+      "concept": "Sabrás qué papel tienen target e initiator en iSCSI y qué identifica un IQN.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este disco está en otra máquina, al otro lado de la red, y tu Linux lo ve como si estuviera enchufado dentro de la caja.",
+          "visual": {
+            "type": "hook",
+            "text": "Este disco está en otra máquina y tu Linux lo ve dentro",
+            "sub": "Comandos SCSI viajando por la red"
+          }
+        },
+        {
+          "say": "iSCSI mete comandos SCSI dentro de TCP IP. El que ofrece el disco es el target, el servidor. El que lo usa es el initiator, el cliente.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Target",
+              "points": [
+                "Sistema **remoto** que **ofrece** el disco",
+                "El servidor",
+                "Escucha en el puerto **3260**"
+              ]
+            },
+            "right": {
+              "title": "Initiator",
+              "points": [
+                "Sistema **local** que **usa** el disco",
+                "El cliente",
+                "Lo ve como un disco SCSI local"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Para nombrarlo se usa el IQN: la fecha en que se registró el dominio, el dominio escrito al revés y, tras los dos puntos, un nombre único para el disco.",
+          "visual": {
+            "type": "anatomy",
+            "command": "iqn.2016-02.com.example.server07:iscsidisk1",
+            "parts": [
+              {
+                "token": "iqn",
+                "label": "iSCSI Qualified Name"
+              },
+              {
+                "token": "2016-02",
+                "label": "año-mes de registro del dominio"
+              },
+              {
+                "token": "com.example.server07",
+                "label": "`server07.example.com` **al revés**"
+              },
+              {
+                "token": "iscsidisk1",
+                "label": "nombre único del disco"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ojo, que hay más identificadores. El LUN numera los discos dentro del target, empezando en cero. El WWID viene grabado de fábrica. Ninguno señala también al servidor.",
+          "visual": {
+            "type": "table",
+            "title": "¿Qué identifica cada uno?",
+            "headers": [
+              "Nombre",
+              "Identifica"
+            ],
+            "rows": [
+              [
+                "IQN",
+                "Target **y** su disco"
+              ],
+              [
+                "LUN",
+                "Disco; empieza en 0"
+              ],
+              [
+                "WWID = WWN",
+                "Disco, de fábrica"
+              ],
+              [
+                "scsi_id",
+                "Es un comando"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "La pregunta de examen: ¿qué nombre identifica a la vez el servidor target y el disco que ofrece? El IQN, y solo el IQN.",
+          "visual": {
+            "type": "trap",
+            "text": "Target **y** disco a la vez → **IQN**",
+            "why": "WWID/WWN y LUN identifican solo el disco; `scsi_id` es un comando que genera un ID, no un identificador"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l08-q",
+        "q": "Un servidor ofrece el disco `iqn.2019-05.es.ua.almacen:discodatos`. ¿Cuál es el nombre de dominio de ese servidor target?",
+        "options": [
+          "`es.ua.almacen`",
+          "`discodatos.ua.es`",
+          "`almacen.ua.es`",
+          "`ua.es.almacen`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "En el IQN el dominio del servidor va escrito al revés entre la fecha y los dos puntos: `es.ua.almacen` se lee `almacen.ua.es`.",
+        "whyNot": {
+          "0": "Así es como aparece dentro del IQN: escrito al revés.",
+          "1": "`discodatos` va tras los dos puntos: es el nombre único del disco, no parte del dominio.",
+          "3": "El orden se invierte entero: hay que leerlo de derecha a izquierda."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l08"
+      }
+    },
+    {
+      "id": "cap05-l09",
+      "title": "iscsiadm: descubrir y entrar",
+      "concept": "Sabrás descubrir un target con iscsiadm, iniciar sesión en él y dónde quedan los registros del descubrimiento.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Solo con preguntar qué discos ofrece un servidor iSCSI, tu cliente ya ha escrito dos ficheros que te conviene recordar.",
+          "visual": {
+            "type": "hook",
+            "text": "Solo preguntas qué discos hay y ya has escrito dos ficheros",
+            "sub": "El descubrimiento deja rastro"
+          }
+        },
+        {
+          "say": "Primero, descubrir: modo discovery, tipo SendTargets, que pide la lista de discos, y el portal, que es la IP del servidor. Te devuelve el IQN disponible.",
+          "visual": {
+            "type": "terminal",
+            "title": "En el initiator",
+            "lines": [
+              {
+                "cmd": "iscsiadm -m discovery -t st -p 192.168.56.103",
+                "root": true
+              },
+              {
+                "out": "192.168.56.103:3260,1 iqn.2016-02.[...]:iscsidisk1"
+              },
+              {
+                "note": "`-m` modo · `-t st` SendTargets · `-p` portal"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ese paso crea dos registros persistentes: send targets guarda la dirección del servidor, y nodes, el IQN del disco.",
+          "visual": {
+            "type": "list",
+            "title": "Registros del descubrimiento",
+            "items": [
+              "`/var/lib/iscsi/send_targets` → IP del target",
+              "`/var/lib/iscsi/nodes` → IQN del disco"
+            ]
+          }
+        },
+        {
+          "say": "Luego, modo node: el disco por su IQN, el servidor y la ele de login. Con el modo session lo compruebas: el disco remoto ya es un sdj más.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "iscsiadm -m node -T <IQN> -p 192.168.56.103 -l",
+                "root": true
+              },
+              {
+                "out": "Login to [...] successful."
+              },
+              {
+                "cmd": "iscsiadm -m session -P3",
+                "root": true
+              },
+              {
+                "out": "Attached scsi disk sdj   State: running"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el fichero de configuración del demonio iscsid no guarda descubrimientos. Esos van a send targets y a nodes.",
+          "visual": {
+            "type": "trap",
+            "text": "`/etc/iscsi/iscsid.conf` no guarda los descubrimientos",
+            "why": "Es la configuración de `iscsid` (CHAP, `discovery.*`); los registros van a `/var/lib/iscsi/nodes` y `send_targets`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l09-q",
+        "q": "Desde el cliente quieres ver qué discos ofrece el servidor `10.0.0.5` antes de conectarte a ninguno. ¿Qué ejecutas?",
+        "options": [
+          "`iscsiadm -m node -p 10.0.0.5 -l`",
+          "`iscsiadm -m discovery -t st -p 10.0.0.5`",
+          "`iscsiadm -m session -P3`",
+          "`targetcli`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "El modo `discovery` con tipo `st` (SendTargets) le pide al portal la lista de discos que ofrece, y deja los registros en `send_targets` y `nodes`.",
+        "whyNot": {
+          "0": "Eso es el login a un nodo, el paso posterior; además le falta el IQN con `-T`.",
+          "2": "Muestra las sesiones ya abiertas; todavía no tienes ninguna.",
+          "3": "Es la consola del lado servidor (target), no del cliente."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l09"
+      }
+    },
+    {
+      "id": "cap05-l10",
+      "title": "LVM: PV, VG y LV",
+      "concept": "Sabrás qué son PV, VG y LV, con qué comando se crea cada uno y cómo se nombran las utilidades de LVM.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu partición de datos se queda sin sitio y le sumas un disco nuevo sin reparticionar nada. Eso es lo que te da LVM.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu partición se llena y le sumas otro disco sin reparticionar",
+            "sub": "Así trabaja LVM"
+          }
+        },
+        {
+          "say": "Piensa en botellas, garrafa y vasos. Cada partición sin usar se convierte en PV, la botella. Los PV se vacían en un VG, la garrafa. Y de ahí sirves LV, los vasos.",
+          "visual": {
+            "type": "flow",
+            "title": "De partición a volumen",
+            "steps": [
+              {
+                "label": "Partición sin usar"
+              },
+              {
+                "label": "PV",
+                "sub": "`pvcreate /dev/sdj1`"
+              },
+              {
+                "label": "VG: el pool",
+                "sub": "`vgcreate vg00 /dev/sdj1 /dev/sdk1`"
+              },
+              {
+                "label": "LV",
+                "sub": "`lvcreate -L 2g vg00` → `/dev/vg00/lvol0`"
+              },
+              {
+                "label": "mkfs y mount",
+                "sub": "Como una partición normal"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Al crear el grupo, lo compruebas con vgdisplay: tamaño total, número de PV y tamaño de extent, cuatro mebibytes por defecto.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "vgcreate vg00 /dev/sdj1 /dev/sdk1 /dev/sdl1 /dev/sdm1",
+                "root": true
+              },
+              {
+                "out": "Volume group \"vg00\" successfully created"
+              },
+              {
+                "cmd": "vgdisplay vg00",
+                "root": true
+              },
+              {
+                "out": "Cur PV      4"
+              },
+              {
+                "out": "VG Size     3.98 GiB"
+              },
+              {
+                "out": "PE Size     4.00 MiB"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La regla de oro: el prefijo dice sobre qué actúa. Pe uve para volúmenes físicos, uve ge para grupos, ele uve para volúmenes lógicos.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Acción",
+              "PV",
+              "VG",
+              "LV"
+            ],
+            "rows": [
+              [
+                "Crear",
+                "pvcreate",
+                "vgcreate",
+                "lvcreate"
+              ],
+              [
+                "Ver atributos",
+                "pvdisplay",
+                "vgdisplay",
+                "lvdisplay"
+              ],
+              [
+                "Listar",
+                "pvscan",
+                "vgscan",
+                "lvscan"
+              ],
+              [
+                "Renombrar",
+                "—",
+                "vgrename",
+                "lvrename"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Y la trampa clásica: para cambiar el nombre de un LV se usa lvrename. Lvremove lo borra, y lvconvert cambia su diseño.",
+          "visual": {
+            "type": "trap",
+            "text": "Renombrar un LV → `lvrename`, no `lvremove`",
+            "why": "`lvremove` lo **borra**; `lvconvert` cambia su diseño; `lvs` solo muestra; `lvmchange` está obsoleto"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l10-q",
+        "q": "Tienes tres grupos de volúmenes y quieres una lista de todos los LV de todos ellos. Siguiendo la regla de los prefijos, ¿qué utilidad usas?",
+        "options": [
+          "`vgscan`",
+          "`pvscan`",
+          "`vgdisplay`",
+          "`lvscan`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Lo que empieza por `lv` actúa sobre LV, y `lvscan` lista los LV de todos los VG.",
+        "whyNot": {
+          "0": "Empieza por `vg`: lista grupos de volúmenes, no volúmenes lógicos.",
+          "1": "Empieza por `pv`: lista los volúmenes físicos.",
+          "2": "Muestra los atributos de los VG, no la lista de sus LV."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l10"
+      }
+    },
+    {
+      "id": "cap05-l11",
+      "title": "PE y LE: el LV crece con extents del VG",
+      "concept": "Sabrás qué son PE y LE, cuándo se fija el tamaño de PE y en qué orden se amplía un LV.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Creas un PV, lo miras con pvdisplay, y dice que su tamaño de extent es cero. No es un error: todavía no lo ha decidido nadie.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu PV recién creado dice «PE Size 0»",
+            "sub": "Y no es ningún error"
+          }
+        },
+        {
+          "say": "LVM reparte el espacio en baldosas fijas, los physical extents. Su tamaño no se decide al crear el PV, sino al meterlo en un VG.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "pvdisplay /dev/sdk1",
+                "root": true
+              },
+              {
+                "out": "PV Name    /dev/sdk1"
+              },
+              {
+                "out": "VG Name"
+              },
+              {
+                "out": "PE Size    0"
+              },
+              {
+                "note": "Aún no está en ningún VG: PE sin fijar"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Por defecto mide cuatro mebibytes, y se elige con la opción ese de vgcreate. Los LV están hechos de logical extents, y cada uno se mapea a un PE del grupo.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "PE · physical extent",
+              "points": [
+                "Bloque **mínimo** asignable en un PV",
+                "Se fija al **añadir el PV al VG**",
+                "Por defecto **4 MiB**; se elige con `-s`"
+              ]
+            },
+            "right": {
+              "title": "LE · logical extent",
+              "points": [
+                "Los **LV** están hechos de LE",
+                "Cada LE se **mapea** a un PE del VG",
+                "Accedes sin saber dónde está el PE"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Un LV solo crece con PE libres de su grupo. Si no quedan, creas un PV, lo añades al VG con vgextend, y entonces amplías el LV con lvextend.",
+          "visual": {
+            "type": "flow",
+            "title": "Ampliar un LV sin espacio libre",
+            "steps": [
+              {
+                "label": "pvcreate /dev/sdn1",
+                "sub": "La partición nueva, como PV"
+              },
+              {
+                "label": "vgextend vg00 /dev/sdn1",
+                "sub": "El pool gana PE libres"
+              },
+              {
+                "label": "lvextend -L 4g …",
+                "sub": "`-L` = nuevo tamaño **total**"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa del test: el tamaño de PE no se fija al designar el PV con pvcreate, sino al añadirlo a un grupo.",
+          "visual": {
+            "type": "trap",
+            "text": "El tamaño de PE **no** se fija con `pvcreate`",
+            "why": "Se fija al añadir el PV a un VG (`vgcreate`, opción `-s`); por eso `pvdisplay` muestra `PE Size 0`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l11-q",
+        "q": "El LV `/dev/vg00/lvol0` mide 2 GiB y `vg00` no tiene PE libres. Ya has ejecutado `pvcreate /dev/sdn1`. ¿Qué toca ahora?",
+        "options": [
+          "`vgextend vg00 /dev/sdn1`",
+          "`lvextend -L 4g /dev/vg00/lvol0`",
+          "`vgcreate vg00 /dev/sdn1`",
+          "`lvcreate -L 4g vg00`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "El orden es PV → VG → LV: con `vgextend` el nuevo PV entra en `vg00` y aporta PE libres; después `lvextend -L 4g` ya puede ampliar el LV.",
+        "whyNot": {
+          "1": "Todavía no: el VG no tiene PE libres, así que el LV no puede crecer.",
+          "2": "`vgcreate` crea un grupo nuevo; `vg00` ya existe y hay que ampliarlo.",
+          "3": "Crearía otro LV (y tampoco hay espacio), no amplía `lvol0`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l11"
+      }
+    },
+    {
+      "id": "cap05-l12",
+      "title": "Snapshots: una foto que no copia nada",
+      "concept": "Sabrás cómo funciona un snapshot LVM copy-on-write, cómo se crea y cómo se elimina.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Haces una foto instantánea de un volumen entero, con todos sus datos, y no se copia ni uno solo.",
+          "visual": {
+            "type": "hook",
+            "text": "Fotografías un volumen entero y no se copia ni un dato",
+            "sub": "Snapshot copy-on-write"
+          }
+        },
+        {
+          "say": "Al crearlo solo guarda metadatos, por eso es instantáneo. Después, cada vez que un dato del original va a cambiar, antes copia el dato viejo al snapshot.",
+          "visual": {
+            "type": "flow",
+            "title": "Copy-on-write",
+            "steps": [
+              {
+                "label": "Creas el snapshot",
+                "sub": "Solo metadatos: instantáneo"
+              },
+              {
+                "label": "Va a cambiar un dato",
+                "sub": "En el LV original"
+              },
+              {
+                "label": "Antes se copia el viejo",
+                "sub": "El dato antiguo pasa al snapshot"
+              },
+              {
+                "label": "La foto sigue fija",
+                "sub": "Ocupa solo lo modificado"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Se crea con lvcreate y la opción ese, de snapshot: un nombre, un espacio reservado y, al final, el LV que fotografías.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "lvcreate -L 500m -s -n backup_snapshot /dev/vg00/lvol0",
+                "root": true
+              },
+              {
+                "out": "Logical volume \"backup_snapshot\" created."
+              },
+              {
+                "note": "`-s` snapshot · `-n` nombre · `-L` espacio reservado"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Y es un LV más: aparece en lvdisplay, se puede montar y admite lectura y escritura. Eso sí, si se llena, queda inservible.",
+          "visual": {
+            "type": "list",
+            "title": "Un snapshot…",
+            "items": [
+              "Es un **LV**: aparece en `lvdisplay`",
+              "Es de **lectura y escritura**",
+              "Se puede **montar**",
+              "Si se llena, queda inutilizable: vigílalo con `lvs`"
+            ]
+          }
+        },
+        {
+          "say": "Uso típico: lo montas, haces el backup sin parar las aplicaciones, lo desmontas y lo eliminas con lvremove. Siempre desmontar antes.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mount -o ro -t ext4 /dev/vg00/backup_snapshot Temp",
+                "root": true
+              },
+              {
+                "note": "… copia de seguridad desde Temp …"
+              },
+              {
+                "cmd": "umount /dev/vg00/backup_snapshot",
+                "root": true
+              },
+              {
+                "cmd": "lvremove /dev/vg00/backup_snapshot",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no es de solo lectura, no copia los datos al crearse y no se crea con vgcreate.",
+          "visual": {
+            "type": "trap",
+            "text": "Un snapshot **no** es de solo lectura ni copia los datos al crearse",
+            "why": "Es un LV de lectura y escritura que guarda metadatos y lo que va cambiando; se crea con `lvcreate -s`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap05-l12-q",
+        "q": "Intentas eliminar el snapshot `/dev/vg00/snap1`, que está montado en `/mnt/snap`, y `lvremove` responde «contains a filesystem in use». ¿Qué haces?",
+        "options": [
+          "Borras el grupo entero con `vgremove vg00`",
+          "Lo desmontas y repites el `lvremove`",
+          "Lo fusionas antes con `lvconvert --merge`",
+          "Lo reduces a cero con `lvreduce`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`lvremove` sirve para cualquier LV, snapshots incluidos, pero el LV no puede estar en uso: primero `umount`, luego `lvremove`.",
+        "whyNot": {
+          "0": "Eliminarías todos los LV del grupo, no solo el snapshot.",
+          "2": "Merge vuelca los cambios del snapshot en el original: no es lo que pides.",
+          "3": "`lvreduce` encoge un LV y puede destruir datos; no lo elimina."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap05-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap05-t01",
+      "q": "En un array RAID, ¿qué técnica trocea cada fichero y reparte los trozos entre los discos para leer y escribir en paralelo?",
+      "options": [
+        "Mirroring",
+        "Paridad",
+        "Striping",
+        "Spare drive"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Striping (franjas) divide cada fichero en chunks y los reparte entre los discos: lecturas y escrituras en paralelo, más rápidas.",
+      "whyNot": {
+        "0": "Mirroring escribe lo mismo en dos discos; no trocea.",
+        "1": "La paridad es un checksum para reconstruir datos, no un reparto de trozos.",
+        "3": "Un spare es un disco de repuesto que no participa hasta que falla un miembro."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap05-l01"
+    },
+    {
+      "id": "cap05-t02",
+      "q": "Muere un disco de un array que usa paridad. ¿Cómo se recuperan los datos que tenía?",
+      "options": [
+        "Se calculan con los discos buenos y la paridad",
+        "Se copian tal cual desde el disco espejo",
+        "Se restauran desde el fichero `mdadm.conf`",
+        "No se recuperan: la paridad solo avisa del error"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La paridad es un checksum calculado sobre los datos: con lo que queda en los discos buenos y ese checksum se deduce lo que había en el disco caído.",
+      "whyNot": {
+        "1": "Eso sería mirroring; la paridad no guarda una copia completa.",
+        "2": "`mdadm.conf` guarda la configuración del array, no datos.",
+        "3": "La paridad sirve precisamente para reconstruir lo perdido."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l01"
+    },
+    {
+      "id": "cap05-t03",
+      "q": "Diseñas el almacenamiento de un servidor y solo aceptas estructuras RAID que sigan funcionando cuando muere un disco. ¿Cuáles te valen? (Marca todas las correctas)",
+      "options": [
+        "RAID 5",
+        "RAID 0",
+        "RAID 6",
+        "RAID 1",
+        "RAID 10"
+      ],
+      "answer": [
+        0,
+        2,
+        3,
+        4
+      ],
+      "why": "RAID 1 y 10 tienen espejo; RAID 5 y 6 tienen paridad (simple y doble). Todos toleran al menos la caída de un disco.",
+      "whyNot": {
+        "1": "RAID 0 solo hace striping: sin espejo ni paridad, un disco caído arrastra todo el array."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l02"
+    },
+    {
+      "id": "cap05-t04",
+      "q": "En la ficha de una cabina de discos pone «disk striping with double parity». ¿Qué nivel RAID describe?",
+      "options": [
+        "RAID 5",
+        "RAID 10",
+        "RAID 0",
+        "RAID 6"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "RAID 6 escribe cada trozo de paridad dos veces, en discos distintos: striping con doble paridad.",
+      "whyNot": {
+        "0": "RAID 5 es striping con paridad simple.",
+        "1": "RAID 10 es «disk mirroring and striping»: espejo, no paridad.",
+        "2": "RAID 0 es striping a secas, sin paridad."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l02"
+    },
+    {
+      "id": "cap05-t05",
+      "q": "¿Cuántos discos necesita como mínimo un array RAID 5?",
+      "options": [
+        "Dos",
+        "Tres",
+        "Cuatro",
+        "Cinco"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "RAID 5 reparte datos y paridad entre todos los discos y necesita al menos 3.",
+      "whyNot": {
+        "0": "Dos es el mínimo de RAID 0 o RAID 1.",
+        "2": "Cuatro es el mínimo de RAID 6 y de RAID 10.",
+        "3": "No hay ningún nivel del tema que pida cinco como mínimo."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap05-l02"
+    },
+    {
+      "id": "cap05-t06",
+      "q": "Lanzas `mdadm --monitor` sobre un array RAID 0. ¿Qué ocurre?",
+      "options": [
+        "Lo revisa cada 60 segundos, como a cualquier array",
+        "Recibes un evento `DegradedArray`",
+        "Recibes al instante un evento `DeviceDisappeared`",
+        "Lo convierte a RAID 1 para poder vigilarlo"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El RAID 0 no tiene tolerancia a fallos y queda fuera del modo monitor de `mdadm`: si lo intentas, llega inmediatamente `DeviceDisappeared`.",
+      "whyNot": {
+        "0": "Eso es lo normal en arrays con tolerancia a fallos; el RAID 0 queda fuera.",
+        "1": "`DegradedArray` avisa de un array nuevo al que parece faltarle un miembro.",
+        "3": "El modo monitor solo vigila y avisa; nunca cambia el nivel."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap05-l02"
+    },
+    {
+      "id": "cap05-t07",
+      "q": "Una lista de supuestos modos de `mdadm` incluye uno inventado. ¿Cuál?",
+      "options": [
+        "manage",
+        "grow",
+        "follow",
+        "delete"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "No hay modo delete: un array se elimina parándolo (`--manage --stop`) y borrando superbloques (`--zero-superblock`).",
+      "whyNot": {
+        "0": "Existe: `--manage` gestiona los miembros de un array.",
+        "1": "Existe: `--grow` agranda, encoge o cambia la forma del array.",
+        "2": "Existe: `--follow` (o `--monitor`) vigila los arrays."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l03"
+    },
+    {
+      "id": "cap05-t08",
+      "q": "¿Qué opción pone a `mdadm` en el modo que crea un array nuevo y escribe los superbloques?",
+      "options": [
+        "`-F`",
+        "`-C`",
+        "`--make`",
+        "`--grow`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`-C` (o `--create`) es el modo create: escribe los superbloques en los miembros y arranca el array.",
+      "whyNot": {
+        "0": "`-F` es follow/monitor: vigila arrays.",
+        "2": "`--make` no existe en `mdadm`.",
+        "3": "Grow cambia un array existente; no lo crea."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l03"
+    },
+    {
+      "id": "cap05-t09",
+      "q": "En `mdadm -C /dev/md0 -l 6 -n 4 /dev/sdf1 /dev/sdg1 /dev/sdh1 /dev/sdi1`, ¿qué indica `-n 4`?",
+      "options": [
+        "El número de discos activos del array",
+        "Que el array será un RAID de nivel 4",
+        "El número de discos de repuesto",
+        "El tamaño del chunk en kilobytes"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-n` equivale a `--raid-devices=`: el número de discos activos del array.",
+      "whyNot": {
+        "1": "El nivel lo da `-l`: aquí `-l 6`, RAID 6.",
+        "2": "Los repuestos se indican con `-x` o `--spare-devices=`.",
+        "3": "El chunk se indica con `-c` o `--chunk=`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l03"
+    },
+    {
+      "id": "cap05-t10",
+      "q": "Has cargado el módulo con `modprobe raid6`. ¿Dónde compruebas que el sistema admite RAID por software?",
+      "options": [
+        "En `/dev/md0`",
+        "En `/etc/mdadm/mdadm.conf`",
+        "En `/proc/mdstat`",
+        "En `/dev/mapper`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Si existe `/proc/mdstat` hay soporte RAID, y su línea `Personalities` enumera los niveles cargados (tras `raid6` aparecen 6, 5 y 4).",
+      "whyNot": {
+        "0": "`/dev/md0` es el fichero de dispositivo de un array, no un informe de soporte.",
+        "1": "Es configuración de arrays; no se crea solo ni informa del soporte del kernel.",
+        "3": "Es el directorio de los dispositivos del Device Mapper."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t11",
+      "q": "Quieres ver ahora mismo si tus arrays están activos y con qué miembros. ¿Qué fichero lees?",
+      "options": [
+        "`/etc/mdadm.conf`",
+        "`/etc/fstab`",
+        "`/etc/sysctl.conf`",
+        "`/proc/mdstat`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`/proc/mdstat` lo publica el kernel con el estado actual de cada array: activo, nivel, miembros y chunk.",
+      "whyNot": {
+        "0": "Es configuración y `mdadm` no la actualiza sola: no refleja el estado actual.",
+        "1": "Indica qué se monta en el arranque, no el estado del RAID.",
+        "2": "Es la configuración persistente de `sysctl`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t12",
+      "q": "¿Cuál es la forma recomendada de añadir los datos de un array a `mdadm.conf`?",
+      "options": [
+        "Redirigir la salida de `mdadm --verbose --detail --scan`",
+        "Escribir la línea `ARRAY` a mano con un editor",
+        "Copiar dentro la salida de `cat /proc/mdstat`",
+        "Nada: `mdadm` lo actualiza al crear el array"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Con `mdadm --verbose --detail --scan /dev/md0 >> /etc/mdadm.conf` se añade la línea `ARRAY` sin errores de tecleo.",
+      "whyNot": {
+        "1": "Se desaconseja: es fácil equivocarse tecleando UUID y dispositivos.",
+        "2": "`/proc/mdstat` es estado, no tiene el formato de `mdadm.conf`.",
+        "3": "No se crea solo ni `mdadm` lo actualiza automáticamente."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l04"
+    },
+    {
+      "id": "cap05-t13",
+      "q": "Encuentras `/dev/sdc1` en un servidor con tres arrays y no sabes a cuál pertenece. ¿Qué ejecutas?",
+      "options": [
+        "`mdadm --misc --detail /dev/md0`",
+        "`mdadm --detail --scan /dev/md0`",
+        "`mdadm --misc --examine /dev/sdc1`",
+        "`mdadm --monitor --help`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`--examine` se aplica al disco: lee su superbloque md y dice a qué array pertenece.",
+      "whyNot": {
+        "0": "Solo te sirve si ya sabes que está en `md0`; si está en otro array, no lo ves.",
+        "1": "Escanea `md0`: mismo problema si el disco pertenece a otro array.",
+        "3": "Muestra la ayuda del modo monitor."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l05"
+    },
+    {
+      "id": "cap05-t14",
+      "q": "Quieres añadir en caliente `/dev/sde1` como repuesto de `/dev/md0`. ¿Qué comando usas?",
+      "options": [
+        "`mdadm --grow --add /dev/md0 /dev/sde1`",
+        "`mdadm --manage --add /dev/md0 /dev/sde1`",
+        "`mdadm --assemble /dev/md0 /dev/sde1`",
+        "`mdadm --create --add /dev/md0 /dev/sde1`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El modo `--manage` gestiona los miembros de un array; con `--add` el disco entra como repuesto y `Spare Devices` sube a 1.",
+      "whyNot": {
+        "0": "Grow cambia el tamaño o la forma; los miembros se gestionan en modo manage.",
+        "2": "Assemble activa un array a partir de miembros que ya tienen superbloque.",
+        "3": "Create es para crear un array nuevo, no para ampliar uno."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l05"
+    },
+    {
+      "id": "cap05-t15",
+      "q": "Vas a deshacer un array RAID que ya está desmontado para reutilizar sus particiones. ¿Qué pasos son necesarios? (Marca todas las correctas)",
+      "options": [
+        "Borrar el superbloque md de cada miembro",
+        "Borrar todos los datos de los discos",
+        "Parar el array",
+        "Encogerlo antes con `--grow`",
+        "Vigilarlo con `--monitor`"
+      ],
+      "answer": [
+        0,
+        2
+      ],
+      "why": "Se para el array (`mdadm --manage --stop`) y se borra el superbloque de cada miembro (`--zero-superblock`). Con eso las particiones quedan libres.",
+      "whyNot": {
+        "1": "No hace falta tocar los datos: sin superbloque, la partición ya no pertenece al array.",
+        "3": "Encoger no elimina nada; es un proceso largo y arriesgado que aquí no aporta.",
+        "4": "Vigilar solo informa de eventos; no deshace el array."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l06"
+    },
+    {
+      "id": "cap05-t16",
+      "q": "Un servidor tiene un disco PATA, un lector óptico ATAPI, un disco SATA y un disco SCSI compatible con SAT. ¿En cuáles puedes usar `hdparm`?",
+      "options": [
+        "Solo en el PATA y en el lector ATAPI, para los que nació",
+        "En el PATA, el ATAPI y el SATA, pero nunca en el SCSI",
+        "Solo en el SATA y el SCSI, que son los discos modernos",
+        "En los cuatro, aunque en el SCSI solo con algunas opciones"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`hdparm` se diseñó para PATA y ATAPI, también maneja SATA, y en SCSI funciona si el disco admite SCSI/ATA command Translation (SAT), con algunas opciones.",
+      "whyNot": {
+        "0": "Nació para ellos, pero también maneja SATA y SCSI con SAT.",
+        "1": "Si el SCSI admite SAT, algunas opciones de `hdparm` funcionan.",
+        "2": "Precisamente nació para PATA y ATAPI."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l07"
+    },
+    {
+      "id": "cap05-t17",
+      "q": "¿Qué opción de `hdparm` da la información leída directamente del disco, más precisa que la que tomó el kernel al arrancar?",
+      "options": [
+        "`-I`",
+        "`-i`",
+        "`-W`",
+        "`-t`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`-I` (i mayúscula) consulta el propio disco: información más actual y precisa que `-i`.",
+      "whyNot": {
+        "1": "La minúscula muestra lo que recogieron los drivers del kernel al arrancar.",
+        "2": "`-W` muestra o cambia la caché de escritura.",
+        "3": "`-t` mide la velocidad de lectura del dispositivo."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap05-l07"
+    },
+    {
+      "id": "cap05-t18",
+      "q": "Quieres ver todos los parámetros de modo comunes del disco SCSI `/dev/sdd` con `sdparm`. ¿Qué opción añades?",
+      "options": [
+        "`--all`",
+        "`--command show`",
+        "Ninguna: basta con `sdparm /dev/sdd`",
+        "`--hex`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Sin opciones, `sdparm` muestra los parámetros de modo comunes del dispositivo.",
+      "whyNot": {
+        "0": "`--all` muestra los campos reconocidos para ese tipo de dispositivo, que no es lo mismo.",
+        "1": "`show` no es un comando válido (`stop`, `sync`, `start`, `load`… sí).",
+        "3": "`--hex` enseña las páginas VPD en hexadecimal, sin decodificar."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap05-l07"
+    },
+    {
+      "id": "cap05-t19",
+      "q": "En una SAN iSCSI, ¿cómo se llama el sistema local, el cliente, que quiere usar el disco que ofrece otro equipo?",
+      "options": [
+        "Initiator",
+        "Target",
+        "Backstore",
+        "LUN"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Initiator = cliente que usa el disco; target = servidor que lo ofrece.",
+      "whyNot": {
+        "1": "El target es el sistema remoto que ofrece el disco: el servidor.",
+        "2": "Un backstore es el método de acceso a datos que apunta al medio físico en el target.",
+        "3": "El LUN numera los dispositivos lógicos dentro del target."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t20",
+      "q": "¿Qué identificador designa a la vez el servidor target iSCSI y el disco concreto que ofrece?",
+      "options": [
+        "El LUN",
+        "El IQN",
+        "El WWID",
+        "El WWN"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El IQN incluye el dominio del servidor (al revés) y un nombre único del disco: identifica las dos cosas a la vez.",
+      "whyNot": {
+        "0": "Numera un dispositivo lógico dentro del target, pero no identifica al servidor.",
+        "2": "Identifica un dispositivo, grabado de fábrica; no dice nada del servidor.",
+        "3": "Es lo mismo que el WWID: identifica el disco, no el target."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l08"
+    },
+    {
+      "id": "cap05-t21",
+      "q": "Tras ejecutar `iscsiadm -m discovery` en el cliente, ¿qué ficheros guardan los registros persistentes que se crean? (Marca todas las correctas)",
+      "options": [
+        "`/etc/iscsi/iscsid.conf`",
+        "`/var/lib/iscsi/send_targets`",
+        "`/etc/iscsi/initiatorname.iscsi`",
+        "`/var/lib/iscsi/nodes`",
+        "`/etc/target/saveconfig.json`"
+      ],
+      "answer": [
+        1,
+        3
+      ],
+      "why": "El descubrimiento guarda la IP del target en `send_targets` y el IQN del disco en `nodes`, ambos bajo `/var/lib/iscsi/`.",
+      "whyNot": {
+        "0": "Es el fichero de configuración del demonio `iscsid`, no un registro.",
+        "2": "Guarda el IQN del nodo que usa el initiator; lo actualizas tú al final, no lo escribe el descubrimiento.",
+        "4": "Es donde `targetcli` guarda la configuración del target, en el servidor."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l09"
+    },
+    {
+      "id": "cap05-t22",
+      "q": "Ya has descubierto el target desde el cliente. ¿Qué comando inicia la sesión con el disco?",
+      "options": [
+        "`iscsiadm -m discovery -t st -p 192.168.56.103`",
+        "`iscsiadm -m session -P3`",
+        "`iscsiadm -m node -T <IQN> -p 192.168.56.103 -l`",
+        "`targetcli`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Modo `node`, el disco con `-T` y su IQN, el portal con `-p` y `-l` para el login.",
+      "whyNot": {
+        "0": "Eso es el descubrimiento, el paso que ya hiciste.",
+        "1": "Muestra las sesiones abiertas; sirve para comprobar después del login.",
+        "3": "Es la consola del lado servidor para configurar el target."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l09"
+    },
+    {
+      "id": "cap05-t23",
+      "q": "¿Qué tecnologías permiten juntar varias particiones o discos enteros y trabajar con ellos como una única unidad? (Marca todas las correctas)",
+      "options": [
+        "iSCSI",
+        "RAID",
+        "LVM",
+        "PATA",
+        "Storage fabric"
+      ],
+      "answer": [
+        1,
+        2
+      ],
+      "why": "RAID combina particiones en un array (`/dev/md0`) y LVM las agrupa en un VG del que salen los LV: las dos presentan varias piezas como una sola unidad.",
+      "whyNot": {
+        "0": "iSCSI trae un disco remoto como si fuera local, pero no agrupa nada.",
+        "3": "PATA es una interfaz de disco (cables y protocolo), no un sistema de agrupación.",
+        "4": "Una storage fabric es el hardware que conecta los dispositivos de una SAN."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap05-l10"
+    },
+    {
+      "id": "cap05-t24",
+      "q": "En LVM, ¿cómo se llama una partición sin usar que has designado para que la gestione LVM?",
+      "options": [
+        "VG",
+        "LV",
+        "Backstore",
+        "PV"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Un PV (physical volume) es una partición o disco sin usar al que `pvcreate` añade las estructuras de LVM.",
+      "whyNot": {
+        "0": "El VG es el pool formado por uno o más PV.",
+        "1": "El LV es el volumen final que se saca del VG y se formatea.",
+        "2": "Es un término de iSCSI (lado target), no de LVM."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l10"
+    },
+    {
+      "id": "cap05-t25",
+      "q": "Has particionado `/dev/sdj1` y quieres designarla como volumen físico de LVM. ¿Qué utilidad ejecutas?",
+      "options": [
+        "`pvdisplay`",
+        "`pvcreate`",
+        "`vgcreate`",
+        "`pvscan`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`pvcreate /dev/sdj1` designa la partición como PV y le genera un UUID.",
+      "whyNot": {
+        "0": "Muestra los atributos de los PV; no crea ninguno.",
+        "2": "Crea un grupo a partir de PV que ya existen.",
+        "3": "Lista los PV del sistema."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap05-l10"
+    },
+    {
+      "id": "cap05-t26",
+      "q": "Acabas de ejecutar `vgcreate vg01 /dev/sdb1 /dev/sdc1`. ¿Con qué utilidad revisas mejor el grupo creado?",
+      "options": [
+        "`vgdisplay`",
+        "`pvscan`",
+        "`lvdisplay`",
+        "`pvdisplay`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`vgdisplay` muestra los atributos del VG: tamaño, número de PV, tamaño de PE y PE libres.",
+      "whyNot": {
+        "1": "Lista PV; verías que pertenecen a `vg01`, pero no los atributos del grupo.",
+        "2": "Muestra LV, y aún no has creado ninguno.",
+        "3": "Muestra los atributos de cada PV, no los del VG."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l10"
+    },
+    {
+      "id": "cap05-t27",
+      "q": "Creaste un LV con el nombre por defecto, `lvol0`, y quieres que se llame `web`. ¿Qué utilidad usas?",
+      "options": [
+        "`lvconvert`",
+        "`lvremove`",
+        "`lvrename`",
+        "`lvs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`lvrename` cambia el nombre: `lvrename /dev/vg00/lvol0 /dev/vg00/web` o `lvrename vg00 lvol0 web`.",
+      "whyNot": {
+        "0": "Cambia el diseño del LV, no su nombre.",
+        "1": "Elimina el LV.",
+        "3": "Solo muestra información de los LV."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l10"
+    },
+    {
+      "id": "cap05-t28",
+      "q": "¿Cuál de estas afirmaciones sobre los PE es FALSA?",
+      "options": [
+        "Es el bloque más pequeño que se asigna en un PV",
+        "Si no indicas nada, mide 4 MiB",
+        "Puedes elegir otro tamaño con `-s` en `vgcreate`",
+        "Su tamaño queda fijado al ejecutar `pvcreate`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El tamaño de PE se fija al añadir el PV a un VG, no al designarlo: por eso un PV recién creado muestra `PE Size 0`.",
+      "whyNot": {
+        "0": "Cierto: es justo la definición de physical extent.",
+        "1": "Cierto: es el valor por defecto de `vgcreate`.",
+        "2": "Cierto: `-s` o `--physicalextentsize`."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap05-l11"
+    },
+    {
+      "id": "cap05-t29",
+      "q": "¿Qué afirmación describe bien los LE de LVM?",
+      "options": [
+        "Se mapean a los PE del VG",
+        "Están formados por LV",
+        "Su mapeo sirve para bloquear el acceso a los datos",
+        "Se mapean al designar la partición como PV"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los LV están hechos de logical extents, y cada LE se mapea a un PE del VG; así accedes a los datos sin preocuparte de su ubicación física.",
+      "whyNot": {
+        "1": "Es al revés: los LV están formados por LE.",
+        "2": "El mapeo sirve para dar acceso sin saber dónde está físicamente cada PE.",
+        "3": "Al designar un PV ni siquiera está fijado el tamaño de PE."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap05-l11"
+    },
+    {
+      "id": "cap05-t30",
+      "q": "El LV `/dev/vg00/lvol0` mide 2 GiB y su VG tiene espacio libre. Ejecutas `lvextend -L 4g /dev/vg00/lvol0`. ¿Cuánto mide después?",
+      "options": [
+        "2 GiB",
+        "4 GiB",
+        "6 GiB",
+        "8 GiB"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Con `lvextend`, `-L` es el nuevo tamaño total del LV: pasa de 2 GiB (512 extents) a 4 GiB (1024 extents).",
+      "whyNot": {
+        "0": "`lvextend` sí cambia el tamaño si el VG tiene PE libres.",
+        "2": "`-L` no suma: indica el nuevo tamaño total.",
+        "3": "No se duplica nada: `-L 4g` es el tamaño final."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap05-l11"
+    },
+    {
+      "id": "cap05-t31",
+      "q": "¿Qué afirmaciones sobre un snapshot de LVM son ciertas? (Marca todas las correctas)",
+      "options": [
+        "Aparece en `lvdisplay` porque es un LV",
+        "Solo admite lectura",
+        "Puedes montarlo como cualquier volumen",
+        "Nace con una copia completa del LV",
+        "Se crea con `vgcreate -s`"
+      ],
+      "answer": [
+        0,
+        2
+      ],
+      "why": "Un snapshot es un LV más: sale en `lvdisplay`, es de lectura y escritura y se puede montar.",
+      "whyNot": {
+        "1": "Es de lectura y escritura (otra cosa es que lo montes con `-o ro` para un backup).",
+        "3": "Es copy-on-write: al crearlo solo guarda metadatos, no copia datos.",
+        "4": "Se crea con `lvcreate -s`; `vgcreate` crea grupos de volúmenes."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap05-l12"
+    },
+    {
+      "id": "cap05-t32",
+      "q": "¿Por qué crear un snapshot LVM es instantáneo y no interrumpe el servicio?",
+      "options": [
+        "Porque copia los datos en segundo plano",
+        "Porque lo guarda en la memoria RAM",
+        "Porque al crearlo solo guarda metadatos",
+        "Porque comparte el superbloque md del LV"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Copy-on-write: al crearlo se guardan solo metadatos; los datos antiguos se copian después, uno a uno, justo antes de que cambien.",
+      "whyNot": {
+        "0": "No copia los datos: solo guarda el dato viejo cuando va a cambiar.",
+        "1": "Saca sus extents del mismo VG que el LV original, en disco.",
+        "3": "El superbloque md es cosa de RAID, no de LVM."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap05-l12"
+    }
+  ]
+}

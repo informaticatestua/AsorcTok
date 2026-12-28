@@ -1,0 +1,2165 @@
+{
+  "id": "cap04",
+  "order": 4,
+  "block": "bases",
+  "short": "Cap. 4",
+  "title": "Sistemas de ficheros",
+  "summary": "Inodos, journaling y COW, mkfs, mount, UUID, sync, fstab, swap, Btrfs, AutoFS, reparación por familia y SMART.",
+  "lessons": [
+    {
+      "id": "cap04-l01",
+      "title": "El nombre de un fichero no está en su inodo",
+      "concept": "Sabrás qué guarda el inodo, qué guarda el directorio y por qué un enlace duro comparte número.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Cada fichero tiene una ficha con todos sus datos. Y en esa ficha falta justo lo más obvio: cómo se llama.",
+          "visual": {
+            "type": "hook",
+            "text": "La ficha de tu fichero no sabe cómo se llama",
+            "sub": "El nombre lo guarda otro sitio"
+          }
+        },
+        {
+          "say": "Al crear un fichero se le asigna un número, el inodo. En la tabla de inodos se apuntan sus permisos, su dueño y dónde están sus bloques.",
+          "visual": {
+            "type": "fact",
+            "big": "inodo",
+            "label": "Número que identifica a cada fichero en la **tabla de inodos**",
+            "sub": "Con él: permisos, dueño y punteros a los bloques de datos"
+          }
+        },
+        {
+          "say": "¿Y el nombre? Está en el directorio. Un directorio es en realidad un fichero con una tabla de dos columnas: nombre y número de inodo.",
+          "visual": {
+            "type": "table",
+            "title": "Tabla del directorio",
+            "headers": [
+              "Nombre",
+              "Nº de inodo"
+            ],
+            "rows": [
+              [
+                "notas.txt",
+                "1311"
+              ],
+              [
+                "foto.png",
+                "1420"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Por eso dos nombres pueden apuntar al mismo inodo. Eso es un enlace duro, y lo ves comparando números con ls y la opción i.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "ln texto.txt copia.txt"
+              },
+              {
+                "cmd": "ls -i"
+              },
+              {
+                "out": "1311 copia.txt   1311 texto.txt"
+              },
+              {
+                "note": "Dos nombres, un solo inodo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el examen: el nombre no está en la tabla de inodos. La tabla guarda metadatos; el nombre lo guarda el directorio.",
+          "visual": {
+            "type": "trap",
+            "text": "El nombre del fichero NO está en la tabla de inodos",
+            "why": "Está en la tabla de su directorio, que asocia cada nombre con su número de inodo"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l01-q",
+        "q": "Renombras con `mv` un vídeo de 4 GB dentro del mismo sistema de ficheros y tarda menos de un segundo. ¿Qué se ha modificado realmente?",
+        "options": [
+          "El inodo del vídeo, que guarda su nombre",
+          "Los bloques de datos, que se copian aparte",
+          "Solo la entrada en la tabla del directorio",
+          "La tabla de inodos y el superbloque"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El nombre vive en la tabla del directorio (nombre → nº de inodo). Renombrar dentro del mismo sistema de ficheros solo cambia esa entrada; el inodo y los datos no se tocan.",
+        "whyNot": {
+          "0": "El inodo no guarda el nombre: guarda permisos, dueño y punteros a los bloques.",
+          "1": "No se copia ningún dato; por eso es instantáneo aunque el fichero sea enorme.",
+          "3": "El inodo sigue siendo el mismo, así que la tabla de inodos no cambia."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l01"
+      }
+    },
+    {
+      "id": "cap04-l02",
+      "title": "Journaling y COW: sobrevivir a un apagón",
+      "concept": "Sabrás cómo protegen los datos el journaling y el copy-on-write, y qué sistemas usan cada uno.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Se va la luz justo mientras guardas. En algunos sistemas de ficheros tu versión anterior sigue ahí, intacta. ¿Por qué?",
+          "visual": {
+            "type": "hook",
+            "text": "Se va la luz a mitad de guardar y tu versión vieja sigue intacta",
+            "sub": "Depende del sistema de ficheros"
+          }
+        },
+        {
+          "say": "Guardar no es una sola escritura: van los datos, el inodo, el mapa de bloques libres y el directorio. Un corte a mitad deja el disco incoherente.",
+          "visual": {
+            "type": "flow",
+            "title": "Guardar un fichero",
+            "steps": [
+              {
+                "label": "Datos",
+                "sub": "El contenido nuevo"
+              },
+              {
+                "label": "Inodo",
+                "sub": "Metadatos y punteros"
+              },
+              {
+                "label": "Mapa de bloques libres"
+              },
+              {
+                "label": "Directorio",
+                "sub": "Un corte aquí: disco incoherente"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El journaling apunta antes en un diario los cambios sin confirmar y, tras un corte, los completa. El COW nunca pisa lo viejo: escribe en sitio libre y cambia el puntero.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Journaling",
+              "points": [
+                "Apunta los cambios en el **journal**",
+                "Tras un corte, los completa al arrancar"
+              ]
+            },
+            "right": {
+              "title": "COW",
+              "points": [
+                "Escribe lo nuevo en **espacio libre**",
+                "Luego cambia el puntero de los metadatos",
+                "Si hay corte, el original sigue ahí"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Ext3, ext4, XFS y NTFS usan journal. Btrfs y ZFS usan COW. Y ext2 y vfat no tienen ninguna protección.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Tipo",
+              "Protección"
+            ],
+            "rows": [
+              [
+                "ext2, vfat",
+                "Ninguna"
+              ],
+              [
+                "ext3, ext4",
+                "Journaling"
+              ],
+              [
+                "XFS, NTFS",
+                "Journaling"
+              ],
+              [
+                "Btrfs, ZFS",
+                "COW"
+              ]
+            ],
+            "highlightRow": 3
+          }
+        },
+        {
+          "say": "De regalo, como el COW no pisa la versión vieja, permite hacer snapshots. Lo verás con Btrfs.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "Journaling: anota antes, completa después",
+              "COW: escribe aparte y cambia el puntero",
+              "Lo viejo sigue: base de las **snapshots**",
+              "ext2 y vfat: sin protección"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l02-q",
+        "q": "Dos servidores se apagan de golpe mientras escriben: uno usa ext2 y el otro ext3. ¿Qué tiene el de ext3 que le ayuda a recuperarse y el de ext2 no?",
+        "options": [
+          "Un journal con los cambios sin confirmar",
+          "Copias COW de cada bloque modificado",
+          "Una carpeta lost+found para lo dañado",
+          "Snapshots automáticas antes de escribir"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "ext3 es ext2 con journaling: antes de cambiar nada apunta los cambios sin confirmar en el journal, y al arrancar los completa.",
+        "whyNot": {
+          "1": "COW es el método de Btrfs y ZFS, no de la familia ext.",
+          "2": "`lost+found` existe en ext2, ext3 y ext4: no es lo que los diferencia.",
+          "3": "Las snapshots son cosa de sistemas COW como Btrfs."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l02"
+      }
+    },
+    {
+      "id": "cap04-l03",
+      "title": "mkfs: tres formas de crear un ext2",
+      "concept": "Sabrás qué comandos crean un sistema de ficheros, en qué orden va y qué variantes no existen.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Hay tres comandos distintos para crear un ext2, y dos parecidísimos que ni siquiera existen. El examen los mezcla.",
+          "visual": {
+            "type": "hook",
+            "text": "Tres comandos crean un ext2. Dos casi iguales no existen",
+            "sub": "Y el examen los mezcla"
+          }
+        },
+        {
+          "say": "Primero, el orden. El disco se divide en particiones con fdisk, gdisk o parted. Después se formatea y por último se monta.",
+          "visual": {
+            "type": "flow",
+            "title": "Del disco al fichero",
+            "steps": [
+              {
+                "label": "Particionar",
+                "sub": "fdisk, gdisk o parted"
+              },
+              {
+                "label": "Formatear",
+                "sub": "mkfs: crea el sistema de ficheros"
+              },
+              {
+                "label": "Montar",
+                "sub": "mount: lo engancha al árbol"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Formatear es el formateo de alto nivel, y borra lo que hubiera. Mkfs es una fachada: le dices el tipo y llama al programa de ese tipo.",
+          "visual": {
+            "type": "anatomy",
+            "command": "mkfs -t ext2 /dev/sdd2",
+            "parts": [
+              {
+                "token": "mkfs",
+                "label": "fachada: llama a `mkfs.TIPO`"
+              },
+              {
+                "token": "-t ext2",
+                "label": "el tipo, con su código"
+              },
+              {
+                "token": "/dev/sdd2",
+                "label": "la partición: se borra"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Las tres formas válidas: mkfs con la opción te, mkfs punto ext2, y mke2fs sin opciones, que por defecto crea un ext2.",
+          "visual": {
+            "type": "terminal",
+            "title": "Tres formas, mismo resultado",
+            "lines": [
+              {
+                "cmd": "mkfs -t ext2 /dev/sdd2",
+                "root": true
+              },
+              {
+                "cmd": "mkfs.ext2 /dev/sdd2",
+                "root": true
+              },
+              {
+                "cmd": "mke2fs /dev/sdd2",
+                "root": true
+              },
+              {
+                "note": "mke2fs -t ext4 crearía un ext4"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Al formatear un ext4 ves lo que se crea: bloques de cuatro kilobytes, las tablas de inodos, copias del superbloque y el journal.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mkfs.ext4 /dev/sdb1",
+                "root": true
+              },
+              {
+                "out": "Block size=4096"
+              },
+              {
+                "out": "131072 inodes, 524288 blocks"
+              },
+              {
+                "out": "Superblock backups stored on blocks: 32768, …"
+              },
+              {
+                "out": "Writing inode tables: done"
+              },
+              {
+                "out": "Creating journal (16384 blocks): done"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Las trampas: extended2 no es un tipo válido, el código es ext2. Y mke2fs punto ext2 no existe.",
+          "visual": {
+            "type": "trap",
+            "text": "`mkfs -t extended2` y `mke2fs.ext2` no existen",
+            "why": "El código del tipo es `ext2`, y `mke2fs` no lleva sufijo: sin opciones ya crea un ext2"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l03-q",
+        "q": "Necesitas un sistema de ficheros **ext4** en `/dev/sdc1`. ¿Cuál de estos comandos lo crea?",
+        "options": [
+          "`mke2fs -t ext4 /dev/sdc1`",
+          "`mke2fs /dev/sdc1`",
+          "`mkfs -t extended4 /dev/sdc1`",
+          "`mke2fs.ext4 /dev/sdc1`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`mke2fs` crea la familia ext: sin opciones hace un ext2 y con `-t` eliges ext3 o ext4.",
+        "whyNot": {
+          "1": "Sin `-t`, `mke2fs` crea un ext2, no un ext4.",
+          "2": "`extended4` no es un código de tipo; el código es `ext4`.",
+          "3": "`mke2fs` no tiene variantes con sufijo: ese comando no existe."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l03"
+      }
+    },
+    {
+      "id": "cap04-l04",
+      "title": "mount: enganchar hasta el próximo reinicio",
+      "concept": "Sabrás montar a mano un sistema de ficheros y distinguir lo soportado de lo montado.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Montas un disco, trabajas con él, reinicias y ya no está. No se ha roto nada: lo montaste solo hasta el próximo arranque.",
+          "visual": {
+            "type": "hook",
+            "text": "Montas un disco, reinicias y ha desaparecido",
+            "sub": "Y no se ha roto nada"
+          }
+        },
+        {
+          "say": "Linux no tiene letras de unidad: hay un único árbol. Montar es enganchar la partición en una carpeta que ya existe, el punto de montaje.",
+          "visual": {
+            "type": "anatomy",
+            "command": "mount -t ext4 /dev/sdb1 /home/christine/Temp",
+            "parts": [
+              {
+                "token": "-t ext4",
+                "label": "tipo: el mismo código que en mkfs"
+              },
+              {
+                "token": "/dev/sdb1",
+                "label": "qué se monta"
+              },
+              {
+                "token": "/home/christine/Temp",
+                "label": "dónde: una carpeta que ya existe"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El tipo tiene que estar soportado por tu kernel. La lista completa de tipos que soporta está en el fichero filesystems, dentro de proc.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "cat /proc/filesystems"
+              },
+              {
+                "note": "Todos los tipos que soporta tu kernel"
+              },
+              {
+                "cmd": "grep btrfs /proc/filesystems"
+              },
+              {
+                "note": "Si no devuelve nada, tu kernel no soporta Btrfs"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para ver lo que está montado ahora, mount sin nada más. Lo lee de mtab. En proc tienes mounts, casi igual pero más actualizado.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Fichero",
+              "Contiene"
+            ],
+            "rows": [
+              [
+                "/proc/filesystems",
+                "Tipos **soportados**"
+              ],
+              [
+                "/etc/mtab",
+                "Lo **montado** ahora"
+              ],
+              [
+                "/proc/mounts",
+                "Lo montado, más al día"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Y si montas con la opción ene, no se apunta en mtab, aunque sí aparece en mounts.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mount -n -t ext4 /dev/sdb1 Temp",
+                "root": true
+              },
+              {
+                "note": "No queda en /etc/mtab; sí en /proc/mounts"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: mtab y mounts no listan todos los tipos soportados, solo lo montado. Los soportados están en filesystems.",
+          "visual": {
+            "type": "trap",
+            "text": "`/etc/mtab` y `/proc/mounts` NO listan todos los tipos soportados",
+            "why": "Solo lo montado ahora. La lista completa de tipos del kernel es `/proc/filesystems`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l04-q",
+        "q": "Montas un disco con `mount -n` y, al ejecutar `mount` sin argumentos, no aparece. ¿Dónde puedes comprobar que de verdad está montado?",
+        "options": [
+          "En `/etc/mtab`",
+          "En `/proc/filesystems`",
+          "En `/etc/fstab`",
+          "En `/proc/mounts`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Con `-n` el montaje no se apunta en `/etc/mtab`, que es lo que lee `mount`; pero el kernel lo refleja en `/proc/mounts`.",
+        "whyNot": {
+          "0": "Precisamente `-n` hace que no se escriba en `/etc/mtab`.",
+          "1": "Ahí están los tipos que soporta el kernel, no lo montado.",
+          "2": "`/etc/fstab` dice qué montar al arrancar, no qué está montado ahora."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l04"
+      }
+    },
+    {
+      "id": "cap04-l05",
+      "title": "El UUID: verlo, montar con él y cambiarlo",
+      "concept": "Sabrás qué es el UUID, cómo verlo con blkid, montar con él y asignar uno nuevo con tune2fs.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Hoy tu disco se llama sdb; mañana, al enchufar otro, se llama sdc. Y aun así tu sistema lo encuentra. ¿Cómo?",
+          "visual": {
+            "type": "hook",
+            "text": "Tu disco cambia de nombre y tu sistema ni se entera",
+            "sub": "Lo reconoce por un número que no cambia"
+          }
+        },
+        {
+          "say": "Por el UUID, un identificador único que se asigna al formatear. No cambia aunque cambie el nombre del dispositivo.",
+          "visual": {
+            "type": "fact",
+            "big": "UUID",
+            "label": "Identificador **único** que asigna `mkfs` al formatear",
+            "sub": "No cambia aunque `sdb` pase a llamarse `sdc`"
+          }
+        },
+        {
+          "say": "Para averiguarlo, blkid: te da el tipo, la etiqueta y el UUID de cada dispositivo. Con lsblk y la opción efe también lo ves.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "blkid",
+                "root": true
+              },
+              {
+                "out": "/dev/sdb1: UUID=\"06c4…\" TYPE=\"ext4\""
+              },
+              {
+                "cmd": "lsblk -f",
+                "root": true
+              },
+              {
+                "note": "Árbol de discos con tipo, etiqueta y UUID"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con ese número montas sin depender del nombre: opción u mayúscula para el UUID, ele mayúscula para la etiqueta.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mount -U c344d0f9-6d54-4a92-ad4d-c5a44fac2eeb Temp",
+                "root": true
+              },
+              {
+                "cmd": "mount -L TmpDir Temp",
+                "root": true
+              },
+              {
+                "note": "-U UUID · -L etiqueta · -o opciones · -a todo fstab"
+              }
+            ]
+          }
+        },
+        {
+          "say": "¿Y cambiarlo? uuidgen solo genera un número nuevo. Quien lo asigna a un ext desmontado es tune2fs, con la opción u mayúscula.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "uuidgen"
+              },
+              {
+                "out": "b77a195a-e5a8-4810-932e-5d9adb97adc6"
+              },
+              {
+                "cmd": "tune2fs /dev/sdc1 -U b77a195a-…",
+                "root": true
+              },
+              {
+                "cmd": "blkid /dev/sdc1",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Trampa doble: blkid muestra el UUID pero no lo cambia, y uuidgen no ajusta ningún sistema de ficheros: solo inventa el número.",
+          "visual": {
+            "type": "trap",
+            "text": "`uuidgen` genera un UUID pero no lo asigna; `blkid` lo muestra pero no lo cambia",
+            "why": "Quien lo asigna a un ext2/3/4 desmontado es `tune2fs -U`. Si estaba en fstab por UUID, actualízalo"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l05-q",
+        "q": "Al clonar un disco, dos particiones han quedado con el mismo UUID. Quieres dar uno nuevo a `/dev/sdc1`, un ext4 desmontado. ¿Qué pareja de comandos usas?",
+        "options": [
+          "`blkid` para crear el UUID y `e2label` para grabarlo",
+          "`uuidgen` para crear el UUID y `blkid -U` para grabarlo",
+          "`uuidgen` para crear el UUID y `tune2fs -U` para grabarlo",
+          "`tune2fs -l` para crear el UUID y `mount -U` para grabarlo"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`uuidgen` genera un UUID razonablemente único y `tune2fs` con `-U` lo asigna al ext2/3/4 desmontado.",
+        "whyNot": {
+          "0": "`blkid` solo muestra UUID; `e2label` cambia la etiqueta, no el UUID.",
+          "1": "`blkid -U` hace lo contrario: dado un UUID, te dice qué dispositivo lo tiene.",
+          "3": "`tune2fs -l` solo muestra atributos y `mount -U` monta por UUID; ninguno lo cambia."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l05"
+      }
+    },
+    {
+      "id": "cap04-l06",
+      "title": "Antes de sacar el USB: sync y umount",
+      "concept": "Sabrás por qué hay que volcar los buffers con sync, cómo desmontar y qué hacer si está ocupado.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Copias un fichero al pendrive y ya lo ves en la carpeta. Pero puede que todavía no esté escrito en el pendrive.",
+          "visual": {
+            "type": "hook",
+            "text": "Ves el fichero en el USB… y aún no está en el USB",
+            "sub": "Sigue en la RAM"
+          }
+        },
+        {
+          "say": "Para ir rápido, Linux guarda los cambios un momento en buffers de la RAM y los vuelca después. Si sacas el pendrive antes, pierdes datos.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Copias el fichero",
+                "sub": "Queda en buffers de la RAM"
+              },
+              {
+                "label": "sync",
+                "sub": "Vuelca datos y metadatos al disco"
+              },
+              {
+                "label": "umount",
+                "sub": "Desengancha: ya puedes sacarlo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Sync obliga a escribir en el disco lo que sigue en memoria; un cero en el código de salida es que fue bien. Después, umount, sin ene.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "sync"
+              },
+              {
+                "cmd": "echo $?"
+              },
+              {
+                "out": "0"
+              },
+              {
+                "cmd": "umount Temp",
+                "root": true
+              },
+              {
+                "note": "Mejor el punto de montaje que /dev/sdd1"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Si te dice que el dispositivo está ocupado, alguien lo usa. Lsof te lista los procesos con su usuario; fuser, solo los números de proceso.",
+          "visual": {
+            "type": "terminal",
+            "title": "device is busy",
+            "lines": [
+              {
+                "cmd": "lsof Temp"
+              },
+              {
+                "out": "nano    5008 christine cwd DIR  Temp"
+              },
+              {
+                "cmd": "fuser Temp"
+              },
+              {
+                "out": "/home/christine/Temp: 1580c 5008c"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: lsof y fuser dicen quién usa el sistema de ficheros, pero no escriben nada. Quien vuelca la memoria al disco es sync.",
+          "visual": {
+            "type": "trap",
+            "text": "`lsof` y `fuser` no vuelcan nada al disco: solo dicen quién lo usa",
+            "why": "Forzar la escritura de los datos y metadatos que siguen en memoria es trabajo de `sync`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l06-q",
+        "q": "Al hacer `umount /media/usb` sale «device is busy». Quieres saber qué usuario y qué programa lo tienen ocupado. ¿Qué ejecutas?",
+        "options": [
+          "`fuser /media/usb`",
+          "`sync`",
+          "`mountpoint /media/usb`",
+          "`lsof /media/usb`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`lsof` lista los procesos que usan esa carpeta con su PID, usuario y programa (por ejemplo, `nano` de christine).",
+        "whyNot": {
+          "0": "`fuser` también los encuentra, pero solo da los PID y un código, sin usuario ni programa.",
+          "1": "`sync` vuelca los buffers al disco; no dice quién está usando el sistema de ficheros.",
+          "2": "`mountpoint` solo responde si en esa carpeta hay algo montado."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap04-l06"
+      }
+    },
+    {
+      "id": "cap04-l07",
+      "title": "/etc/fstab: seis campos por línea",
+      "concept": "Sabrás leer cada campo de fstab, sobre todo los dos números finales y opciones como noauto.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Al final de cada línea de fstab hay dos números sueltos. Uno casi nunca importa; el otro decide el orden de revisión al arrancar.",
+          "visual": {
+            "type": "hook",
+            "text": "¿Te has fijado en los dos números al final de cada línea de fstab?",
+            "sub": "Uno casi nunca importa. El otro, sí"
+          }
+        },
+        {
+          "say": "Fstab dice qué se monta al arrancar. Seis campos: qué, dónde, tipo y opciones, como en mount. Mejor UUID o etiqueta que el nombre del disco.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/fstab",
+            "lines": [
+              "/dev/sda1   /           ext4 defaults     0 1",
+              "UUID=7e32…  /boot       xfs  defaults     0 0",
+              "LABEL=Temp  /home/temp  ext4 users,noauto 0 0",
+              "/dev/sdb3   /var        ext4 defaults     0 2",
+              "server01:/nfsshare /tmp/share nfs users 0 0",
+              "/dev/mapper/a-swap swap swap defaults 0 0"
+            ],
+            "highlight": [
+              0,
+              3
+            ],
+            "note": "dispositivo · montaje · tipo · opciones · dump · fsck"
+          }
+        },
+        {
+          "say": "El quinto es para la utilidad dump: cero, no se copia. El sexto es el orden de fsck: uno para la raíz, dos para el resto, cero nunca.",
+          "visual": {
+            "type": "table",
+            "title": "Sexto campo: orden de fsck",
+            "headers": [
+              "Valor",
+              "Significa"
+            ],
+            "rows": [
+              [
+                "0 o vacío",
+                "No se comprueba"
+              ],
+              [
+                "1",
+                "El primero: la raíz"
+              ],
+              [
+                "2",
+                "Después de los de 1"
+              ]
+            ],
+            "highlightRow": 1
+          }
+        },
+        {
+          "say": "Noauto hace que esa línea no se monte al arrancar ni con mount a. Y users deja que cualquier usuario la monte.",
+          "visual": {
+            "type": "list",
+            "items": [
+              "`defaults` = rw, suid, dev, exec, auto, nouser, async",
+              "`noauto`: no se monta al arrancar ni con `mount -a`",
+              "`users`: cualquier usuario puede montarla",
+              "Swap: montaje `swap` y tipo `swap`",
+              "XFS lleva `0` en fsck: `fsck` no le sirve"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el quinto campo es de dump, no de cpio. Y lo que gestiona AutoFS no debe aparecer en fstab.",
+          "visual": {
+            "type": "trap",
+            "text": "El quinto campo es la copia con `dump`, no con `cpio`",
+            "why": "Y lo que gestiona AutoFS no debe estar también en `/etc/fstab`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l07-q",
+        "q": "Añades a fstab `/dev/sdc1 /backup ext4 defaults 0 2`, y la raíz tiene `1` en ese mismo campo. ¿Cuándo comprobará fsck `/backup` al arrancar?",
+        "options": [
+          "Antes que la raíz, porque 2 es mayor",
+          "Nunca: el 2 desactiva la comprobación",
+          "Después de comprobar la raíz",
+          "Solo si `dump` ha hecho una copia"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El sexto campo fija el orden de `fsck`: primero los que tienen `1` (normalmente solo la raíz) y después los que tienen `2`.",
+        "whyNot": {
+          "0": "Un número mayor no adelanta: el `1` va primero.",
+          "1": "Lo que desactiva la comprobación es el `0` o dejarlo vacío.",
+          "3": "`dump` es el quinto campo y no influye en el orden de `fsck`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l07"
+      }
+    },
+    {
+      "id": "cap04-l08",
+      "title": "Swap: preparar, activar y priorizar",
+      "concept": "Sabrás preparar un swap con mkswap, activarlo con swapon y cambiar su prioridad.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Lo llaman sistema de ficheros swap, pero una partición de swap no contiene ningún sistema de ficheros. Es otra cosa.",
+          "visual": {
+            "type": "hook",
+            "text": "Lo llaman «sistema de ficheros swap» y no tiene sistema de ficheros",
+            "sub": "Es otra cosa"
+          }
+        },
+        {
+          "say": "Es memoria virtual, una RAM de reserva. Puede ir en una partición, en un volumen lógico o en un fichero.",
+          "visual": {
+            "type": "list",
+            "title": "Dónde puede ir el swap",
+            "items": [
+              "Una **partición**",
+              "Un **volumen lógico** (se puede agrandar)",
+              "Un **fichero**, creado con `dd` del tamaño deseado"
+            ]
+          }
+        },
+        {
+          "say": "Tres comandos, con su pareja normal: mkswap la prepara, como mkfs; swapon la activa, como mount; swapoff la desactiva, como umount.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Comando",
+              "Qué hace",
+              "Se parece a"
+            ],
+            "rows": [
+              [
+                "mkswap",
+                "Prepara",
+                "mkfs"
+              ],
+              [
+                "swapon",
+                "Activa",
+                "mount"
+              ],
+              [
+                "swapoff",
+                "Desactiva",
+                "umount"
+              ]
+            ],
+            "highlightRow": 0
+          }
+        },
+        {
+          "say": "Con la opción ese de swapon ves el estado. La nueva entra con prioridad menos dos: si no la pones tú, el kernel pone un número negativo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mkswap /dev/sdd1",
+                "root": true
+              },
+              {
+                "cmd": "swapon /dev/sdd1",
+                "root": true
+              },
+              {
+                "cmd": "swapon -s",
+                "root": true
+              },
+              {
+                "out": "/dev/dm-1  partition  839676  0  -1"
+              },
+              {
+                "out": "/dev/sdd1  partition  838652  0  -2"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para cambiar la prioridad, la desactivas y la reactivas con la opción pe. Va de cero a treinta y dos mil setecientos sesenta y siete: más alta, antes se usa.",
+          "visual": {
+            "type": "anatomy",
+            "command": "swapon -p 0 /dev/sdd1",
+            "parts": [
+              {
+                "token": "-p 0",
+                "label": "prioridad: de 0 a 32767, más alta = antes"
+              },
+              {
+                "token": "/dev/sdd1",
+                "label": "antes, desactivada con `swapoff`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: swapon activa, pero no prepara. Una partición recién creada pasa primero por mkswap.",
+          "visual": {
+            "type": "trap",
+            "text": "`swapon` activa el swap, pero no prepara la partición",
+            "why": "Una partición nueva se prepara con `mkswap`. Y `swapon -s` solo muestra el estado"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l08-q",
+        "q": "Tienes dos swaps activos: uno con la prioridad `-1` que le dio el kernel y otro que activaste con `swapon -p 10`. ¿Cuál se usa primero?",
+        "options": [
+          "El de prioridad `10`",
+          "El de `-1`, porque se activó antes",
+          "El de `-1`, porque las negativas van delante",
+          "El que esté en una partición y no en un fichero"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Cuanto más alta es la prioridad, antes se usa ese swap. Las que pones tú van de 0 a 32767, así que superan a las negativas que asigna el kernel.",
+        "whyNot": {
+          "1": "El orden de activación no decide: decide la prioridad.",
+          "2": "Al revés: un número más alto se usa antes, y 10 es mayor que -1.",
+          "3": "El tipo de soporte no decide qué swap va primero; lo decide la prioridad."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l08"
+      }
+    },
+    {
+      "id": "cap04-l09",
+      "title": "Btrfs: RAID integrado, subvolúmenes y snapshots",
+      "concept": "Sabrás qué RAID trae Btrfs, qué es un subvolumen y por qué una snapshot es otro subvolumen.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Formateas dos discos de golpe, montas solo uno de ellos y tienes el espacio de los dos. Eso es Btrfs.",
+          "visual": {
+            "type": "hook",
+            "text": "Formateas dos discos, montas uno y tienes los dos",
+            "sub": "Así trabaja Btrfs"
+          }
+        },
+        {
+          "say": "Btrfs trae de serie COW, sumas de comprobación, gestión de volúmenes, compresión y RAID. Pero solo tres niveles: cero, uno y diez.",
+          "visual": {
+            "type": "fact",
+            "big": "0 · 1 · 10",
+            "label": "Los únicos niveles de RAID integrados en **Btrfs**",
+            "sub": "RAID 5 y RAID 6, según el libro, todavía no"
+          }
+        },
+        {
+          "say": "Con dos discos y sin más opciones, reparte los datos en RAID cero y duplica los metadatos en RAID uno. Basta montar uno de los dos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mkfs -t btrfs /dev/sdb /dev/sdc",
+                "root": true
+              },
+              {
+                "cmd": "mount /dev/sdb BTrial",
+                "root": true
+              },
+              {
+                "cmd": "btrfs filesystem show",
+                "root": true
+              },
+              {
+                "note": "Datos en RAID 0, metadatos en RAID 1"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Un subvolumen es como una subcarpeta, pero se puede montar por separado. Con la opción subvol montas solo él, sin acceso al padre.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "btrfs subvolume create BTrial/subvolume_1",
+                "root": true
+              },
+              {
+                "cmd": "mount -o subvol=subvolume_1 /dev/sdb BTrial_subvol",
+                "root": true
+              },
+              {
+                "note": "Solo el subvolumen, sin acceso al padre"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Una snapshot es la foto de un momento, y en Btrfs también es un subvolumen. Gracias al COW comparte datos con el original. Hazla antes de actualizar.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Subvolumen",
+              "points": [
+                "Como una subcarpeta **montable aparte**",
+                "No es un dispositivo de bloques"
+              ]
+            },
+            "right": {
+              "title": "Snapshot",
+              "points": [
+                "Foto de un volumen en un momento",
+                "Es **otro subvolumen** más",
+                "Comparte datos con el original"
+              ]
+            }
+          }
+        },
+        {
+          "say": "La trampa: Btrfs no hace RAID cinco ni seis. Solo cero, uno y diez.",
+          "visual": {
+            "type": "trap",
+            "text": "Btrfs NO implementa RAID 5 ni RAID 6",
+            "why": "Su RAID integrado es solo RAID 0, RAID 1 y RAID 10"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l09-q",
+        "q": "Quieres que un usuario trabaje solo en el subvolumen `subvolume_1` de un Btrfs en `/dev/sdb`, sin ver el resto del volumen. ¿Cómo lo montas?",
+        "options": [
+          "`mount /dev/sdb /mnt/s` con el nivel por defecto",
+          "`mount -o subvol=subvolume_1 /dev/sdb /mnt/s`",
+          "`btrfs subvolume create /mnt/s/subvolume_1`",
+          "`mount -t subvol /dev/sdb /mnt/s`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "La opción de montaje `subvol=` monta solo ese subvolumen, sin dar acceso al volumen padre.",
+        "whyNot": {
+          "0": "Con el nivel por defecto (el superior, ID 5) se monta el volumen entero, padre incluido.",
+          "2": "Eso crea un subvolumen nuevo; no monta uno existente.",
+          "3": "`subvol` no es un tipo de sistema de ficheros: es una opción de `-o`."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l09"
+      }
+    },
+    {
+      "id": "cap04-l10",
+      "title": "AutoFS: montar solo cuando alguien entra",
+      "concept": "Sabrás cómo AutoFS monta bajo demanda, qué tres tipos de mapa hay y dónde se cambia el master map.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Esta carpeta de red no está montada. Basta con que alguien haga un ls dentro para que aparezca. Y luego se desmonta sola.",
+          "visual": {
+            "type": "hook",
+            "text": "Este disco de red no está montado hasta que haces `ls`",
+            "sub": "Y luego se desmonta solo"
+          }
+        },
+        {
+          "say": "Es AutoFS, el automounter: monta los sistemas de red al acceder, no al arrancar. Así arrancas más rápido que con fstab.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "fstab",
+              "points": [
+                "Monta **al arrancar**",
+                "Con discos de red, arranque más lento"
+              ]
+            },
+            "right": {
+              "title": "AutoFS",
+              "points": [
+                "Monta **al acceder**",
+                "Desmonta tras un tiempo sin uso"
+              ]
+            }
+          }
+        },
+        {
+          "say": "El fichero central es el master map, auto punto master. Cada línea dice dónde montar y qué mapa usar. Hay tres tipos.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/auto.master",
+            "lines": [
+              "/net    -hosts",
+              "/-      /etc/auto.direct",
+              "/misc   /etc/auto.misc"
+            ],
+            "note": "Built-in · directo · indirecto"
+          }
+        },
+        {
+          "say": "Con hosts, el integrado monta todo lo que exporta cada servidor NFS. El directo usa rutas absolutas; el indirecto, relativas a su carpeta.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Mapa",
+              "Línea",
+              "Rutas"
+            ],
+            "rows": [
+              [
+                "Built-in",
+                "/net -hosts",
+                "Todo lo de cada NFS"
+              ],
+              [
+                "Directo",
+                "/- /etc/auto.direct",
+                "Absolutas"
+              ],
+              [
+                "Indirecto",
+                "/misc /etc/auto.misc",
+                "Relativas a /misc"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "¿Y si quieres usar otro master map? Eso se define en la configuración del servicio, en sysconfig o en default, según la distribución.",
+          "visual": {
+            "type": "list",
+            "title": "Configuración del servicio",
+            "items": [
+              "`/etc/sysconfig/autofs` o `/etc/default/autofs`",
+              "Define qué **master map** usar",
+              "Y el **timeout** antes de desmontar",
+              "Tras cambiar algo: reiniciar el servicio AutoFS"
+            ]
+          }
+        },
+        {
+          "say": "La trampa: auto punto direct y auto punto misc son mapas, no la configuración del servicio.",
+          "visual": {
+            "type": "trap",
+            "text": "`/etc/auto.direct` y `/etc/auto.misc` son mapas, no la configuración",
+            "why": "El master map se cambia en `/etc/sysconfig/autofs` o `/etc/default/autofs`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l10-q",
+        "q": "`/etc/auto.master` tiene la línea `/misc /etc/auto.misc`, y `/etc/auto.misc` contiene `cd -fstype=iso9660,ro,nosuid,nodev :/dev/cdrom`. ¿Dónde se montará el CD al acceder?",
+        "options": [
+          "En `/cd`",
+          "En `/net/cd`",
+          "En `/misc/cd`",
+          "En `/etc/auto.misc/cd`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "Es un mapa indirecto: las claves son relativas al directorio indicado en el master map, así que `cd` queda en `/misc/cd`.",
+        "whyNot": {
+          "0": "Eso sería un mapa directo, con ruta absoluta; aquí la clave es relativa a `/misc`.",
+          "1": "`/net` es el directorio del mapa built-in (`-hosts`), no de este mapa.",
+          "3": "`/etc/auto.misc` es el fichero del mapa, no un punto de montaje."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l10"
+      }
+    },
+    {
+      "id": "cap04-l11",
+      "title": "Reparar: cada familia tiene su herramienta",
+      "concept": "Sabrás qué herramienta comprueba o repara ext, XFS y Btrfs, y por qué fsck.xfs no hace nada.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Ejecutas fsck sobre un XFS, como root. No da error, no da informe, no repara. No pasa nada. Y es a propósito.",
+          "visual": {
+            "type": "hook",
+            "text": "`fsck.xfs` como root… y no pasa nada",
+            "sub": "Ni error, ni informe, ni reparación"
+          }
+        },
+        {
+          "say": "Fsck es otra fachada, como mkfs: llama a fsck punto tipo. Comprueba y, si quieres, repara. Lo que recupera lo deja en lost más found.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "fsck",
+                "sub": "Fachada"
+              },
+              {
+                "label": "fsck.ext4",
+                "sub": "Comprueba y, opcionalmente, repara"
+              },
+              {
+                "label": "lost+found",
+                "sub": "Ahí deja lo que consigue recuperar"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Pero fsck punto xfs y fsck punto btrfs son cascarones vacíos. Esas familias traen sus propias herramientas.",
+          "visual": {
+            "type": "fact",
+            "big": "stub",
+            "label": "`fsck.xfs` y `fsck.btrfs` no hacen **nada**",
+            "sub": "XFS y Btrfs tienen sus propias herramientas de reparación"
+          }
+        },
+        {
+          "say": "En XFS, xfs check comprueba pero no repara: es el ensayo. Xfs repair comprueba y repara, y con la opción ene solo mira.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "xfs_check",
+              "points": [
+                "Comprueba, **no repara**",
+                "El ensayo de `xfs_repair`",
+                "Ya no viene en muchas distros"
+              ]
+            },
+            "right": {
+              "title": "xfs_repair",
+              "points": [
+                "Comprueba **y repara**",
+                "Con `-n` solo mira"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En Btrfs, check y rescue ayudan, pero para sacar ficheros de un desastre la más potente es restore.",
+          "visual": {
+            "type": "table",
+            "title": "Btrfs dañado",
+            "headers": [
+              "Comando",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "btrfs check",
+                "Comprueba (desmontado)"
+              ],
+              [
+                "btrfs rescue",
+                "Recupera el sistema"
+              ],
+              [
+                "btrfs restore",
+                "**Restaura ficheros**"
+              ],
+              [
+                "btrfs scrub",
+                "Verifica, no repara"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Resumen: para ext, fsck; para XFS, sus xfs; para Btrfs, sus btrfs. Cada familia con su caja.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "`fsck.xfs` y `fsck.btrfs`: no hacen nada",
+              "XFS sin reparar: `xfs_check` o `xfs_repair -n`",
+              "Desastre en Btrfs: `btrfs restore`",
+              "ext: `fsck.*`, lo recuperado a `lost+found`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l11-q",
+        "q": "`/datos` es un XFS en `/dev/sdb1`, desmontado. Quieres saber si tiene inconsistencias sin modificar nada, y tu distribución ya no trae `xfs_check`. ¿Qué ejecutas?",
+        "options": [
+          "`fsck.xfs /dev/sdb1`",
+          "`xfs_repair /dev/sdb1`",
+          "`xfs_repair -n /dev/sdb1`",
+          "`fsck.ext4 /dev/sdb1`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`xfs_repair -n` solo comprueba, sin reparar: es lo que sustituye a `xfs_check`.",
+        "whyNot": {
+          "0": "`fsck.xfs` es un stub: no hace nada.",
+          "1": "Sin `-n`, `xfs_repair` además repara, y tú no querías modificar nada.",
+          "3": "`fsck.ext4` es para la familia ext, no para XFS."
+        },
+        "src": "propia",
+        "level": 3,
+        "lesson": "cap04-l11"
+      }
+    },
+    {
+      "id": "cap04-l12",
+      "title": "SMART: pregúntale al disco cómo está",
+      "concept": "Sabrás qué hacen smartd y smartctl, y qué opción de smartctl da el resumen de salud.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu disco lleva dentro un sistema que vigila su propia salud. Solo tienes que saber qué pregunta hacerle.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu disco lleva dentro un chivato de su propia salud",
+            "sub": "Solo hay que saber qué preguntarle"
+          }
+        },
+        {
+          "say": "Se llama SMART y va dentro de discos duros y SSD. Tiene dos piezas: smartd, un demonio que vigila y apunta errores, y smartctl, para hablar con el disco.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "smartd",
+              "points": [
+                "**Demonio**: vigila cada cierto tiempo",
+                "Anota los errores en el log",
+                "Config: `/etc/smartd.conf`"
+              ]
+            },
+            "right": {
+              "title": "smartctl",
+              "points": [
+                "**Comando**: habla con el disco",
+                "Lanza tests y muestra resultados"
+              ]
+            }
+          }
+        },
+        {
+          "say": "Con la opción i ves si el disco soporta SMART y si está activado. Basta con que esté conectado.",
+          "visual": {
+            "type": "anatomy",
+            "command": "smartctl -i /dev/sda6",
+            "parts": [
+              {
+                "token": "-i",
+                "label": "información: ¿soporta SMART? ¿activado?"
+              },
+              {
+                "token": "/dev/sda6",
+                "label": "conectado; no hace falta montarlo"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Con la opción te lanzas un test corto o largo, que puede pasar de una hora. No enseña el resultado: eso lo ves con la a.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "smartctl -t long /dev/sda6",
+                "root": true
+              },
+              {
+                "out": "Please wait 74 minutes…"
+              },
+              {
+                "cmd": "smartctl -a /dev/sda6",
+                "root": true
+              },
+              {
+                "note": "-a: toda la información, con los resultados"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Si solo quieres el veredicto, la opción hache mayúscula te da el resumen de salud en una línea.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "smartctl -H /dev/sda6",
+                "root": true
+              },
+              {
+                "out": "SMART overall-health self-assessment test result: PASSED"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: la te solo lanza el test, y la a lo enseña todo. El resumen rápido es la hache.",
+          "visual": {
+            "type": "trap",
+            "text": "`smartctl -t` lanza el test, pero no muestra el resultado",
+            "why": "`-a` lo muestra todo; el resumen rápido de salud es `-H`"
+          }
+        }
+      ],
+      "check": {
+        "id": "cap04-l12-q",
+        "q": "Anoche lanzaste `smartctl -t long /dev/sdb`. Ahora solo quieres saber, en una línea, si el disco pasa la evaluación general de salud. ¿Qué ejecutas?",
+        "options": [
+          "`smartctl -H /dev/sdb`",
+          "`smartctl -t long /dev/sdb`",
+          "`smartctl -i /dev/sdb`",
+          "`smartctl -s on /dev/sdb`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`-H` da el resumen de salud: la línea «SMART overall-health self-assessment test result: PASSED».",
+        "whyNot": {
+          "1": "Eso lanzaría otro test largo; `-t` no muestra resultados.",
+          "2": "`-i` da información del dispositivo (si soporta SMART y si está activado), no el veredicto.",
+          "3": "`-s on` activa SMART; no muestra nada de salud."
+        },
+        "src": "propia",
+        "level": 2,
+        "lesson": "cap04-l12"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "cap04-t01",
+      "q": "¿Dónde guarda Linux el nombre de un fichero?",
+      "options": [
+        "En la tabla de inodos, con sus permisos",
+        "En la tabla de su directorio, con su nº de inodo",
+        "En el superbloque del sistema de ficheros",
+        "En el journal, con los cambios pendientes"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "Un directorio es un fichero con una tabla que asocia cada nombre con su número de inodo. La tabla de inodos guarda el resto de metadatos, pero no el nombre.",
+      "whyNot": {
+        "0": "La tabla de inodos guarda permisos, dueño y punteros a los datos, pero no el nombre.",
+        "2": "El superbloque describe el sistema de ficheros entero, no cada fichero.",
+        "3": "El journal apunta cambios sin confirmar para recuperarse de un corte; no es donde viven los nombres."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap04-l01"
+    },
+    {
+      "id": "cap04-t02",
+      "q": "Ejecutas `ln datos.txt enlace.txt`. ¿Qué relación hay ahora entre los dos nombres?",
+      "options": [
+        "Cada uno tiene su inodo y una copia de los datos",
+        "`enlace.txt` solo guarda la ruta de `datos.txt`",
+        "Tienen inodos distintos pero los mismos bloques",
+        "Comparten el mismo número de inodo"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`ln` sin opciones crea un enlace duro: un segundo nombre que apunta al mismo inodo. Es la excepción a «un inodo por fichero», y se ve con `ls -i`.",
+      "whyNot": {
+        "0": "No se copia nada: hay un único inodo y unos únicos datos con dos nombres.",
+        "1": "Eso describe un enlace simbólico, no el enlace duro que crea `ln` sin opciones.",
+        "2": "Los punteros a los bloques están en el inodo, así que ambos nombres usan el mismo inodo."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l01"
+    },
+    {
+      "id": "cap04-t03",
+      "q": "¿Cuál de estos sistemas de ficheros protege los datos con copy-on-write en lugar de con journaling?",
+      "options": [
+        "ext4",
+        "XFS",
+        "NTFS",
+        "Btrfs"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Btrfs (igual que ZFS) usa COW: escribe lo nuevo en espacio libre y luego cambia el puntero, así que el original sobrevive a un corte.",
+      "whyNot": {
+        "0": "ext4 usa journaling.",
+        "1": "XFS usa journaling.",
+        "2": "NTFS usa journaling."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap04-l02"
+    },
+    {
+      "id": "cap04-t04",
+      "q": "Un servidor con ext4 se apaga de golpe a mitad de una escritura. Al arrancar, ¿qué usa para terminar las operaciones que quedaron a medias?",
+      "options": [
+        "El journal",
+        "Las copias del superbloque",
+        "La carpeta lost+found",
+        "Una snapshot previa"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "ext4 es un sistema con journaling: antes de modificar nada apunta en el journal los cambios sin confirmar, y al arrancar los lee y los completa.",
+      "whyNot": {
+        "1": "Las copias del superbloque son una reserva de la descripción del sistema de ficheros, no un registro de operaciones.",
+        "2": "`lost+found` recoge ficheros mal cerrados o recuperados por `fsck`; no completa operaciones.",
+        "3": "Las snapshots son propias de sistemas COW como Btrfs, no de ext4."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l02"
+    },
+    {
+      "id": "cap04-t05",
+      "q": "Con privilegios de root, ¿qué comandos dejan `/dev/sdc4` formateada como **ext2**? (Marca todas las correctas)",
+      "options": [
+        "`mkfs.ext2 /dev/sdc4`",
+        "`mke2fs -t ext4 /dev/sdc4`",
+        "`mkfs -t ext2 /dev/sdc4`",
+        "`mkfs.ext4 /dev/sdc4`",
+        "`mke2fs /dev/sdc4`"
+      ],
+      "answer": [
+        0,
+        2,
+        4
+      ],
+      "why": "`mkfs` admite el tipo de dos formas equivalentes (`mkfs.ext2` y `mkfs -t ext2`), y `mke2fs` sin opciones crea un ext2.",
+      "whyNot": {
+        "1": "Con `-t ext4`, `mke2fs` crea un ext4, no un ext2.",
+        "3": "`mkfs.ext4` crea un ext4."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l03"
+    },
+    {
+      "id": "cap04-t06",
+      "q": "Acabas de instalar un disco nuevo y vacío. ¿Qué paso va **antes** de crear el sistema de ficheros con `mkfs`?",
+      "options": [
+        "Montarlo con `mount`",
+        "Añadirlo a `/etc/fstab`",
+        "Activarlo con `swapon`",
+        "Particionarlo con `fdisk`, `gdisk` o `parted`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El orden obligatorio es particionar → formatear → montar.",
+      "whyNot": {
+        "0": "Montar va después de formatear: sin sistema de ficheros no hay nada que montar.",
+        "1": "fstab sirve para montar al arrancar algo que ya está formateado.",
+        "2": "`swapon` activa un swap ya preparado con `mkswap`; no es un paso previo a `mkfs`."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap04-l03"
+    },
+    {
+      "id": "cap04-t07",
+      "q": "Antes de formatear un disco con un tipo poco habitual quieres saber si tu kernel lo soporta. ¿Qué fichero consultas?",
+      "options": [
+        "`/etc/mtab`",
+        "`/proc/filesystems`",
+        "`/proc/mounts`",
+        "`/etc/fstab`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`/proc/filesystems` es la lista de todos los tipos de sistema de ficheros que soporta el kernel.",
+      "whyNot": {
+        "0": "`/etc/mtab` solo muestra lo que está montado ahora, no todo lo soportado.",
+        "2": "`/proc/mounts` también se limita a lo montado.",
+        "3": "`/etc/fstab` dice qué montar al arrancar, no qué tipos soporta el kernel."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l04"
+    },
+    {
+      "id": "cap04-t08",
+      "q": "`/dev/sdc1` ya está formateada en ext4 y quieres usarla en `/srv/tmp` solo hasta el próximo reinicio. ¿Qué haces?",
+      "options": [
+        "Añadir una línea para ella en `/etc/fstab`",
+        "Ejecutar `mkfs -t ext4 /dev/sdc1`",
+        "Ejecutar `e2label /dev/sdc1 /srv/tmp`",
+        "Ejecutar `mount -t ext4 /dev/sdc1 /srv/tmp`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mount` engancha el sistema de ficheros al árbol de forma temporal: el montaje se pierde al reiniciar.",
+      "whyNot": {
+        "0": "fstab es para montajes persistentes, que se repiten en cada arranque.",
+        "1": "`mkfs` volvería a formatear la partición y borraría su contenido.",
+        "2": "`e2label` solo consulta o cambia la etiqueta; no monta nada."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l04"
+    },
+    {
+      "id": "cap04-t09",
+      "q": "Un compañero te dicta el identificador `9b2e41d7-1c0a-4f6e-8d3b-27e5a1c09f44` de un sistema de ficheros que quiere montado ahora, sin tocar fstab. ¿Qué opción de `mount` acompaña a ese valor?",
+      "options": [
+        "`-L`",
+        "`-o`",
+        "`-U`",
+        "`-a`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Ese formato es un UUID, y `mount -U` monta el sistema de ficheros que tiene ese UUID.",
+      "whyNot": {
+        "0": "`-L` busca por etiqueta (un nombre como `TmpDir`), no por UUID.",
+        "1": "`-o` añade opciones de montaje separadas por comas.",
+        "3": "`-a` monta todo lo que hay en `/etc/fstab`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t10",
+      "q": "Vas a escribir una línea `UUID=…` en fstab y necesitas el UUID de `/dev/sdb1`, que no está montada. ¿Qué comando te lo da?",
+      "options": [
+        "`findmnt`",
+        "`e2label /dev/sdb1`",
+        "`blkid /dev/sdb1`",
+        "`findfs /dev/sdb1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`blkid` muestra el tipo, la etiqueta y el UUID de cada dispositivo de bloques, esté montado o no.",
+      "whyNot": {
+        "0": "`findmnt` enseña lo montado en forma de árbol, y sin UUID.",
+        "1": "`e2label` da la etiqueta, no el UUID.",
+        "3": "`findfs` funciona al revés: le das `UUID=` o `LABEL=` y te devuelve el dispositivo."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t11",
+      "q": "¿Cuál de estas utilidades **no** sirve para ajustar un sistema de ficheros ext2, ext3 o ext4?",
+      "options": [
+        "`tune2fs`",
+        "`resize2fs`",
+        "`uuidgen`",
+        "`e2label`",
+        "`debugfs`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`uuidgen` solo genera un número UUID; no toca ningún sistema de ficheros. Para asignarlo hace falta `tune2fs -U`.",
+      "whyNot": {
+        "0": "`tune2fs` ajusta atributos, incluidos el UUID y la etiqueta.",
+        "1": "`resize2fs` agranda o encoge un ext desmontado.",
+        "3": "`e2label` cambia la etiqueta.",
+        "4": "`debugfs` modifica metadatos de forma interactiva."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t12",
+      "q": "Ya tienes un UUID nuevo generado. ¿Con qué comando lo grabas en `/dev/sdc1`, un ext4 desmontado?",
+      "options": [
+        "`tune2fs /dev/sdc1 -U <uuid>`",
+        "`blkid -U <uuid>`",
+        "`e2label /dev/sdc1 <uuid>`",
+        "`resize2fs /dev/sdc1 <uuid>`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`tune2fs` ajusta atributos de la familia ext; con `-U` asigna el UUID indicado.",
+      "whyNot": {
+        "1": "`blkid -U` solo busca qué dispositivo tiene ese UUID; no lo cambia.",
+        "2": "`e2label` cambia la etiqueta, no el UUID.",
+        "3": "`resize2fs` cambia el tamaño del sistema de ficheros."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l05"
+    },
+    {
+      "id": "cap04-t13",
+      "q": "Has copiado fotos a un pendrive y, antes de sacarlo, quieres asegurarte de que los datos y metadatos que siguen en memoria lleguen al medio. ¿Qué comando lo fuerza?",
+      "options": [
+        "`lsof`",
+        "`mountpoint`",
+        "`unmount`",
+        "`sync`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`sync` vacía los buffers: escribe en el disco los datos y metadatos que aún estaban en la RAM.",
+      "whyNot": {
+        "0": "`lsof` lista qué procesos usan el sistema de ficheros; no escribe nada.",
+        "1": "`mountpoint` solo dice si en una carpeta hay algo montado.",
+        "2": "`unmount` no existe: el comando para desmontar es `umount`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l06"
+    },
+    {
+      "id": "cap04-t14",
+      "q": "¿Por qué se recomienda `umount /home/christine/Temp` en lugar de `umount /dev/sdb1`?",
+      "options": [
+        "Porque el dispositivo puede estar montado en varios sitios",
+        "Porque `umount` no admite nombres de dispositivo",
+        "Porque solo así se ejecuta `sync` antes de desmontar",
+        "Porque con el dispositivo hace falta ser root"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Si el mismo dispositivo está montado en varios puntos, indicar el punto de montaje deja claro cuál desmontas.",
+      "whyNot": {
+        "1": "Admite los dos; lo del punto de montaje es una buena práctica, no una obligación.",
+        "2": "`sync` es un comando aparte; no depende de cómo llames a `umount`.",
+        "3": "Que un usuario normal pueda desmontar depende de las opciones `user`, `users`, `owner` o `group`, no de esto."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l06"
+    },
+    {
+      "id": "cap04-t15",
+      "q": "¿Cuáles de estos datos son uno de los campos de cada línea de `/etc/fstab`? (Marca todas las correctas)",
+      "options": [
+        "El tipo de sistema de ficheros",
+        "El orden de comprobación con `fsck`",
+        "El tamaño de la partición",
+        "El punto de montaje",
+        "El usuario propietario del disco"
+      ],
+      "answer": [
+        0,
+        1,
+        3
+      ],
+      "why": "Los seis campos son: dispositivo, punto de montaje, tipo, opciones, copia con `dump` y orden de `fsck`.",
+      "whyNot": {
+        "2": "El tamaño no aparece en fstab: lo fija la partición.",
+        "4": "No hay campo de propietario; quién puede montar se controla con opciones como `user` o `users`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l07"
+    },
+    {
+      "id": "cap04-t16",
+      "q": "Una línea de fstab lleva las opciones `users,noauto`. ¿Qué ocurre con ese sistema de ficheros?",
+      "options": [
+        "No se monta al arrancar; cualquier usuario puede montarlo",
+        "Se monta al arrancar, pero solo root puede usarlo",
+        "Se monta al arrancar en solo lectura para todos",
+        "No se puede montar nunca, ni siquiera a mano"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`noauto` evita que se monte al arrancar o con `mount -a`, y `users` permite que cualquier usuario lo monte y desmonte.",
+      "whyNot": {
+        "1": "`noauto` impide justo el montaje al arrancar, y `users` abre el montaje a cualquiera.",
+        "2": "Solo lectura sería `ro`, que no aparece.",
+        "3": "Se puede montar a mano; `noauto` solo afecta al montaje automático."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l07"
+    },
+    {
+      "id": "cap04-t17",
+      "q": "En el fstab del libro, `/boot` es XFS y lleva `0` en el último campo. ¿Por qué?",
+      "options": [
+        "Porque `/boot` no se monta al arrancar",
+        "Porque `fsck` no funciona en XFS",
+        "Porque el `0` hace que se compruebe la primera",
+        "Porque XFS no admite copias con `dump`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El último campo es el orden de `fsck`, y `fsck` no sirve para XFS (`fsck.xfs` es un stub), así que se pone `0`: no comprobar.",
+      "whyNot": {
+        "0": "Lo que impide montar al arrancar es `noauto`, en las opciones, no ese campo.",
+        "2": "`0` significa no comprobar nunca; la primera es la de valor `1`.",
+        "3": "La copia con `dump` es el quinto campo, no el sexto."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap04-l07"
+    },
+    {
+      "id": "cap04-t18",
+      "q": "Has creado la partición `/dev/sdb2` y quieres dejarla lista como swap, sin activarla todavía. ¿Qué comando usas?",
+      "options": [
+        "`swapon /dev/sdb2`",
+        "`swapon -s /dev/sdb2`",
+        "`swapoff /dev/sdb2`",
+        "`mkswap /dev/sdb2`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`mkswap` prepara la partición como espacio de intercambio; es el equivalente de `mkfs` para el swap.",
+      "whyNot": {
+        "0": "`swapon` activa un swap que ya esté preparado.",
+        "1": "`swapon -s` solo muestra el estado de los swaps.",
+        "2": "`swapoff` desactiva un swap activo."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap04-l08"
+    },
+    {
+      "id": "cap04-t19",
+      "q": "`/dev/sdd1` ya está activa como swap y quieres que pase a tener prioridad 5. ¿Qué haces?",
+      "options": [
+        "`swapon -p 5 /dev/sdd1` directamente",
+        "`mkswap -p 5 /dev/sdd1`",
+        "`swapoff /dev/sdd1` y luego `swapon -p 5 /dev/sdd1`",
+        "`swapon -s 5 /dev/sdd1`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Para cambiar la prioridad, primero se desactiva con `swapoff` y luego se reactiva con `swapon -p prioridad`.",
+      "whyNot": {
+        "0": "Con el swap activo hay que desactivarlo antes de cambiar su prioridad.",
+        "1": "`mkswap` prepara la partición; la prioridad se fija al activarla.",
+        "3": "`-s` muestra el estado; la prioridad va con `-p`."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l08"
+    },
+    {
+      "id": "cap04-t20",
+      "q": "¿Qué afirmación sobre la prioridad de los espacios de swap es correcta?",
+      "options": [
+        "Si no la indicas, el kernel asigna un número negativo",
+        "El swap con el número más bajo se usa antes",
+        "Puedes asignar cualquier valor entre -32767 y 32767",
+        "Todos los swaps tienen siempre prioridad 0"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Sin `-p`, el kernel pone una prioridad negativa. Las que pones tú van de 0 a 32767, y la más alta se usa antes.",
+      "whyNot": {
+        "1": "Al revés: un número más alto se usa antes.",
+        "2": "Las que asignas tú deben ser positivas, de 0 a 32767.",
+        "3": "Cada swap puede tener su propia prioridad; en el libro aparecen -1 y -2."
+      },
+      "src": "propia",
+      "level": 3,
+      "lesson": "cap04-l08"
+    },
+    {
+      "id": "cap04-t21",
+      "q": "Planificas un volumen Btrfs usando su RAID integrado. ¿Qué niveles puedes elegir? (Marca todas las correctas)",
+      "options": [
+        "RAID 0",
+        "RAID 1",
+        "RAID 5",
+        "RAID 6",
+        "RAID 10"
+      ],
+      "answer": [
+        0,
+        1,
+        4
+      ],
+      "why": "El RAID integrado de Btrfs solo ofrece RAID 0, RAID 1 y RAID 10.",
+      "whyNot": {
+        "2": "RAID 5 no está disponible en Btrfs (según el libro, «todavía»).",
+        "3": "RAID 6 tampoco está disponible en Btrfs."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap04-l09"
+    },
+    {
+      "id": "cap04-t22",
+      "q": "Ejecutas `mkfs -t btrfs /dev/sdb /dev/sdc` sin más opciones. ¿Cómo reparte Btrfs la información entre los dos discos?",
+      "options": [
+        "Datos y metadatos en RAID 1",
+        "Datos en RAID 1 y metadatos en RAID 0",
+        "Datos y metadatos en RAID 10",
+        "Datos en RAID 0 y metadatos en RAID 1"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Por defecto, con dos discos, Btrfs reparte los datos (RAID 0) y duplica los metadatos (RAID 1).",
+      "whyNot": {
+        "0": "Los datos no se duplican por defecto: se reparten.",
+        "1": "Es justo al revés: los datos se reparten y los metadatos se duplican.",
+        "2": "No aplica RAID 10 por defecto."
+      },
+      "src": "propia",
+      "level": 2,
+      "lesson": "cap04-l09"
+    },
+    {
+      "id": "cap04-t23",
+      "q": "¿Qué tipos de mapa pueden aparecer en el master map de AutoFS? (Marca todas las correctas)",
+      "options": [
+        "Directo",
+        "Persistente",
+        "Indirecto",
+        "Built-in, con `-hosts`",
+        "De swap"
+      ],
+      "answer": [
+        0,
+        2,
+        3
+      ],
+      "why": "`/etc/auto.master` admite tres tipos de mapa: built-in (`/net -hosts`), directo (rutas absolutas) e indirecto (rutas relativas).",
+      "whyNot": {
+        "1": "No existe un tipo de mapa «persistente»: lo persistente es fstab.",
+        "4": "El swap no tiene nada que ver con AutoFS; se activa con `swapon` o desde fstab."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap04-l10"
+    },
+    {
+      "id": "cap04-t24",
+      "q": "Quieres que AutoFS use como master map un fichero distinto de `/etc/auto.master`. ¿Qué fichero editas?",
+      "options": [
+        "`/etc/auto.direct`",
+        "`/etc/fstab`",
+        "`/etc/auto.misc`",
+        "`/etc/default/autofs`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "La configuración del servicio, `/etc/default/autofs` o `/etc/sysconfig/autofs` según la distribución, define qué master map se usa y el timeout.",
+      "whyNot": {
+        "0": "`/etc/auto.direct` es un mapa directo, no la configuración del servicio.",
+        "1": "fstab no configura AutoFS; lo que gestiona AutoFS ni siquiera debe estar ahí.",
+        "2": "`/etc/auto.misc` es un mapa indirecto."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l10"
+    },
+    {
+      "id": "cap04-t25",
+      "q": "AutoFS tiene configurado un recurso NFS en sus mapas. ¿Cuándo lo monta?",
+      "options": [
+        "Cuando alguien accede a su carpeta",
+        "Al arrancar el equipo, igual que fstab",
+        "Cuando root ejecuta `mount -a`",
+        "Cada vez que se reinicia el servidor NFS"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "AutoFS monta bajo demanda: basta con acceder a la carpeta (un `ls`) para que se monte, y lo desmonta tras un tiempo sin uso.",
+      "whyNot": {
+        "1": "Precisamente evita montar al arrancar; por eso el arranque es más rápido.",
+        "2": "`mount -a` monta lo que hay en fstab, no lo de AutoFS.",
+        "3": "Lo que dispara el montaje es el acceso a la carpeta en el cliente."
+      },
+      "src": "propia",
+      "level": 1,
+      "lesson": "cap04-l10"
+    },
+    {
+      "id": "cap04-t26",
+      "q": "Como root ejecutas `fsck.xfs /dev/sdb1` sobre un XFS que da problemas. ¿Qué ocurre?",
+      "options": [
+        "Muestra un informe de errores sin reparar",
+        "Pregunta si quieres reparar cada error",
+        "Nada: `fsck.xfs` es un stub",
+        "Lo repara como si fuera un ext4"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "`fsck.xfs` (igual que `fsck.btrfs`) es un cascarón vacío: XFS tiene sus propias herramientas, como `xfs_repair`.",
+      "whyNot": {
+        "0": "No da ningún informe; para comprobar sin reparar está `xfs_repair -n`.",
+        "1": "Eso podría pasar con un `fsck` de la familia ext, no con `fsck.xfs`.",
+        "3": "No toca el sistema de ficheros en absoluto."
+      },
+      "src": "libro",
+      "level": 3,
+      "lesson": "cap04-l11"
+    },
+    {
+      "id": "cap04-t27",
+      "q": "¿Qué herramienta de XFS busca inconsistencias pero **no** hace ninguna reparación?",
+      "options": [
+        "`xfs_growfs`",
+        "`xfs_check`",
+        "`xfs_fsr`",
+        "`xfs_metadump`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`xfs_check` comprueba la consistencia sin reparar; es el ensayo de `xfs_repair` (hoy, `xfs_repair -n`).",
+      "whyNot": {
+        "0": "`xfs_growfs` agranda el sistema de ficheros.",
+        "2": "`xfs_fsr` reorganiza la disposición de los ficheros.",
+        "3": "`xfs_metadump` copia los metadatos a un fichero."
+      },
+      "src": "libro",
+      "level": 1,
+      "lesson": "cap04-l11"
+    },
+    {
+      "id": "cap04-t28",
+      "q": "Un volumen Btrfs ha sufrido un fallo catastrófico y necesitas rescatar los ficheros. ¿Cuál es la herramienta más potente para ello?",
+      "options": [
+        "`btrfs check`",
+        "`btrfs scrub`",
+        "`btrfs rescue`",
+        "`btrfs restore`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`btrfs restore` restaura ficheros de un sistema dañado y es la más potente de las tres de reparación (check, rescue, restore).",
+      "whyNot": {
+        "0": "`btrfs check` comprueba y puede reparar un sistema desmontado, pero es menos potente.",
+        "1": "`btrfs scrub` solo verifica la consistencia; no repara ni restaura.",
+        "2": "`btrfs rescue` ayuda a recuperar, pero es menos potente que `restore`."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l11"
+    },
+    {
+      "id": "cap04-t29",
+      "q": "`/dev/sdb` soporta SMART y lo tiene activado. Quieres un veredicto rápido de su salud general (PASSED o no). ¿Qué ejecutas?",
+      "options": [
+        "`smartctl -H /dev/sdb`",
+        "`smartctl -i /dev/sdb`",
+        "`smartctl -a /dev/sdb`",
+        "`smartctl -t short /dev/sdb`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`smartctl -H` da el resumen de salud en una línea: «SMART overall-health self-assessment test result: PASSED».",
+      "whyNot": {
+        "1": "`-i` da datos del dispositivo: si soporta SMART y si está activado.",
+        "2": "`-a` muestra toda la información, no un resumen rápido.",
+        "3": "`-t short` lanza un autotest, pero no muestra el resultado."
+      },
+      "src": "libro",
+      "level": 2,
+      "lesson": "cap04-l12"
+    },
+    {
+      "id": "cap04-t30",
+      "q": "¿Cuáles de estos son extensiones del estándar ISO-9660 para CD y DVD? (Marca todas las correctas)",
+      "options": [
+        "Joliet",
+        "UDF",
+        "Rock Ridge",
+        "HFS+",
+        "El Torito"
+      ],
+      "answer": [
+        0,
+        2,
+        4
+      ],
+      "why": "Sobre ISO-9660 hay tres extensiones: El Torito (arranque), Joliet (nombres largos y Unicode, de Microsoft) y Rock Ridge (nombres de 255 bytes, enlaces simbólicos, más niveles).",
+      "whyNot": {
+        "1": "UDF es una especificación propia, sobre todo para DVD; no extiende ISO-9660.",
+        "3": "HFS+ es el sistema de ficheros de Apple, no una extensión de ISO-9660."
+      },
+      "src": "libro",
+      "level": 1
+    },
+    {
+      "id": "cap04-t31",
+      "q": "Tienes una carpeta con ficheros y quieres generar con ellos una imagen `.iso`. ¿Qué comando usas?",
+      "options": [
+        "`cdrecord`",
+        "`mkisofs`",
+        "`mount -t iso9660`",
+        "`mkfs -t iso`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`mkisofs` crea la imagen ISO (con `-o` indicas el fichero de salida). En distribuciones recientes se llama `genisoimage`.",
+      "whyNot": {
+        "0": "`cdrecord` graba en un disco una ISO que ya existe.",
+        "2": "`mount -t iso9660` monta un CD de datos; no crea nada.",
+        "3": "`mkfs -t iso` no existe."
+      },
+      "src": "libro",
+      "level": 2
+    },
+    {
+      "id": "cap04-t32",
+      "q": "Quieres cifrar los datos fichero a fichero, como una capa encima de un ext4 que ya tienes montado. ¿Qué sistema usas?",
+      "options": [
+        "LUKS",
+        "dm-crypt básico",
+        "Btrfs",
+        "eCryptfs"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "eCryptfs es un pseudo-sistema de ficheros por capas: se monta encima de otro y cifra cada fichero por separado.",
+      "whyNot": {
+        "0": "LUKS cifra el volumen entero con Device Mapper; no es por capas.",
+        "1": "dm-crypt también cifra el volumen entero, con una sola clave.",
+        "2": "Btrfs no cifra."
+      },
+      "src": "libro",
+      "level": 2
+    }
+  ]
+}

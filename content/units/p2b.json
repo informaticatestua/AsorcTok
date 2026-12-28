@@ -1,0 +1,2539 @@
+{
+  "id": "p2b",
+  "order": 14,
+  "block": "practicas",
+  "short": "P2·B",
+  "title": "Monitorización, PXE, CUPS, DHCP y DNS",
+  "summary": "Práctica 2, UD6–UD11: Nagios y NRPE, arranque PXE, Kickstart y Wake-on-LAN, CUPS con cups-pdf, dhcpd y dnsmasq, y DNS con BIND.",
+  "lessons": [
+    {
+      "id": "p2b-l01",
+      "title": "Nagios entiende números, no mensajes",
+      "concept": "Sabrás qué significa cada código de salida de un plugin de Nagios y quién fija sus umbrales.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu plugin de Nagios puede no escribir ni una palabra, y aun así Nagios sabe si el servicio va bien o está caído.",
+          "visual": {
+            "type": "hook",
+            "text": "El plugin no dice nada… y Nagios ya sabe si está caído",
+            "sub": "Todo está en un número"
+          }
+        },
+        {
+          "say": "Nagios no mide nada por sí mismo. El motor programa las comprobaciones y se las encarga a plugins: programas pequeños y sueltos, como check ping o check disk.",
+          "visual": {
+            "type": "flow",
+            "title": "Quién hace qué",
+            "steps": [
+              {
+                "label": "Motor `nagios`",
+                "sub": "programa las comprobaciones"
+              },
+              {
+                "label": "Plugin",
+                "sub": "`check_ping`, `check_disk`, `check_ssh`…"
+              },
+              {
+                "label": "Código de salida",
+                "sub": "vuelve al motor"
+              },
+              {
+                "label": "Estado y alertas",
+                "sub": "los decide el motor"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Lo que cuenta es el número con el que termina el plugin. Cero, uno, dos o tres, y cada uno es un estado distinto.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Código",
+              "Estado",
+              "Significa"
+            ],
+            "rows": [
+              [
+                "0",
+                "OK",
+                "Todo normal"
+              ],
+              [
+                "1",
+                "WARNING",
+                "Supera el aviso"
+              ],
+              [
+                "2",
+                "CRITICAL",
+                "Caído o crítico"
+              ],
+              [
+                "3",
+                "UNKNOWN",
+                "No se pudo saber"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Los umbrales los pone quien llama al plugin. En la comprobación de disco, la opción uve doble marca el aviso y la ce marca el crítico.",
+          "visual": {
+            "type": "anatomy",
+            "command": "check_disk -w 20% -c 10% -p /",
+            "parts": [
+              {
+                "token": "check_disk",
+                "label": "plugin en `/usr/lib64/nagios/plugins/`"
+              },
+              {
+                "token": "-w 20%",
+                "label": "umbral de WARNING"
+              },
+              {
+                "token": "-c 10%",
+                "label": "umbral de CRITICAL"
+              },
+              {
+                "token": "-p /",
+                "label": "partición que se mide"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el tres no es el estado más grave. Crítico es el dos. El tres significa que ni siquiera se pudo comprobar, por un timeout o un error de sintaxis.",
+          "visual": {
+            "type": "trap",
+            "text": "El código **3** no es «peor» que el 2: es **UNKNOWN**",
+            "why": "CRITICAL es el 2. UNKNOWN indica que no se pudo determinar el estado (sintaxis, timeout…)"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l01-q",
+        "q": "Escribes un plugin propio que lee un fichero de datos. Cuando ese fichero no existe, el plugin no puede saber cómo está el servicio. ¿Con qué código debe terminar?",
+        "options": [
+          "0, para no generar alertas falsas",
+          "2, porque es un fallo grave",
+          "1, porque solo es un aviso",
+          "3, porque el estado es desconocido"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "El código 3 es UNKNOWN: no se ha podido determinar el estado (error, timeout…). Es justo el caso de no poder leer los datos.",
+        "whyNot": {
+          "0": "El 0 es OK: diría que el servicio funciona cuando en realidad no lo sabes.",
+          "1": "El 2 es CRITICAL: afirmaría que el servicio ha caído, y eso tampoco lo sabes.",
+          "2": "El 1 es WARNING: indica que se ha superado el umbral de aviso, no que falten datos."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l01"
+      }
+    },
+    {
+      "id": "p2b-l02",
+      "title": "Estado soft y estado hard",
+      "concept": "Sabrás por qué Nagios no avisa al primer fallo y qué directiva decide cuántos reintentos hace.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu servidor deja de responder al ping y Nagios no te avisa. No está roto: está esperando a confirmarlo.",
+          "visual": {
+            "type": "hook",
+            "text": "El servidor no responde y Nagios no avisa. Y no está roto",
+            "sub": "Está esperando a confirmarlo"
+          }
+        },
+        {
+          "say": "Un microcorte de red daría alertas falsas. Por eso, al primer fallo, Nagios marca el estado como soft y repite la comprobación sin avisar a nadie.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "La comprobación falla",
+                "sub": "WARNING o CRITICAL"
+              },
+              {
+                "label": "Estado soft",
+                "sub": "reintenta, sin notificar"
+              },
+              {
+                "label": "Reintentos agotados",
+                "sub": "`max_check_attempts`"
+              },
+              {
+                "label": "Estado hard",
+                "sub": "alertas y event handlers"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Cuántas veces reintenta lo decides en la definición del host, con max check attempts. En la práctica son tres.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/nagios/servers/hosts.cfg",
+            "lines": [
+              "define host {",
+              "    use                 linux-server",
+              "    host_name           Servidor_Unix",
+              "    address             192.168.26.11",
+              "    max_check_attempts  3",
+              "    notification_interval 30",
+              "}"
+            ],
+            "highlight": [
+              4
+            ],
+            "note": "3 comprobaciones fallidas → estado HARD"
+          }
+        },
+        {
+          "say": "Ese fichero solo se lee si el fichero principal de Nagios apunta a su carpeta con la directiva cfg dir.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/nagios/nagios.cfg",
+            "lines": [
+              "# Definiciones de hosts y servicios",
+              "cfg_dir=/etc/nagios/servers"
+            ],
+            "highlight": [
+              1
+            ],
+            "note": "La carpeta se crea antes con `mkdir -p /etc/nagios/servers`"
+          }
+        },
+        {
+          "say": "Y antes de arrancar, valida siempre. Un error tipográfico en cualquier fichero de configuración impide que Nagios arranque.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "nagios -v /etc/nagios/nagios.cfg",
+                "root": true
+              },
+              {
+                "out": "Total Warnings: 0"
+              },
+              {
+                "out": "Total Errors:   0"
+              },
+              {
+                "out": "Things look okay - No serious problems were detected"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: un fallo en estado soft no manda alertas. Solo cuando se agotan los reintentos pasa a hard y Nagios notifica.",
+          "visual": {
+            "type": "trap",
+            "text": "Primer CRITICAL no es alerta: en estado **soft** Nagios no notifica",
+            "why": "Notifica al pasar a **hard**, tras agotar los reintentos de `max_check_attempts`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l02-q",
+        "q": "Servidor_Unix tiene `max_check_attempts 3`. El ping falla una vez y en la comprobación siguiente vuelve a responder. ¿Qué ha hecho Nagios?",
+        "options": [
+          "Dejarlo en soft, reintentar y no notificar",
+          "Pasarlo a hard y avisar a los contactos",
+          "Avisar ya y repetir la alerta a los 30 minutos",
+          "Marcarlo UNKNOWN hasta reiniciar `nagios`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "El primer fallo deja el estado en soft: Nagios reintenta sin notificar. Como se recupera antes de agotar los 3 intentos, nunca llega a hard ni se envía nada.",
+        "whyNot": {
+          "1": "Para pasar a hard tendría que fallar en todos los reintentos configurados.",
+          "2": "`notification_interval 30` repite alertas de un problema ya en hard; aquí no hubo ninguna.",
+          "3": "UNKNOWN (código 3) es que el plugin no pudo determinar el estado, no un fallo puntual de ping."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l02"
+      }
+    },
+    {
+      "id": "p2b-l03",
+      "title": "NRPE: Nagios mira por dentro",
+      "concept": "Sabrás cómo el agente NRPE deja a Nagios medir disco, RAM y carga en un host remoto, y qué hay que configurar en él.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Desde fuera, Nagios ve si tu SSH responde. Pero cuánto disco queda dentro de la máquina, eso no lo ve.",
+          "visual": {
+            "type": "hook",
+            "text": "Desde fuera ves si SSH responde, pero no cuánto disco queda",
+            "sub": "Para mirar dentro hace falta un agente"
+          }
+        },
+        {
+          "say": "El disco, la RAM o la carga no son servicios de red. Por eso en la máquina vigilada corre un agente, NRPE, que ejecuta allí los plugins.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "Sin agente",
+              "points": [
+                "`check_ping`, `check_ssh`, `check_http`",
+                "Se mide desde el servidor Nagios"
+              ]
+            },
+            "right": {
+              "title": "Con agente NRPE",
+              "points": [
+                "Disco, RAM, carga de CPU",
+                "El plugin corre en el host remoto",
+                "Agente en **TCP 5666**"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En el agente, nrpe cfg fija el puerto y, sobre todo, qué servidores pueden preguntarle: la lista blanca allowed hosts.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/nagios/nrpe.cfg",
+            "lines": [
+              "# Puerto de escucha del agente",
+              "server_port=5666",
+              "# Servidor Nagios autorizado (lista blanca)",
+              "allowed_hosts=127.0.0.1,::1,192.168.26.10"
+            ],
+            "highlight": [
+              3
+            ],
+            "note": "Debajo, cada medición: `command[check_hda1]=…check_disk…`"
+          }
+        },
+        {
+          "say": "En el servidor, el servicio llama a check nrpe con el nombre de un comando del agente. Los dos nombres deben coincidir.",
+          "visual": {
+            "type": "anatomy",
+            "command": "check_command check_nrpe!check_hda1",
+            "parts": [
+              {
+                "token": "check_nrpe",
+                "label": "comando del servidor, en `commands.cfg`"
+              },
+              {
+                "token": "!",
+                "label": "separa el argumento `$ARG1$`"
+              },
+              {
+                "token": "check_hda1",
+                "label": "nombre del `command[…]` en `nrpe.cfg`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Para probar, lanza check nrpe a mano contra el agente. Si contesta con su versión, red y autorización están bien.",
+          "visual": {
+            "type": "terminal",
+            "title": "En el servidor Nagios",
+            "lines": [
+              {
+                "cmd": "/usr/lib64/nagios/plugins/check_nrpe -H 192.168.26.11",
+                "root": true
+              },
+              {
+                "out": "NRPE v4.1.0"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: arrancar nrpe no basta. Sin el puerto abierto, o sin la IP del servidor en la lista blanca, no contesta.",
+          "visual": {
+            "type": "trap",
+            "text": "No basta con arrancar `nrpe`: falta `allowed_hosts` y el **5666/tcp** abierto",
+            "why": "En el agente: `firewall-cmd --permanent --add-port=5666/tcp` y `--reload`, con la IP de Nagios en la lista"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l03-q",
+        "q": "Desde el servidor Nagios (192.168.26.10), `check_nrpe -H 192.168.26.11` no obtiene respuesta. En el agente, `nrpe` está activo y el 5666/tcp abierto. ¿Qué revisas en `/etc/nagios/nrpe.cfg`?",
+        "options": [
+          "Que `cfg_dir` apunte a `/etc/nagios/servers`",
+          "Que `max_check_attempts` valga más de 3",
+          "Que `allowed_hosts` incluya 192.168.26.10",
+          "Que `check_command` use `check_nrpe!check_load`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "`allowed_hosts` es la lista blanca de servidores que pueden consultar al agente. Si la IP de Nagios no está, el agente no le responde aunque el puerto esté abierto.",
+        "whyNot": {
+          "0": "`cfg_dir` es una directiva de `nagios.cfg`, en el servidor, no del agente.",
+          "1": "`max_check_attempts` va en la definición del host, en el servidor, y solo regula reintentos.",
+          "3": "`check_command` se escribe en `hosts.cfg` del servidor; no influye en que el agente conteste."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l03"
+      }
+    },
+    {
+      "id": "p2b-l04",
+      "title": "PXE: el DHCP dice dónde arrancar",
+      "concept": "Sabrás la secuencia DHCP, TFTP y NFS del arranque por red y qué dos datos le da el DHCP al cliente PXE.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Este equipo no tiene disco, ni USB, ni sistema instalado, y aun así arranca Linux.",
+          "visual": {
+            "type": "hook",
+            "text": "Sin disco, sin USB, sin sistema… y arranca Linux",
+            "sub": "Su tarjeta de red sabe pedirlo"
+          }
+        },
+        {
+          "say": "La ROM PXE de la tarjeta pide una IP por difusión. Con la respuesta sabe a quién pedir el cargador. Lo baja por TFTP, después el kernel, y monta la raíz por NFS.",
+          "visual": {
+            "type": "flow",
+            "title": "Arranque PXE",
+            "steps": [
+              {
+                "label": "DHCPDISCOVER",
+                "sub": "broadcast, UDP 67"
+              },
+              {
+                "label": "DHCPOFFER",
+                "sub": "IP + opciones 66 y 67"
+              },
+              {
+                "label": "TFTP: `pxelinux.0`",
+                "sub": "UDP 69, con `menu.c32`"
+              },
+              {
+                "label": "`vmlinuz` + `initrd.img`",
+                "sub": "también por TFTP"
+              },
+              {
+                "label": "Raíz por NFS",
+                "sub": "`/srv/nfs/rootfs`, puerto 2049"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La clave son dos opciones de DHCP. La sesenta y seis dice qué servidor TFTP usar; la sesenta y siete, qué fichero descargar.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Opción",
+              "Directiva",
+              "En la práctica"
+            ],
+            "rows": [
+              [
+                "66",
+                "next-server",
+                "192.168.26.10"
+              ],
+              [
+                "67",
+                "filename",
+                "\"pxelinux.0\""
+              ]
+            ]
+          }
+        },
+        {
+          "say": "En dhcpd conf van dentro de la subred, junto al rango. Antes de arrancar, comprueba la sintaxis con dhcpd y la opción te.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "subnet 192.168.26.0 netmask 255.255.255.0 {",
+              "    range 192.168.26.100 192.168.26.200;",
+              "    option routers 192.168.26.1;",
+              "    next-server 192.168.26.10;",
+              "    filename \"pxelinux.0\";",
+              "}"
+            ],
+            "highlight": [
+              3,
+              4
+            ],
+            "note": "Validar: `dhcpd -t -cf /etc/dhcp/dhcpd.conf`"
+          }
+        },
+        {
+          "say": "La trampa: TFTP no es FTP. Va por UDP, en el puerto sesenta y nueve, y en firewalld tiene su propio servicio.",
+          "visual": {
+            "type": "trap",
+            "text": "TFTP no usa el puerto de FTP: va por **UDP 69**",
+            "why": "En firewalld: `--add-service=tftp`, además de `dhcp`, `nfs`, `rpc-bind` y `mountd`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l04-q",
+        "q": "Un cliente PXE recibe IP del servidor, pero nunca llega a pedir nada por TFTP. En la subred de `dhcpd.conf` ya está `next-server 192.168.26.10;`. ¿Qué línea falta?",
+        "options": [
+          "`option routers 192.168.26.1;`",
+          "`filename \"pxelinux.0\";`",
+          "`range 192.168.26.100 192.168.26.200;`",
+          "`APPEND initrd=initrd.img ip=dhcp`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Sin la opción 67 (`filename`) el cliente sabe a qué servidor TFTP ir, pero no qué fichero cargador pedir.",
+        "whyNot": {
+          "0": "La puerta de enlace no interviene en la descarga desde un servidor de la misma subred.",
+          "2": "El cliente ya ha recibido IP, así que el rango está bien.",
+          "3": "`APPEND` es una directiva del menú `pxelinux.cfg/default`, no de `dhcpd.conf`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l04"
+      }
+    },
+    {
+      "id": "p2b-l05",
+      "title": "El menú PXE y la raíz por NFS",
+      "concept": "Sabrás qué fichero de menú carga pxelinux, qué hace la línea APPEND y cómo se exporta la raíz por NFS.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Mismo servidor, y cada máquina puede ver un menú distinto. El truco está en el nombre del fichero.",
+          "visual": {
+            "type": "hook",
+            "text": "Mismo servidor PXE, y cada equipo puede ver un menú distinto",
+            "sub": "El truco está en el nombre del fichero"
+          }
+        },
+        {
+          "say": "Pxelinux busca un fichero con su MAC o con su IP en hexadecimal. Si no hay ninguno, carga default.",
+          "visual": {
+            "type": "flow",
+            "title": "pxelinux.0 busca su menú",
+            "steps": [
+              {
+                "label": "Por su MAC",
+                "sub": "en `pxelinux.cfg/`"
+              },
+              {
+                "label": "Por su IP en hexadecimal",
+                "sub": "en `pxelinux.cfg/`"
+              },
+              {
+                "label": "Sin coincidencias",
+                "sub": "carga `pxelinux.cfg/default`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Ese menú vive en la raíz de TFTP. Cada etiqueta dice qué kernel cargar.",
+          "visual": {
+            "type": "file",
+            "path": "/var/lib/tftpboot/pxelinux.cfg/default",
+            "lines": [
+              "DEFAULT menu.c32",
+              "PROMPT 0",
+              "TIMEOUT 300",
+              "ONTIMEOUT LinuxLive",
+              "LABEL LinuxLive",
+              "    KERNEL vmlinuz",
+              "    APPEND initrd=initrd.img root=nfs:…"
+            ],
+            "highlight": [
+              5,
+              6
+            ]
+          }
+        },
+        {
+          "say": "APPEND le pasa al kernel sus parámetros: el initrd, y que su raíz es una carpeta remota servida por NFS.",
+          "visual": {
+            "type": "list",
+            "title": "Parámetros de APPEND",
+            "items": [
+              "`initrd=initrd.img`: el disco RAM inicial",
+              "`root=nfs:192.168.26.10:/srv/nfs/rootfs`",
+              "`rw`: raíz en lectura y escritura",
+              "`ip=dhcp`"
+            ]
+          }
+        },
+        {
+          "say": "Esa carpeta se comparte en exports. La opción clave es no root squash: el root del cliente conserva sus privilegios.",
+          "visual": {
+            "type": "table",
+            "title": "/srv/nfs/rootfs en /etc/exports",
+            "headers": [
+              "Opción",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "rw",
+                "lectura y escritura"
+              ],
+              [
+                "sync",
+                "graba y luego responde"
+              ],
+              [
+                "no_root_squash",
+                "root sigue siendo root"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "Aplicas las exportaciones con exportfs y arrancas de una vez TFTP, DHCP, NFS y rpcbind.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "exportfs -rav",
+                "root": true
+              },
+              {
+                "cmd": "exportfs -v",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now tftp dhcpd nfs-server rpcbind",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el kernel y el initrd no viajan por NFS, sino por TFTP. NFS solo sirve la raíz.",
+          "visual": {
+            "type": "trap",
+            "text": "`vmlinuz` e `initrd.img` se bajan por **TFTP**; NFS solo monta la raíz",
+            "why": "Por eso se copian a `/var/lib/tftpboot/` y el sistema de archivos va en `/srv/nfs/rootfs`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l05-q",
+        "q": "Copias `vmlinuz` e `initrd.img` a `/srv/nfs/rootfs`. El cliente PXE muestra el menú, pero al elegir LinuxLive no carga el kernel. ¿Dónde deberían estar?",
+        "options": [
+          "En `/var/www/html/`",
+          "En `/usr/share/syslinux/`",
+          "En `/etc/dhcp/`",
+          "En `/var/lib/tftpboot/`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`KERNEL vmlinuz` e `initrd=initrd.img` son rutas relativas a la raíz de TFTP, que en Rocky Linux es `/var/lib/tftpboot/`.",
+        "whyNot": {
+          "0": "Es la raíz de Apache: ahí va `ks.cfg`, que se descarga por HTTP.",
+          "1": "Es el origen desde el que se copian `pxelinux.0` y `menu.c32`; TFTP no sirve esa carpeta.",
+          "2": "Ahí está `dhcpd.conf`; no es una carpeta que se sirva a los clientes."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l05"
+      }
+    },
+    {
+      "id": "p2b-l06",
+      "title": "Kickstart: instalar sin tocar nada",
+      "concept": "Sabrás qué contiene ks.cfg, dónde se publica y cómo se le indica a Anaconda desde el menú PXE.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Si instalas cien servidores, nadie va a pulsar siguiente cien veces. Un solo fichero responde por ti.",
+          "visual": {
+            "type": "hook",
+            "text": "Cien instalaciones y nadie pulsa «Siguiente»",
+            "sub": "Un fichero contesta por ti"
+          }
+        },
+        {
+          "say": "Ese fichero es ks cfg y lo sirve Apache. Anaconda, el instalador, lo descarga por HTTP y contesta solo a todo.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Arranque PXE",
+                "sub": "`vmlinuz` + `initrd.img`"
+              },
+              {
+                "label": "Anaconda lee `inst.ks`",
+                "sub": "la URL del fichero"
+              },
+              {
+                "label": "GET `/ks.cfg`",
+                "sub": "HTTP, TCP 80, Apache"
+              },
+              {
+                "label": "Instala sin preguntar",
+                "sub": "discos, paquetes y `%post`"
+              },
+              {
+                "label": "Reinicia",
+                "sub": "directiva `reboot`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Dentro van las respuestas: idioma, teclado, zona horaria, contraseña de root, particionado y reinicio final.",
+          "visual": {
+            "type": "file",
+            "path": "/var/www/html/ks.cfg",
+            "lines": [
+              "text",
+              "lang es_ES.UTF-8",
+              "keyboard es",
+              "timezone Europe/Madrid --utc",
+              "rootpw --plaintext password123",
+              "clearpart --all --initlabel",
+              "reboot"
+            ],
+            "highlight": [
+              5
+            ]
+          }
+        },
+        {
+          "say": "Los paquetes van en un bloque; lo que se ejecuta tras instalar, en otro. Los dos se cierran igual.",
+          "visual": {
+            "type": "file",
+            "path": "/var/www/html/ks.cfg",
+            "lines": [
+              "%packages",
+              "@core",
+              "vim-enhanced",
+              "%end",
+              "%post",
+              "useradd -m -g users -G wheel adminprofesor",
+              "%end"
+            ],
+            "highlight": [
+              4,
+              5,
+              6
+            ],
+            "note": "Cada sección se cierra con `%end`"
+          }
+        },
+        {
+          "say": "En el menú PXE, una etiqueta nueva añade a su línea APPEND inst ks con la dirección web del fichero.",
+          "visual": {
+            "type": "anatomy",
+            "command": "inst.ks=http://192.168.26.10/ks.cfg",
+            "parts": [
+              {
+                "token": "inst.ks=",
+                "label": "parámetro que lee Anaconda"
+              },
+              {
+                "token": "192.168.26.10",
+                "label": "el servidor Apache"
+              },
+              {
+                "token": "ks.cfg",
+                "label": "en `/var/www/html/`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Comprueba que Apache lo sirve: si curl no da un doscientos OK, Anaconda tampoco podrá leerlo.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "curl -I http://192.168.26.10/ks.cfg"
+              },
+              {
+                "out": "HTTP/1.1 200 OK"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: ks cfg no viaja por TFTP. Va por HTTP, así que necesitas Apache y el puerto ochenta abierto.",
+          "visual": {
+            "type": "trap",
+            "text": "`ks.cfg` no va por TFTP: se descarga por **HTTP (TCP 80)**",
+            "why": "Por eso va en `/var/www/html/`, con `httpd` activo y `--add-service=http` en firewalld"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l06-q",
+        "q": "El cliente arranca la entrada InstallRockyUnattended, pero Anaconda se para preguntando idioma y discos. `curl -I http://192.168.26.10/ks.cfg` no devuelve 200 OK. ¿Qué compruebas primero?",
+        "options": [
+          "Que `ks.cfg` esté en `/var/www/html/` y Apache lo lea",
+          "Que `ks.cfg` esté en `/var/lib/tftpboot/`",
+          "Que `dhcpd.conf` tenga `filename \"ks.cfg\";`",
+          "Que el bloque `%post` termine en `%end`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "Anaconda pide `ks.cfg` por HTTP. Si Apache no lo sirve (no está en su raíz o no puede leerlo), no hay respuestas y el instalador pregunta.",
+        "whyNot": {
+          "1": "Esa es la raíz de TFTP; `inst.ks=http://…` lo busca en el servidor web.",
+          "2": "`filename` es la opción 67 y debe seguir siendo `pxelinux.0`, el cargador.",
+          "3": "Un error en `%post` no explicaría que curl falle al descargar el fichero."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l06"
+      }
+    },
+    {
+      "id": "p2b-l07",
+      "title": "Wake-on-LAN y el paquete mágico",
+      "concept": "Sabrás cómo es el Magic Packet, por dónde viaja y cómo se envía con wol.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Este equipo está apagado del todo y, aun así, sigue escuchando la red.",
+          "visual": {
+            "type": "hook",
+            "text": "Está apagado del todo… y sigue escuchando la red",
+            "sub": "Su tarjeta de red no duerme"
+          }
+        },
+        {
+          "say": "Con Wake on LAN, la tarjeta de red queda alimentada en reposo. Cuando ve un paquete mágico con su dirección MAC, avisa a la placa base y el equipo se enciende.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Equipo apagado (S5)",
+                "sub": "la NIC queda en standby"
+              },
+              {
+                "label": "Llega el Magic Packet",
+                "sub": "broadcast, UDP 7 o 9"
+              },
+              {
+                "label": "La NIC ve su MAC",
+                "sub": "lo analiza en hardware"
+              },
+              {
+                "label": "Señal a la placa base",
+                "sub": "y el equipo arranca"
+              }
+            ]
+          }
+        },
+        {
+          "say": "El paquete es fácil de reconocer: seis bytes FF y luego la MAC repetida dieciséis veces. En total, ciento dos bytes.",
+          "visual": {
+            "type": "fact",
+            "big": "102 bytes",
+            "label": "6 bytes `FF` + la MAC repetida **16** veces",
+            "sub": "6 + 16 × 6 bytes de MAC = 102 bytes de carga útil"
+          }
+        },
+        {
+          "say": "Lo envías con el comando wol. Basta con la MAC, o puedes indicar la difusión de la subred y el puerto nueve.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "wol 00:11:22:33:44:55"
+              },
+              {
+                "cmd": "wol -v -h 192.168.26.255 -p 9 00:11:22:33:44:55"
+              },
+              {
+                "note": "En firewalld: `7/udp` y `9/udp`"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no se manda a la IP del equipo, que apagado no la tiene. Va en difusión a toda la subred, y la tarjeta lo reconoce por su MAC.",
+          "visual": {
+            "type": "trap",
+            "text": "El Magic Packet no va a la IP del equipo: va en **broadcast**",
+            "why": "Apagado no tiene IP; la NIC lo reconoce por su **MAC** repetida 16 veces"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l07-q",
+        "q": "Quieres encender el equipo con MAC 00:11:22:33:44:55 de la subred 192.168.26.0/24, indicando la difusión y el puerto como en la práctica. ¿Qué orden usas?",
+        "options": [
+          "`wol -v -h 192.168.26.30 -p 67 00:11:22:33:44:55`",
+          "`wol -v -h 192.168.26.255 -p 69 00:11:22:33:44:55`",
+          "`wol -v -h 192.168.26.255 -p 9 00:11:22:33:44:55`",
+          "`wol -v -h 192.168.26.1 -p 9 192.168.26.30`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "El paquete va a la difusión de la subred (`-h 192.168.26.255`), al puerto UDP 9 (`-p 9`), y lleva la MAC del equipo que quieres despertar.",
+        "whyNot": {
+          "0": "Una IP concreta no sirve con el equipo apagado, y el 67 es el puerto del servidor DHCP.",
+          "1": "El 69 es TFTP; WOL usa los puertos UDP 7 o 9.",
+          "3": "El destino final se identifica por la MAC, no por una IP, y `.1` es la puerta de enlace."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l07"
+      }
+    },
+    {
+      "id": "p2b-l08",
+      "title": "Abrir CUPS a la red",
+      "concept": "Sabrás qué tocar en cupsd.conf y en firewalld para que el anfitrión llegue a CUPS por el 631.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu CUPS imprime perfecto desde la propia máquina, y el anfitrión no consigue ni ver la impresora.",
+          "visual": {
+            "type": "hook",
+            "text": "CUPS imprime en local y el anfitrión ni ve la impresora",
+            "sub": "Escucha, pero solo hacia dentro"
+          }
+        },
+        {
+          "say": "Lo primero, dónde escucha. Port seiscientos treinta y uno abre todas las interfaces. Listen localhost lo limitaría a la propia máquina, así que se comenta.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/cups/cupsd.conf",
+            "lines": [
+              "Port 631",
+              "# Listen localhost:631",
+              "Browsing On",
+              "BrowseLocalProtocols dnssd"
+            ],
+            "highlight": [
+              0,
+              1
+            ],
+            "note": "IPP va sobre HTTP: **TCP 631**"
+          }
+        },
+        {
+          "say": "Después, quién entra. Cada bloque Location protege una parte: la raíz, la administración y las colas de impresión. En todos añades la subred del laboratorio.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/cups/cupsd.conf",
+            "lines": [
+              "<Location /printers>",
+              "  Order allow,deny",
+              "  Allow localhost",
+              "  Allow @LOCAL",
+              "  Allow 192.168.26.*",
+              "</Location>"
+            ],
+            "highlight": [
+              4
+            ],
+            "note": "Igual en `<Location />`, `/admin` y `/admin/conf`"
+          }
+        },
+        {
+          "say": "Y el cortafuegos. El servicio se llama ipp. Recargas y dejas arrancado el servicio cups.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "firewall-cmd --permanent --add-service=ipp",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now cups",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: tres nombres para lo mismo. El demonio es cupsd, la unidad de systemd es cups y el servicio de firewalld es ipp.",
+          "visual": {
+            "type": "trap",
+            "text": "Demonio `cupsd`, unidad `cups` y, en firewalld, el servicio **`ipp`**",
+            "why": "El 631/tcp se abre con `--add-service=ipp`; la consola del anfitrión entra por `http://192.168.26.10:631`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l08-q",
+        "q": "El anfitrión ya llega a `http://192.168.26.10:631` y el firewall tiene `ipp`, pero se le deniega el acceso a las colas de impresión. ¿Qué cambias en `cupsd.conf`?",
+        "options": [
+          "Cambiar `Port 631` por `Listen localhost:631`",
+          "Añadir `Allow 192.168.26.*` en `<Location /printers>`",
+          "Poner `Browsing Off` para no anunciar colas",
+          "Añadir `AnonUser root` al bloque de `/printers`"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "Las colas cuelgan de `/printers`. Su bloque `<Location>` tiene que permitir la subred del laboratorio con `Allow 192.168.26.*`.",
+        "whyNot": {
+          "0": "`Listen localhost:631` cerraría CUPS al exterior: justo lo contrario.",
+          "2": "`Browsing` solo decide si se anuncian las impresoras; no da permiso de acceso.",
+          "3": "`AnonUser` es una directiva de `cups-pdf.conf`, no un permiso de `cupsd.conf`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l08"
+      }
+    },
+    {
+      "id": "p2b-l09",
+      "title": "cups-pdf: la impresora que escribe PDF",
+      "concept": "Sabrás crear la cola virtual PDF_Printer con lpadmin y dónde deja cups-pdf los trabajos del anfitrión.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Imprimes en una impresora sin papel, que ni siquiera existe, y el documento aparece dentro de la máquina virtual.",
+          "visual": {
+            "type": "hook",
+            "text": "Imprimes en una impresora que no existe… y sale un PDF",
+            "sub": "Una cola virtual que escribe ficheros"
+          }
+        },
+        {
+          "say": "La cola se crea con lpadmin: un nombre, el backend cups pdf, habilitada, y modelo raw para que el render lo haga el cliente.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "lpadmin -p PDF_Printer -v cups-pdf:/ -E -m raw",
+                "root": true
+              },
+              {
+                "note": "`-p PDF_Printer`: nombre de la cola"
+              },
+              {
+                "note": "`-v cups-pdf:/`: backend, la impresora virtual"
+              },
+              {
+                "note": "`-E`: habilitada y aceptando trabajos"
+              },
+              {
+                "note": "`-m raw`: modelo raw, renderiza el cliente"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La compartes en red y miras su estado con lpstat: en reposo, habilitada y destino por defecto.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "lpadmin -p PDF_Printer -o printer-is-shared=true",
+                "root": true
+              },
+              {
+                "cmd": "lpstat -p -d"
+              },
+              {
+                "out": "printer PDF_Printer is idle. enabled since …"
+              },
+              {
+                "out": "system default destination: PDF_Printer"
+              }
+            ]
+          }
+        },
+        {
+          "say": "¿Dónde cae el PDF? Lo decide cups pdf conf. Desde el anfitrión el trabajo es anónimo, y va a la carpeta ANONYMOUS.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/cups/cups-pdf.conf",
+            "lines": [
+              "Out /var/spool/cups-pdf/ANONYMOUS",
+              "AnonUser root",
+              "Grp lp",
+              "User_umask 0000"
+            ],
+            "highlight": [
+              0
+            ]
+          }
+        },
+        {
+          "say": "Esa carpeta se crea a mano con permisos totales, para que no se bloqueen los trabajos anónimos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "mkdir -p /var/spool/cups-pdf/ANONYMOUS",
+                "root": true
+              },
+              {
+                "cmd": "chmod -R 777 /var/spool/cups-pdf",
+                "root": true
+              },
+              {
+                "cmd": "ls -la /var/spool/cups-pdf/ANONYMOUS/"
+              },
+              {
+                "out": "-rw-rw-rw-. 1 root lp 124512 job_1-Untitled_Document.pdf"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: el PDF no va a ninguna carpeta personal. Al ser un trabajo anónimo, lo buscas en el spool de cups pdf.",
+          "visual": {
+            "type": "trap",
+            "text": "Lo impreso desde el host no va a `/home`: va a `/var/spool/cups-pdf/ANONYMOUS/`",
+            "why": "Lo fija la directiva `Out` de `/etc/cups/cups-pdf.conf` para los trabajos anónimos"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l09-q",
+        "q": "Creaste la cola con `lpadmin -p PDF_Printer -v cups-pdf:/ -m raw` y `lpstat` la muestra deshabilitada y rechazando trabajos, incluso en local. ¿Qué opción faltó al crearla?",
+        "options": [
+          "`-E`",
+          "`-o printer-is-shared=true`",
+          "`-d PDF_Printer`",
+          "`-v ipp://192.168.26.10:631`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "`-E` habilita la impresora y la pone a aceptar trabajos en el momento de crearla.",
+        "whyNot": {
+          "1": "Esa opción la comparte en red; no la habilita ni hace que acepte trabajos.",
+          "2": "No es una opción de la orden de la práctica; el destino por defecto no habilita la cola.",
+          "3": "El backend ya es `cups-pdf:/`; esa URL es la que usa el anfitrión para conectarse."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l09"
+      }
+    },
+    {
+      "id": "p2b-l10",
+      "title": "DORA y una reserva en dhcpd",
+      "concept": "Sabrás los cuatro pasos de DHCP, el pool de Linux de la práctica y cómo se reserva una IP fija en dhcpd.conf.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Un equipo se conecta y en un momento tiene IP, puerta de enlace y DNS. Le han bastado cuatro mensajes.",
+          "visual": {
+            "type": "hook",
+            "text": "Cuatro mensajes y el cliente ya tiene IP, gateway y DNS",
+            "sub": "Se llama DORA"
+          }
+        },
+        {
+          "say": "El cliente pregunta por difusión, el servidor le ofrece una IP, el cliente la pide también por difusión, y el servidor la confirma y la apunta.",
+          "visual": {
+            "type": "flow",
+            "title": "DORA",
+            "steps": [
+              {
+                "label": "DHCPDISCOVER",
+                "sub": "broadcast a 255.255.255.255"
+              },
+              {
+                "label": "DHCPOFFER",
+                "sub": "IP, máscara y lease time"
+              },
+              {
+                "label": "DHCPREQUEST",
+                "sub": "acepta, también en broadcast"
+              },
+              {
+                "label": "DHCPACK",
+                "sub": "confirma y graba la concesión"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En el laboratorio, cada sistema tiene su trozo de la red. A Linux le toca del cincuenta y uno al cien, y las reservas van del dos al cuarenta.",
+          "visual": {
+            "type": "table",
+            "title": "Red 192.168.26.0/24",
+            "headers": [
+              "Uso",
+              "Rango"
+            ],
+            "rows": [
+              [
+                "Gateway Host-Only",
+                ".1"
+              ],
+              [
+                "Reservas estáticas",
+                ".2 a .40"
+              ],
+              [
+                "Pool Linux",
+                ".51 a .100"
+              ],
+              [
+                "Pool Unix",
+                ".101 a .150"
+              ],
+              [
+                "Pool Windows",
+                ".151 a .200"
+              ]
+            ],
+            "highlightRow": 2
+          }
+        },
+        {
+          "say": "En dhcpd conf el pool va con range. Y una reserva es un bloque host: el equipo con esa MAC recibe siempre la misma IP.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dhcp/dhcpd.conf",
+            "lines": [
+              "  range 192.168.26.51 192.168.26.100;",
+              "  option routers 192.168.26.1;",
+              "  host cliente-reservado-isc {",
+              "    hardware ethernet 00:11:22:33:44:55;",
+              "    fixed-address 192.168.26.30;",
+              "  }"
+            ],
+            "highlight": [
+              3,
+              4
+            ]
+          }
+        },
+        {
+          "say": "Validas la sintaxis antes de arrancar. Desde el cliente, sueltas la concesión y pides otra viendo el proceso en pantalla.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dhcpd -t -cf /etc/dhcp/dhcpd.conf",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now dhcpd",
+                "root": true
+              },
+              {
+                "note": "En el cliente:"
+              },
+              {
+                "cmd": "dhclient -r enp0s8",
+                "root": true
+              },
+              {
+                "cmd": "dhclient -v enp0s8",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "Quédate con esto: cuatro pasos, un pool y una reserva.",
+          "visual": {
+            "type": "recap",
+            "points": [
+              "DORA: Discover, Offer, Request, Ack",
+              "Pool Linux `.51` a `.100`; reservas `.2` a `.40`",
+              "Reserva: `hardware ethernet` + `fixed-address`",
+              "Validar: `dhcpd -t -cf /etc/dhcp/dhcpd.conf`"
+            ]
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l10-q",
+        "q": "Con ISC dhcpd, quieres que el equipo con MAC 00:11:22:33:44:55 reciba siempre 192.168.26.30. ¿Qué pareja de directivas pones en su bloque `host`?",
+        "options": [
+          "`dhcp-host` y `dhcp-range`",
+          "`next-server` y `filename`",
+          "`range` y `option host-name`",
+          "`hardware ethernet` y `fixed-address`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "`hardware ethernet` identifica al equipo por su MAC y `fixed-address` le asigna siempre la misma IP.",
+        "whyNot": {
+          "0": "Son directivas de `dnsmasq.conf`, no de `dhcpd.conf`.",
+          "1": "Son las opciones 66 y 67 del arranque PXE: servidor TFTP y fichero cargador.",
+          "2": "`range` define el pool dinámico; `option host-name` solo da un nombre, no fija la IP."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l10"
+      }
+    },
+    {
+      "id": "p2b-l11",
+      "title": "dnsmasq frente a dhcpd",
+      "concept": "Sabrás en qué se diferencian dnsmasq y dhcpd, cómo se escribe el rango en dnsmasq.conf y por qué no pueden funcionar a la vez.",
+      "exam": 2,
+      "scenes": [
+        {
+          "say": "Arrancas dnsmasq con un fichero perfecto y no reparte ni una IP. El culpable es otro servicio.",
+          "visual": {
+            "type": "hook",
+            "text": "`dnsmasq` tiene la configuración perfecta y no da ni una IP",
+            "sub": "El culpable es otro demonio"
+          }
+        },
+        {
+          "say": "Dhcpd es el servidor DHCP clásico y dedicado. Dnsmasq es ligero y junta caché DNS, DHCP y TFTP en un único demonio.",
+          "visual": {
+            "type": "compare",
+            "left": {
+              "title": "ISC dhcpd",
+              "points": [
+                "Servidor DHCP dedicado",
+                "`/etc/dhcp/dhcpd.conf`",
+                "DNS aparte, con DDNS y BIND"
+              ]
+            },
+            "right": {
+              "title": "dnsmasq",
+              "points": [
+                "Ligero: caché DNS + DHCP + TFTP",
+                "`/etc/dnsmasq.conf`",
+                "Consumo de recursos muy bajo"
+              ]
+            }
+          }
+        },
+        {
+          "say": "En dnsmasq conf, port igual a cero apaga su DNS del puerto cincuenta y tres, e interface lo ata a la red privada.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/dnsmasq.conf",
+            "lines": [
+              "port=0",
+              "interface=enp0s8",
+              "dhcp-range=192.168.26.51,…",
+              "dhcp-leasefile=/var/lib/dnsmasq/dnsmasq.leases"
+            ],
+            "highlight": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "say": "El rango va en una sola línea separada por comas: inicio, fin, máscara y duración del alquiler, doce horas.",
+          "visual": {
+            "type": "table",
+            "title": "dhcp-range=…",
+            "headers": [
+              "Campo",
+              "Valor"
+            ],
+            "rows": [
+              [
+                "Inicio",
+                "192.168.26.51"
+              ],
+              [
+                "Fin",
+                "192.168.26.100"
+              ],
+              [
+                "Máscara",
+                "255.255.255.0"
+              ],
+              [
+                "Concesión",
+                "12h"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "Lo validas con su propio test y lo arrancas. Pero antes de eso, dhcpd tiene que estar parado.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "dnsmasq --test",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now dnsmasq",
+                "root": true
+              },
+              {
+                "note": "Antes, detén `dhcpd`: los dos usan UDP 67"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: los dos escuchan en el puerto sesenta y siete. Si dhcpd sigue activo, colisionan, así que solo puede quedar uno.",
+          "visual": {
+            "type": "trap",
+            "text": "`dhcpd` y `dnsmasq` a la vez no: los dos escuchan en **UDP 67**",
+            "why": "Detén `dhcpd` antes de iniciar `dnsmasq` y habilita solo el que vaya a quedar activo"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l11-q",
+        "q": "En `/etc/dnsmasq.conf` ves `port=0`. Un compañero dice que con esa línea dnsmasq ya no repartirá IPs. ¿Qué hace en realidad?",
+        "options": [
+          "Desactiva el DHCP y deja solo la caché DNS",
+          "Desactiva el DNS del puerto 53; el DHCP sigue",
+          "Hace que escuche en un puerto aleatorio",
+          "Lo limita a escuchar en la interfaz loopback"
+        ],
+        "answer": [
+          1
+        ],
+        "why": "`port=0` apaga el servidor DNS interno que escucha en el 53. El DHCP sigue funcionando con su `dhcp-range`.",
+        "whyNot": {
+          "0": "Es al revés: lo que se apaga es el DNS, no el DHCP.",
+          "2": "No elige otro puerto: desactiva el servicio DNS.",
+          "3": "La interfaz se fija con `interface=enp0s8`, no con `port`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l11"
+      }
+    },
+    {
+      "id": "p2b-l12",
+      "title": "BIND: dos dominios en un servidor",
+      "concept": "Sabrás declarar zonas maestras en named.conf, dónde van sus ficheros y cómo se comprueban.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Un mismo servidor puede ser el dueño de dos dominios a la vez. Basta con un bloque por dominio.",
+          "visual": {
+            "type": "hook",
+            "text": "Un solo servidor, dueño de dos dominios a la vez",
+            "sub": "Un bloque `zone` por dominio"
+          }
+        },
+        {
+          "say": "En named conf, options dice en qué IP escucha BIND, en el puerto cincuenta y tres, y en qué carpeta están las zonas.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "options {",
+              "listen-on port 53 { 127.0.0.1; 192.168.26.10; };",
+              "directory       \"/var/named\";",
+              "allow-query     { any; };",
+              "recursion yes;",
+              "};"
+            ],
+            "highlight": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "say": "Cada dominio es un bloque zone. Type master lo hace autoritativo, y file da el nombre del fichero de zona dentro de esa carpeta.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "zone \"almendraslaavellana.com\" IN {",
+              "    type master;",
+              "    file \"almendraslaavellana.com.db\";",
+              "    allow-update { none; };",
+              "};"
+            ],
+            "highlight": [
+              1,
+              2
+            ],
+            "note": "Otro bloque igual para `almondtheolive.com`"
+          }
+        },
+        {
+          "say": "El fichero de zona lista los nombres: el servidor de nombres con su registro NS, y cada host con un registro A que apunta a su IP.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/almendraslaavellana.com.db",
+            "lines": [
+              "$TTL 86400",
+              "@    IN NS   ns1.almendraslaavellana.com.",
+              "ns1  IN A    192.168.26.10",
+              "www  IN A    192.168.26.10",
+              "gw   IN A    192.168.26.1"
+            ],
+            "highlight": [
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "say": "Compruebas el fichero principal con named checkconf, arrancas named y abres el servicio dns en el cortafuegos.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "named-checkconf /etc/named.conf",
+                "root": true
+              },
+              {
+                "cmd": "systemctl enable --now named",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --permanent --add-service=dns",
+                "root": true
+              },
+              {
+                "cmd": "firewall-cmd --reload",
+                "root": true
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: named checkzone no se conforma con el fichero. Primero le das el nombre de la zona, y después la ruta de su fichero.",
+          "visual": {
+            "type": "trap",
+            "text": "`named-checkzone` pide **dos** datos: el nombre de la zona y su fichero",
+            "why": "`named-checkzone almondtheolive.com /var/named/almondtheolive.com.db`"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l12-q",
+        "q": "En `named.conf` declaras la zona `almondtheolive.com` con `file \"almondtheolive.com.db\";`. ¿Dónde debe estar el fichero para que `named` lo encuentre?",
+        "options": [
+          "`/etc/named/almondtheolive.com.db`",
+          "`/var/named/data/almondtheolive.com.db`",
+          "`/var/named/almondtheolive.com.db`",
+          "`/etc/almondtheolive.com.db`"
+        ],
+        "answer": [
+          2
+        ],
+        "why": "La ruta de `file` es relativa a `directory \"/var/named\"`, definida en `options`.",
+        "whyNot": {
+          "0": "`named` no busca las zonas ahí; su carpeta de trabajo es `/var/named`.",
+          "1": "`/var/named/data` guarda volcados, estadísticas y `named.run`, no las zonas.",
+          "3": "En `/etc` está `named.conf`, pero las zonas se resuelven respecto a `directory`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l12"
+      }
+    },
+    {
+      "id": "p2b-l13",
+      "title": "La zona inversa: de IP a nombre",
+      "concept": "Sabrás cómo se nombra la zona inversa de 192.168.26.0/24 y cómo se escriben sus registros PTR.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Le das una IP al DNS y te devuelve un nombre. Para conseguirlo, la subred se escribe del revés.",
+          "visual": {
+            "type": "hook",
+            "text": "Le das una IP al DNS y te devuelve un nombre",
+            "sub": "La subred se escribe al revés"
+          }
+        },
+        {
+          "say": "La zona inversa de la subred ciento noventa y dos, ciento sesenta y ocho, veintiséis se nombra con esos tres números al revés y el sufijo in addr arpa.",
+          "visual": {
+            "type": "anatomy",
+            "command": "26.168.192.in-addr.arpa",
+            "parts": [
+              {
+                "token": "26.168.192",
+                "label": "192.168.26 con los octetos invertidos"
+              },
+              {
+                "token": "in-addr.arpa",
+                "label": "dominio de la resolución inversa"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Se declara en named conf como cualquier otra zona maestra, con su propio fichero.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "zone \"26.168.192.in-addr.arpa\" IN {",
+              "    type master;",
+              "    file \"26.168.192.in-addr.arpa.db\";",
+              "    allow-update { none; };",
+              "};"
+            ],
+            "highlight": [
+              0
+            ]
+          }
+        },
+        {
+          "say": "Dentro no hay registros A, sino PTR. A la izquierda, solo el último número de la IP; a la derecha, el nombre completo terminado en punto.",
+          "visual": {
+            "type": "file",
+            "path": "/var/named/26.168.192.in-addr.arpa.db",
+            "lines": [
+              "@   IN NS   ns1.almendraslaavellana.com.",
+              "1   IN PTR  gw.almendraslaavellana.com.",
+              "10  IN PTR  ns1.almendraslaavellana.com.",
+              "11  IN PTR  freebsd.almendraslaavellana.com.",
+              "12  IN PTR  winserver.almendraslaavellana.com."
+            ],
+            "highlight": [
+              2
+            ]
+          }
+        },
+        {
+          "say": "Desde el anfitrión lo pruebas con nslookup, pasando la IP en lugar de un nombre. Si responde ns1, la inversa funciona.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "nslookup 192.168.26.10 192.168.26.10"
+              },
+              {
+                "out": "Name:    ns1.almendraslaavellana.com"
+              },
+              {
+                "out": "Address: 192.168.26.10"
+              }
+            ]
+          }
+        },
+        {
+          "say": "La trampa: un PTR no lleva la IP entera. El nombre de la zona ya pone los tres primeros números, así que basta con el último.",
+          "visual": {
+            "type": "trap",
+            "text": "En la zona inversa, el PTR del `.10` se escribe `10`, no `192.168.26.10`",
+            "why": "El nombre de la zona, `26.168.192.in-addr.arpa`, ya aporta los tres primeros octetos"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l13-q",
+        "q": "Añades un servidor de correo, 192.168.26.20, llamado `mail.almendraslaavellana.com`. ¿Qué línea va en `26.168.192.in-addr.arpa.db`?",
+        "options": [
+          "`20    IN PTR  mail.almendraslaavellana.com.`",
+          "`mail  IN A    192.168.26.20`",
+          "`20    IN NS   mail.almendraslaavellana.com.`",
+          "`192.168.26.20 IN PTR mail.almendraslaavellana.com.`"
+        ],
+        "answer": [
+          0
+        ],
+        "why": "En la zona inversa cada host es un PTR con solo el último octeto a la izquierda y el nombre completo a la derecha.",
+        "whyNot": {
+          "1": "Un registro A va en la zona directa, no en la inversa.",
+          "2": "NS declara servidores de nombres de la zona, no traduce una IP a un nombre.",
+          "3": "La zona ya aporta `26.168.192`: a la izquierda va solo `20`."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l13"
+      }
+    },
+    {
+      "id": "p2b-l14",
+      "title": "Forwarders: resolver lo que no es tuyo",
+      "concept": "Sabrás cómo BIND resuelve dominios externos con forwarders y cómo se reconoce en nslookup.",
+      "exam": 3,
+      "scenes": [
+        {
+          "say": "Tu DNS solo conoce dos dominios del laboratorio, y aun así te resuelve google punto com.",
+          "visual": {
+            "type": "hook",
+            "text": "Tu DNS solo conoce dos dominios… y resuelve google.com",
+            "sub": "No lo sabe: lo pregunta"
+          }
+        },
+        {
+          "say": "Para lo que no es suyo, BIND reenvía. Forwarders lista a quién preguntar: los DNS de la Universidad de Alicante y el de Google.",
+          "visual": {
+            "type": "file",
+            "path": "/etc/named.conf",
+            "lines": [
+              "recursion yes;",
+              "forwarders {",
+              "    193.145.234.10;",
+              "    193.145.234.11;",
+              "    8.8.8.8;",
+              "};",
+              "forward only;"
+            ],
+            "highlight": [
+              1,
+              2,
+              3,
+              4
+            ],
+            "note": "Va dentro del bloque `options`"
+          }
+        },
+        {
+          "say": "Llega la consulta, named ve que no es autoritativo para ese dominio, se la pasa a un forwarder y te devuelve lo que le contesten.",
+          "visual": {
+            "type": "flow",
+            "steps": [
+              {
+                "label": "Consulta del anfitrión",
+                "sub": "`www.google.com` a 192.168.26.10"
+              },
+              {
+                "label": "No es autoritativo",
+                "sub": "no tiene esa zona"
+              },
+              {
+                "label": "Reenvía al forwarder",
+                "sub": "193.145.234.10…"
+              },
+              {
+                "label": "Devuelve la respuesta",
+                "sub": "«Non-authoritative answer»"
+              }
+            ]
+          }
+        },
+        {
+          "say": "En nslookup lo verás: aparece una respuesta no autoritativa. Esa frase confirma que se ha resuelto a través del reenvío.",
+          "visual": {
+            "type": "terminal",
+            "lines": [
+              {
+                "cmd": "nslookup www.google.com 192.168.26.10"
+              },
+              {
+                "out": "Server:  ns1.almendraslaavellana.com"
+              },
+              {
+                "out": "Non-authoritative answer:"
+              },
+              {
+                "out": "Name:    www.google.com"
+              }
+            ]
+          }
+        },
+        {
+          "say": "Y los puertos: las consultas normales van por UDP cincuenta y tres; las transferencias de zona y los paquetes grandes, por TCP.",
+          "visual": {
+            "type": "table",
+            "headers": [
+              "Puerto",
+              "Para qué"
+            ],
+            "rows": [
+              [
+                "UDP 53",
+                "consultas de clientes"
+              ],
+              [
+                "TCP 53",
+                "transferencias de zona"
+              ]
+            ]
+          }
+        },
+        {
+          "say": "La trampa: no autoritativa no significa error. Es justo lo esperado cuando la respuesta viene de un forwarder y no de tus zonas.",
+          "visual": {
+            "type": "trap",
+            "text": "«Non-authoritative answer» no es un fallo: es la prueba del **forwarder**",
+            "why": "Las consultas a tus zonas locales responden sin ese aviso; las externas llegan reenviadas"
+          }
+        }
+      ],
+      "check": {
+        "id": "p2b-l14-q",
+        "q": "Desde el anfitrión, `nslookup www.almondtheolive.com 192.168.26.10` responde bien, pero `nslookup www.ua.es 192.168.26.10` falla. ¿Qué parte de `named.conf` revisas primero?",
+        "options": [
+          "La zona `26.168.192.in-addr.arpa`",
+          "`listen-on port 53` en `options`",
+          "`allow-update { none; };` de cada zona",
+          "El bloque `forwarders` en `options`"
+        ],
+        "answer": [
+          3
+        ],
+        "why": "Las zonas locales funcionan, así que BIND escucha y responde. Lo que falla es lo externo, que depende de reenviar la consulta a los `forwarders`.",
+        "whyNot": {
+          "0": "La zona inversa solo traduce IPs de 192.168.26.0/24 a nombres.",
+          "1": "Si no escuchara en esa IP, tampoco respondería la zona local.",
+          "2": "`allow-update` controla actualizaciones de las zonas propias, no consultas externas."
+        },
+        "src": "practica",
+        "level": 2,
+        "lesson": "p2b-l14"
+      }
+    }
+  ],
+  "test": [
+    {
+      "id": "p2b-t01",
+      "q": "En la consola de Nagios, el servicio «Servicio SSH» aparece en CRITICAL. ¿Con qué código de salida terminó `check_ssh`?",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "0"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los plugins devuelven 0 = OK, 1 = WARNING, 2 = CRITICAL y 3 = UNKNOWN. CRITICAL es el 2.",
+      "whyNot": {
+        "1": "El 1 es WARNING: umbral de aviso superado, servicio aún operativo.",
+        "2": "El 3 es UNKNOWN: no se pudo determinar el estado.",
+        "3": "El 0 es OK."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l01"
+    },
+    {
+      "id": "p2b-t02",
+      "q": "Quieres ejecutar a mano `check_disk` en el Rocky Linux de la práctica. ¿En qué directorio están los plugins de Nagios?",
+      "options": [
+        "`/etc/nagios/objects/`",
+        "`/etc/nagios/servers/`",
+        "`/usr/lib64/nagios/plugins/`",
+        "`/var/log/nagios/`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Los binarios de comprobación (`check_ping`, `check_disk`, `check_nrpe`…) se instalan en `/usr/lib64/nagios/plugins/`. En `commands.cfg` se refiere a esa ruta como `$USER1$`.",
+      "whyNot": {
+        "0": "Ahí está `commands.cfg`, la definición de los comandos, no los ejecutables.",
+        "1": "Es la carpeta creada para `hosts.cfg` con `cfg_dir`.",
+        "3": "Ahí está `nagios.log`, el registro del servicio."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l01"
+    },
+    {
+      "id": "p2b-t03",
+      "q": "Quieres que Nagios haga 5 comprobaciones fallidas antes de dar por confirmado un fallo de Servidor_Unix. ¿Qué cambias en su `define host`?",
+      "options": [
+        "`notification_interval 5`",
+        "`max_check_attempts 5`",
+        "`check_period 5`",
+        "`notification_period 5`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "`max_check_attempts` es el número de reintentos antes de pasar del estado soft al hard.",
+      "whyNot": {
+        "0": "Marca cada cuántos minutos se reenvían alertas (30 en la práctica).",
+        "2": "Es el horario de monitorización (`24x7`), no un número de intentos.",
+        "3": "Es el horario en que se pueden enviar notificaciones."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l02"
+    },
+    {
+      "id": "p2b-t04",
+      "q": "Has creado `/etc/nagios/servers/hosts.cfg`, pero Nagios no muestra el host. ¿Qué línea debe estar activa en `/etc/nagios/nagios.cfg`?",
+      "options": [
+        "`directory \"/etc/nagios/servers\"`",
+        "`Out /etc/nagios/servers`",
+        "`allowed_hosts=/etc/nagios/servers`",
+        "`cfg_dir=/etc/nagios/servers`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`cfg_dir` indica a Nagios una carpeta cuyos `.cfg` debe cargar como definiciones de objetos.",
+      "whyNot": {
+        "0": "`directory` es una directiva de `named.conf` (BIND).",
+        "1": "`Out` es la carpeta de salida de `cups-pdf.conf`.",
+        "2": "`allowed_hosts` es la lista blanca de IPs de `nrpe.cfg`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l02"
+    },
+    {
+      "id": "p2b-t05",
+      "q": "Un servicio pasa a CRITICAL y, en ese momento, Nagios avisa a los contactos y lanza su event handler. ¿Qué ha ocurrido?",
+      "options": [
+        "Se han agotado los reintentos: el estado es hard",
+        "Es la primera comprobación fallida, en estado soft",
+        "El plugin ha devuelto el código 3",
+        "Han pasado los 30 minutos de `notification_interval`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Las notificaciones y los event handlers solo se activan en estado hard, cuando el fallo persiste tras agotar `max_check_attempts`.",
+      "whyNot": {
+        "1": "En estado soft Nagios reintenta y no notifica.",
+        "2": "El código 3 sería UNKNOWN, no CRITICAL.",
+        "3": "Ese intervalo reenvía alertas de un problema ya confirmado; no es lo que dispara la primera."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l02"
+    },
+    {
+      "id": "p2b-t06",
+      "q": "¿En qué puerto escucha el agente NRPE en la práctica?",
+      "options": [
+        "TCP 631",
+        "TCP 5666",
+        "TCP 2049",
+        "TCP 53"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "NRPE escucha en el TCP 5666 (`server_port=5666`), y por eso se abre con `--add-port=5666/tcp`.",
+      "whyNot": {
+        "0": "El 631 es CUPS (IPP).",
+        "2": "El 2049 es NFS.",
+        "3": "El 53 es DNS."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l03"
+    },
+    {
+      "id": "p2b-t07",
+      "q": "En el servidor, un servicio usa `check_command check_nrpe!check_hda1`. ¿Dónde se define qué plugin y con qué umbrales ejecuta realmente `check_hda1`?",
+      "options": [
+        "En `define command` de `/etc/nagios/objects/commands.cfg`",
+        "En `/etc/nagios/servers/hosts.cfg`, junto al servicio",
+        "En `/etc/httpd/conf.d/nagios.conf`",
+        "En `command[check_hda1]=` de `nrpe.cfg`, en el host remoto"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`check_hda1` es el argumento que `check_nrpe` pasa al agente. El agente lo busca en su `nrpe.cfg`: `command[check_hda1]=/usr/lib64/nagios/plugins/check_disk -w 20% -c 10% -p /`.",
+      "whyNot": {
+        "0": "Ahí se define `check_nrpe` (`$USER1$/check_nrpe -H $HOSTADDRESS$ -c $ARG1$`), no lo que hace `check_hda1`.",
+        "1": "En `hosts.cfg` solo se nombra el comando; no se define.",
+        "2": "Es la integración de la consola web con Apache."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l03"
+    },
+    {
+      "id": "p2b-t08",
+      "q": "En el host remoto, `nrpe` está activo y `allowed_hosts` incluye al servidor, pero `check_nrpe` no conecta. ¿Qué orden te falta antes del `--reload`?",
+      "options": [
+        "`firewall-cmd --permanent --add-service=http`",
+        "`firewall-cmd --permanent --add-port=5666/udp`",
+        "`firewall-cmd --permanent --add-port=5666/tcp`",
+        "`firewall-cmd --permanent --add-service=ipp`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "NRPE escucha en TCP 5666; en firewalld se abre como puerto con `--add-port=5666/tcp`.",
+      "whyNot": {
+        "0": "El servicio `http` abre el 80 de la consola web, no el agente.",
+        "1": "NRPE usa TCP, no UDP.",
+        "3": "`ipp` es el 631 de CUPS."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l03"
+    },
+    {
+      "id": "p2b-t09",
+      "q": "En el arranque PXE, ¿qué le indica al cliente la opción DHCP 67?",
+      "options": [
+        "El fichero cargador, `pxelinux.0`",
+        "La IP del servidor TFTP",
+        "La IP del servidor NFS con la raíz",
+        "La puerta de enlace de la subred"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La opción 67 (`filename`) da el nombre del NBP, habitualmente `pxelinux.0`.",
+      "whyNot": {
+        "1": "Eso es la opción 66 (`next-server`).",
+        "2": "El servidor NFS aparece en el `APPEND` del menú PXE, no en DHCP.",
+        "3": "Es `option routers`."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t10",
+      "q": "¿Por qué puerto descarga el cliente PXE `pxelinux.0`, el kernel y el initrd?",
+      "options": [
+        "UDP 67",
+        "TCP 2049",
+        "TCP 21",
+        "UDP 69"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Todo eso viaja por TFTP, que usa el puerto UDP 69.",
+      "whyNot": {
+        "0": "El 67 es el servidor DHCP.",
+        "1": "El 2049 es NFS, que solo sirve la raíz después.",
+        "2": "El 21 es FTP, no TFTP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t11",
+      "q": "Los clientes PXE obtienen IP, pero la descarga de `pxelinux.0` no llega. `firewall-cmd --list-services` muestra `dhcp nfs rpc-bind mountd`. ¿Qué falta?",
+      "options": [
+        "`firewall-cmd --permanent --add-port=69/tcp`",
+        "`firewall-cmd --permanent --add-service=tftp`",
+        "`firewall-cmd --permanent --add-service=ftp`",
+        "`firewall-cmd --permanent --add-port=21/tcp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La práctica abre `tftp` como servicio de firewalld (UDP 69), y después recarga con `--reload`.",
+      "whyNot": {
+        "0": "TFTP va por UDP, no por TCP.",
+        "2": "FTP es otro protocolo; el cargador viaja por TFTP.",
+        "3": "El 21 es el control de FTP, no TFTP."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l04"
+    },
+    {
+      "id": "p2b-t12",
+      "q": "En `pxelinux.cfg/` no hay ningún fichero con la MAC ni con la IP en hexadecimal de un cliente. ¿Qué menú carga?",
+      "options": [
+        "Ninguno: el arranque se detiene",
+        "El de la primera MAC de la carpeta",
+        "El fichero `default`",
+        "`menu.c32` sin configuración"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Si `pxelinux.0` no encuentra un fichero que coincida con su MAC o IP, carga `pxelinux.cfg/default`.",
+      "whyNot": {
+        "0": "`default` existe justo para ese caso.",
+        "1": "No toma el fichero de otro equipo.",
+        "3": "`menu.c32` es el módulo del menú, y lo que muestra lo lee de `default`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t13",
+      "q": "El cliente PXE monta su raíz por NFS en lectura y escritura, pero su root no conserva los privilegios de administración sobre ella. ¿Qué opción de `/etc/exports` falta?",
+      "options": [
+        "`no_root_squash`",
+        "`sync`",
+        "`no_subtree_check`",
+        "`rw`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`no_root_squash` deja que el root del cliente conserve sus privilegios en el sistema de archivos montado.",
+      "whyNot": {
+        "1": "`sync` obliga a escribir en disco antes de responder; no tiene que ver con root.",
+        "2": "No afecta a los privilegios de root.",
+        "3": "`rw` ya está: el montaje es de lectura y escritura."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l05"
+    },
+    {
+      "id": "p2b-t14",
+      "q": "¿Qué parámetro del kernel le indica a Anaconda dónde está el fichero Kickstart?",
+      "options": [
+        "`root=nfs:`",
+        "`initrd=`",
+        "`inst.ks=`",
+        "`filename`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "En el `APPEND` se añade `inst.ks=http://192.168.26.10/ks.cfg`.",
+      "whyNot": {
+        "0": "`root=nfs:` indica la raíz por NFS del arranque Live.",
+        "1": "`initrd=` es el disco RAM inicial.",
+        "3": "`filename` es la opción 67 de DHCP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t15",
+      "q": "Quieres que Kickstart cree el usuario `adminprofesor` cuando ya esté instalado el sistema. ¿Dónde pones el `useradd`?",
+      "options": [
+        "Entre `%packages` y `%end`",
+        "En el `APPEND` de `pxelinux.cfg/default`",
+        "Justo después de `rootpw`, como comando suelto",
+        "Entre `%post` y `%end`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "El script de posinstalación va en la sección `%post`, cerrada con `%end`.",
+      "whyNot": {
+        "0": "`%packages` solo lista paquetes y grupos (`@core`, `vim-enhanced`…).",
+        "1": "El `APPEND` pasa parámetros al kernel, no ejecuta órdenes.",
+        "2": "Fuera de `%post` solo van directivas de instalación de Kickstart."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t16",
+      "q": "`/var/www/html/ks.cfg` existe, pero Apache no puede leerlo. ¿Qué dejan los pasos de la práctica?",
+      "options": [
+        "`chmod 640` y `chown named:named`",
+        "`chmod 644` y `chown apache:apache`",
+        "`chmod 777` y `chown root:lp`",
+        "`chmod 640` y `chown nagios:apache`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "La práctica deja `ks.cfg` con `chmod 644` y propietario `apache:apache` para que `httpd` lo sirva.",
+      "whyNot": {
+        "0": "Es lo que se hace con los ficheros de zona de BIND.",
+        "2": "Es lo del spool de `cups-pdf`.",
+        "3": "Es lo del fichero de contraseñas `/etc/nagios/passwd`."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l06"
+    },
+    {
+      "id": "p2b-t17",
+      "q": "En el Magic Packet de Wake-on-LAN, tras los 6 bytes `FF`, ¿cuántas veces aparece la MAC del equipo?",
+      "options": [
+        "16",
+        "6",
+        "12",
+        "102"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "La MAC se repite 16 veces: 6 + 16 × 6 = 102 bytes de carga útil.",
+      "whyNot": {
+        "1": "6 son los bytes `FF` de la cabecera.",
+        "2": "No: son 16 repeticiones.",
+        "3": "102 es el tamaño total en bytes."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t18",
+      "q": "¿Qué puertos abre la práctica en firewalld para Wake-on-LAN?",
+      "options": [
+        "`7/tcp` y `9/tcp`",
+        "`7/udp` y `9/udp`",
+        "`67/udp` y `68/udp`",
+        "`69/udp`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El Magic Packet viaja habitualmente en UDP broadcast a los puertos 7 o 9.",
+      "whyNot": {
+        "0": "WOL usa UDP, no TCP.",
+        "2": "Son los puertos de DHCP.",
+        "3": "Es TFTP."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l07"
+    },
+    {
+      "id": "p2b-t19",
+      "q": "¿Por qué puerto recibe CUPS los trabajos IPP del anfitrión?",
+      "options": [
+        "UDP 631",
+        "TCP 80",
+        "TCP 631",
+        "TCP 5666"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "IPP va sobre HTTP en el puerto TCP 631.",
+      "whyNot": {
+        "0": "IPP usa TCP.",
+        "1": "El 80 es Apache (consola de Nagios, `ks.cfg`).",
+        "3": "El 5666 es NRPE."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t20",
+      "q": "En `cupsd.conf` está activa `Listen localhost:631` y no hay ninguna línea `Port`. El anfitrión no conecta. ¿Qué cambias?",
+      "options": [
+        "Añadir `BrowseLocalProtocols dnssd`",
+        "Poner `Out /var/spool/cups-pdf/ANONYMOUS`",
+        "Añadir `Browsing On` y dejar el resto igual",
+        "Comentar `Listen localhost:631` y poner `Port 631`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`Listen localhost:631` restringe CUPS a la propia máquina. `Port 631` lo pone a escuchar en todas las interfaces, incluida `enp0s8`.",
+      "whyNot": {
+        "0": "Anuncia impresoras por dnssd, pero CUPS seguiría escuchando solo en localhost.",
+        "1": "Es una directiva de `cups-pdf.conf`.",
+        "2": "`Browsing` no cambia en qué interfaces escucha el demonio."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l08"
+    },
+    {
+      "id": "p2b-t21",
+      "q": "Imprimes desde el anfitrión en PDF_Printer, sin autenticarte con un usuario de Linux. ¿Dónde buscas el PDF en Rocky Linux?",
+      "options": [
+        "`/var/spool/cups-pdf/ANONYMOUS/`",
+        "`/var/log/cups/page_log`",
+        "`/root/PDF/`",
+        "`/var/www/html/`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Los trabajos anónimos van donde indica `Out` en `cups-pdf.conf`: `/var/spool/cups-pdf/ANONYMOUS`.",
+      "whyNot": {
+        "1": "Es el registro de páginas impresas, no el documento.",
+        "2": "No es la carpeta configurada para trabajos anónimos.",
+        "3": "Es la raíz de Apache."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t22",
+      "q": "En `lpadmin -p PDF_Printer -v cups-pdf:/ -E -m raw`, ¿qué indica la opción `-v`?",
+      "options": [
+        "Salida detallada (verbose)",
+        "El modelo de controlador",
+        "El nombre de la cola",
+        "El dispositivo backend de la cola"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "`-v cups-pdf:/` asigna el dispositivo backend: la impresora virtual que genera PDF.",
+      "whyNot": {
+        "0": "En `lpadmin` no es verbose (sí lo es en `wol -v`).",
+        "1": "El modelo es `-m raw`.",
+        "2": "El nombre es `-p PDF_Printer`."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l09"
+    },
+    {
+      "id": "p2b-t23",
+      "q": "¿En qué orden se intercambian los mensajes de una concesión DHCP?",
+      "options": [
+        "DISCOVER, REQUEST, OFFER, ACK",
+        "DISCOVER, OFFER, REQUEST, ACK",
+        "OFFER, DISCOVER, ACK, REQUEST",
+        "REQUEST, OFFER, DISCOVER, ACK"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "DORA: el cliente descubre, el servidor ofrece, el cliente pide y el servidor confirma.",
+      "whyNot": {
+        "0": "El cliente no puede pedir una IP antes de que se la ofrezcan.",
+        "2": "Sin DISCOVER el servidor no sabe a quién ofrecer.",
+        "3": "El primer mensaje siempre es el DISCOVER del cliente."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l10"
+    },
+    {
+      "id": "p2b-t24",
+      "q": "Hay dos servidores DHCP en la red y ambos ofrecen IP. ¿Con qué mensaje en difusión anuncia el cliente qué oferta acepta, para que el otro libere la suya?",
+      "options": [
+        "DHCPACK",
+        "DHCPOFFER",
+        "DHCPREQUEST",
+        "DHCPDISCOVER"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "El DHCPREQUEST se envía en difusión: así todos los servidores saben qué oferta se ha aceptado y los demás liberan la suya.",
+      "whyNot": {
+        "0": "El ACK lo envía el servidor elegido para confirmar.",
+        "1": "La OFFER la envían los servidores, no el cliente.",
+        "3": "El DISCOVER es la búsqueda inicial, antes de cualquier oferta."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l10"
+    },
+    {
+      "id": "p2b-t25",
+      "q": "En la UD10, ¿qué línea de `dhcpd.conf` ajusta el pool dinámico al rango obligatorio de Linux?",
+      "options": [
+        "`range 192.168.26.51 192.168.26.100;`",
+        "`range 192.168.26.100 192.168.26.200;`",
+        "`range 192.168.26.101 192.168.26.150;`",
+        "`range 192.168.26.2 192.168.26.40;`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "El pool de Linux es 192.168.26.51 a 192.168.26.100.",
+      "whyNot": {
+        "1": "Es el rango del ejemplo de PXE de la UD7, no el pool obligatorio de Linux.",
+        "2": "Es el pool de Unix.",
+        "3": "Es el rango reservado para asignaciones estáticas."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l10"
+    },
+    {
+      "id": "p2b-t26",
+      "q": "Has editado `/etc/dnsmasq.conf`. ¿Con qué orden compruebas su sintaxis?",
+      "options": [
+        "`dhcpd -t -cf /etc/dnsmasq.conf`",
+        "`named-checkconf /etc/dnsmasq.conf`",
+        "`dnsmasq --test`",
+        "`systemctl status dnsmasq`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "dnsmasq valida su configuración con `dnsmasq --test`.",
+      "whyNot": {
+        "0": "`dhcpd -t` valida la sintaxis de ISC dhcpd, que es distinta.",
+        "1": "Valida `named.conf` de BIND.",
+        "3": "Muestra el estado del servicio, no valida la configuración."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l11"
+    },
+    {
+      "id": "p2b-t27",
+      "q": "`dhcpd` sigue activo. Arrancas `dnsmasq` con un `dhcp-range` correcto y no reparte ninguna IP. ¿Por qué?",
+      "options": [
+        "Porque `port=0` también desactiva su DHCP",
+        "Porque falta la línea `dhcp-leasefile`",
+        "Porque `interface=enp0s8` bloquea el DHCP",
+        "Porque ambos compiten por el puerto UDP 67"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "dhcpd y dnsmasq escuchan en UDP 67; hay que detener dhcpd antes de iniciar dnsmasq.",
+      "whyNot": {
+        "0": "`port=0` solo apaga el DNS del puerto 53.",
+        "1": "Esa línea indica dónde guarda las concesiones; no impide repartir.",
+        "2": "Esa línea es justo la que lo hace escuchar en la red privada."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l11"
+    },
+    {
+      "id": "p2b-t28",
+      "q": "¿Qué línea de `/etc/dnsmasq.conf` reparte el pool de Linux con concesiones de 12 horas?",
+      "options": [
+        "`range 192.168.26.51 192.168.26.100;`",
+        "`dhcp-range=192.168.26.51,192.168.26.100,255.255.255.0,12h`",
+        "`dhcp-host=192.168.26.51,192.168.26.100,12h`",
+        "`dhcp-range=192.168.26.51-192.168.26.100,43200`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "En dnsmasq el rango es una línea `dhcp-range=` con inicio, fin, máscara y duración, separados por comas.",
+      "whyNot": {
+        "0": "Es la sintaxis de `dhcpd.conf`.",
+        "2": "`dhcp-host` es para mapeos estáticos MAC-IP.",
+        "3": "Los campos van separados por comas, y la duración de la práctica se escribe `12h`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l11"
+    },
+    {
+      "id": "p2b-t29",
+      "q": "¿Qué orden comprueba correctamente el fichero de la zona `almondtheolive.com`?",
+      "options": [
+        "`named-checkzone almondtheolive.com /var/named/almondtheolive.com.db`",
+        "`named-checkzone /var/named/almondtheolive.com.db`",
+        "`named-checkconf almondtheolive.com /var/named/almondtheolive.com.db`",
+        "`named-checkzone /var/named/almondtheolive.com.db almondtheolive.com`"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "`named-checkzone` recibe primero el nombre de la zona y después su fichero.",
+      "whyNot": {
+        "1": "Falta el nombre de la zona.",
+        "2": "`named-checkconf` valida `named.conf`, no ficheros de zona.",
+        "3": "El orden de los argumentos está invertido."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l12"
+    },
+    {
+      "id": "p2b-t30",
+      "q": "Para un bloque `zone` que debe hacer al servidor autoritativo de un tercer dominio local, ¿qué tipo indicas?",
+      "options": [
+        "`forward only;`",
+        "`recursion yes;`",
+        "`allow-update { none; };`",
+        "`type master;`"
+      ],
+      "answer": [
+        3
+      ],
+      "why": "Las zonas locales de la práctica se declaran `type master`, con su `file`.",
+      "whyNot": {
+        "0": "Va en `options` junto a `forwarders`; no define una zona propia.",
+        "1": "Es una opción global de `options`.",
+        "2": "Va dentro de la zona, pero solo impide actualizaciones dinámicas; no la hace autoritativa."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l12"
+    },
+    {
+      "id": "p2b-t31",
+      "q": "¿Cómo se llama en `named.conf` la zona inversa de la subred 192.168.26.0/24?",
+      "options": [
+        "`192.168.26.in-addr.arpa`",
+        "`0.26.168.192.in-addr.arpa`",
+        "`26.168.192.in-addr.arpa`",
+        "`26.168.192.arpa`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "Se escriben los tres octetos de red al revés seguidos de `in-addr.arpa`.",
+      "whyNot": {
+        "0": "Los octetos no están invertidos.",
+        "1": "La subred /24 solo usa los tres octetos de red; el `.0` sobra.",
+        "3": "Falta `in-addr`."
+      },
+      "src": "practica",
+      "level": 3,
+      "lesson": "p2b-l13"
+    },
+    {
+      "id": "p2b-t32",
+      "q": "Con la zona inversa de la práctica, ¿qué nombre devuelve `nslookup 192.168.26.11 192.168.26.10`?",
+      "options": [
+        "`ns1.almendraslaavellana.com`",
+        "`freebsd.almendraslaavellana.com`",
+        "`winserver.almendraslaavellana.com`",
+        "`gw.almendraslaavellana.com`"
+      ],
+      "answer": [
+        1
+      ],
+      "why": "El registro `11 IN PTR freebsd.almendraslaavellana.com.` corresponde al servidor FreeBSD.",
+      "whyNot": {
+        "0": "`ns1` es el PTR del `.10`.",
+        "2": "`winserver` es el `.12`.",
+        "3": "`gw` es el `.1`."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l13"
+    },
+    {
+      "id": "p2b-t33",
+      "q": "¿Por qué puerto llegan normalmente las consultas de los clientes DNS a BIND?",
+      "options": [
+        "UDP 53",
+        "TCP 53",
+        "UDP 67",
+        "TCP 631"
+      ],
+      "answer": [
+        0
+      ],
+      "why": "Las consultas estándar van por UDP 53; el TCP 53 se reserva para transferencias de zona y paquetes grandes.",
+      "whyNot": {
+        "1": "TCP 53 es para transferencias de zona y respuestas grandes.",
+        "2": "Es el servidor DHCP.",
+        "3": "Es CUPS."
+      },
+      "src": "practica",
+      "level": 1,
+      "lesson": "p2b-l14"
+    },
+    {
+      "id": "p2b-t34",
+      "q": "`nslookup www.google.com 192.168.26.10` devuelve la IP con el aviso «Non-authoritative answer». ¿Qué indica?",
+      "options": [
+        "Que la zona local tiene un error de sintaxis",
+        "Que ha respondido la zona inversa",
+        "Que se ha resuelto a través de los forwarders",
+        "Que falta `allow-query { any; };`"
+      ],
+      "answer": [
+        2
+      ],
+      "why": "BIND no es autoritativo para google.com: reenvió la consulta a los `forwarders` y devuelve esa respuesta como no autoritativa.",
+      "whyNot": {
+        "0": "Con un error de zona fallarían los dominios locales, no saldría una respuesta válida.",
+        "1": "La zona inversa traduce IPs a nombres, no resuelve `www.google.com`.",
+        "3": "Sin permiso de consulta no habría respuesta alguna."
+      },
+      "src": "practica",
+      "level": 2,
+      "lesson": "p2b-l14"
+    }
+  ]
+}
