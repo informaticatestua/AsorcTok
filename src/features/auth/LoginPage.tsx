@@ -20,7 +20,7 @@ export function LoginPage() {
       <div className="relative mx-auto flex min-h-full max-w-6xl flex-col items-center gap-9 px-6 pb-10 pt-9 lg:flex-row-reverse lg:justify-between lg:gap-14 lg:px-12 lg:py-12">
         <Showcase />
 
-        <div className="flex w-full max-w-md flex-col gap-5 lg:max-w-lg">
+        <div className="flex w-full max-w-md flex-col gap-5 lg:min-w-0 lg:shrink">
           <p className="flex items-center gap-2.5 font-mono text-lg">
             <img src="/favicon.svg" alt="" className="size-7 rounded-lg" /> AsorcTok
           </p>

@@ -417,7 +417,8 @@
   .cover-stage {
     /* Que quepa entero también en pantallas bajas: el alto manda. */
     width: min(26vw, 21rem, calc((100dvh - 11rem) * 9 / 16));
-    margin-inline: 4.5rem 5.5rem;
+    /* Hueco a los lados para las tarjetas que asoman: la de la izquierda no debe pisar el texto. */
+    margin-inline: 9rem 6.5rem;
   }
 }
 
