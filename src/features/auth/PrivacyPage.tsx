@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 
 const CONTACT = 'informaticatestua@gmail.com'
-const UPDATED = '28 de diciembre de 2026'
+const UPDATED = '29 de diciembre de 2026'
 
 export function PrivacyPage() {
   return (
@@ -27,7 +27,8 @@ export function PrivacyPage() {
       <Section title="Dónde está">
         <p>
           En una base de datos de Supabase alojada en la Unión Europea (Irlanda). Cada persona solo puede leer y escribir sus propias filas. En tu navegador se guarda una copia de tu
-          progreso y la sesión iniciada, para que la web funcione rápido; se borra al cerrar sesión. La web no usa cookies de publicidad ni de analítica.
+          progreso y la sesión iniciada, para que la web funcione rápido; se borra al cerrar sesión. La web no usa cookies de publicidad ni de analítica. Las visitas se cuentan de forma
+          anónima y sin cookies con Vercel Web Analytics (página visitada, procedencia, país, tipo de dispositivo y navegador).
         </p>
       </Section>
 
