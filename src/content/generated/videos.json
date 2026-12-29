@@ -698,5 +698,15 @@
   "src": "/video/cap11-l04.mp4?v=t5j.c3",
   "poster": "/video/cap11-l04.jpg?v=t5j.c3",
   "duration": 42.9
+ },
+ "cap11-l08": {
+  "src": "/video/cap11-l08.mp4?v=h1.b2o",
+  "poster": "/video/cap11-l08.jpg?v=h1.b2o",
+  "duration": 40.1
+ },
+ "cap11-l07": {
+  "src": "/video/cap11-l07.mp4?v=02f.ed",
+  "poster": "/video/cap11-l07.jpg?v=02f.ed",
+  "duration": 46
  }
 }
