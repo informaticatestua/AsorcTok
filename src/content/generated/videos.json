@@ -743,5 +743,25 @@
   "src": "/video/cap12-l03.mp4?v=7a.0dm",
   "poster": "/video/cap12-l03.jpg?v=7a.0dm",
   "duration": 40.2
+ },
+ "cap12-l04": {
+  "src": "/video/cap12-l04.mp4?v=vw.6a8",
+  "poster": "/video/cap12-l04.jpg?v=vw.6a8",
+  "duration": 46.2
+ },
+ "cap12-l05": {
+  "src": "/video/cap12-l05.mp4?v=3e.dyg",
+  "poster": "/video/cap12-l05.jpg?v=3e.dyg",
+  "duration": 40.2
+ },
+ "cap12-l07": {
+  "src": "/video/cap12-l07.mp4?v=1bw.db",
+  "poster": "/video/cap12-l07.jpg?v=1bw.db",
+  "duration": 43.2
+ },
+ "cap12-l06": {
+  "src": "/video/cap12-l06.mp4?v=60.e0d",
+  "poster": "/video/cap12-l06.jpg?v=60.e0d",
+  "duration": 42.9
  }
 }
