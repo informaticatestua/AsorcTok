@@ -14,7 +14,7 @@ const LEFT = pick(['cap04-l11', 'cap03-l02'])
 const RIGHT = pick(['cap03-l12', 'cap02-l05'])
 
 export function LoginPage() {
-  const { loading, googleReady, signIn } = useSession()
+  const { loading, googleReady, authError, signIn } = useSession()
   return (
     <div className="cover thin-scroll relative h-dvh overflow-x-hidden overflow-y-auto bg-ink-deep">
       <div className="relative mx-auto flex min-h-full max-w-6xl flex-col items-center gap-9 px-6 pb-10 pt-9 lg:flex-row-reverse lg:justify-between lg:gap-14 lg:px-12 lg:py-12">
@@ -34,6 +34,7 @@ export function LoginPage() {
               <GoogleMark /> Entrar con Google
             </button>
             {googleReady === false && <p className="text-sm text-amber">El acceso con Google se está activando. Vuelve a intentarlo dentro de unos minutos.</p>}
+            {authError && <p role="alert" className="text-sm text-amber">Hay un fallo en la web. Inténtalo de nuevo más tarde.</p>}
           </div>
 
           <dl className="flex gap-7 border-t border-line/70 pt-4">
