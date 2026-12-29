@@ -733,5 +733,15 @@
   "src": "/video/cap11-l12.mp4?v=idp.jp",
   "poster": "/video/cap11-l12.jpg?v=idp.jp",
   "duration": 44.5
+ },
+ "cap12-l02": {
+  "src": "/video/cap12-l02.mp4?v=iq2.dz",
+  "poster": "/video/cap12-l02.jpg?v=iq2.dz",
+  "duration": 44.3
+ },
+ "cap12-l03": {
+  "src": "/video/cap12-l03.mp4?v=7a.0dm",
+  "poster": "/video/cap12-l03.jpg?v=7a.0dm",
+  "duration": 40.2
  }
 }
