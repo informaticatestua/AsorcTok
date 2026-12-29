@@ -873,5 +873,15 @@
   "src": "/video/p2b-l02.mp4?v=u3j.w8",
   "poster": "/video/p2b-l02.jpg?v=u3j.w8",
   "duration": 39
+ },
+ "p2b-l03": {
+  "src": "/video/p2b-l03.mp4?v=pu6.ct",
+  "poster": "/video/p2b-l03.jpg?v=pu6.ct",
+  "duration": 41.4
+ },
+ "p2b-l04": {
+  "src": "/video/p2b-l04.mp4?v=7as.bf",
+  "poster": "/video/p2b-l04.jpg?v=7as.bf",
+  "duration": 37.8
  }
 }
