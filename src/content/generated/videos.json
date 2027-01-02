@@ -943,5 +943,15 @@
   "src": "/video/p3a-l02.mp4?v=046.ln",
   "poster": "/video/p3a-l02.jpg?v=046.ln",
   "duration": 40.2
+ },
+ "p3a-l03": {
+  "src": "/video/p3a-l03.mp4?v=q8t.os",
+  "poster": "/video/p3a-l03.jpg?v=q8t.os",
+  "duration": 35
+ },
+ "p3a-l04": {
+  "src": "/video/p3a-l04.mp4?v=yz.62c",
+  "poster": "/video/p3a-l04.jpg?v=yz.62c",
+  "duration": 39.3
  }
 }
