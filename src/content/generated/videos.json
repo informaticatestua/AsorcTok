@@ -963,5 +963,15 @@
   "src": "/video/p3a-l06.mp4?v=sul.jp",
   "poster": "/video/p3a-l06.jpg?v=sul.jp",
   "duration": 40.8
+ },
+ "p3a-l07": {
+  "src": "/video/p3a-l07.mp4?v=twv.7o",
+  "poster": "/video/p3a-l07.jpg?v=twv.7o",
+  "duration": 38.1
+ },
+ "p3a-l08": {
+  "src": "/video/p3a-l08.mp4?v=x26.sq",
+  "poster": "/video/p3a-l08.jpg?v=x26.sq",
+  "duration": 42.9
  }
 }
